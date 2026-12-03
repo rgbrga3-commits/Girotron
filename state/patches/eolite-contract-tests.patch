@@ -1,0 +1,65 @@
+# Focused test diff from _tools/tests/test_girotron_sonda.py.
+# Apply only after the matching source/test tree is imported.
+diff --git a/_tools/tests/test_girotron_sonda.py b/_tools/tests/test_girotron_sonda.py
+--- a/_tools/tests/test_girotron_sonda.py
++++ b/_tools/tests/test_girotron_sonda.py
+@@ -335,16 +335,44 @@ class GiroTronSondaTests(unittest.TestCase):
+     def test_usbd_applies_the_xhci_first_usb_policy(self):
+-        """Auto prefere xHCI, usa EHCI como fallback e protege o input do BIOS."""
++        """Auto limita-se a xHCI para nao tomar a emulacao PS/2 do BIOS."""
+         usbd = (PROJECT / "minix" / "drivers" / "usb" / "usbd" / "base" /
+                 "i386" / "usbd_i386.c").read_text(encoding="utf-8",
+                                                   errors="replace")
+         table = usbd[usbd.index("usbd_controllers[] = {"):]
+         self.assertLess(table.index('"xhci"'), table.index('"ehci"'))
+-        self.assertIn("USBD_POLICY_WHEN_XHCI_EMPTY", table)
+-        auto = usbd[usbd.index("/* EHCI is only a fallback"):usbd.index(
++        self.assertNotIn("USBD_POLICY_WHEN_XHCI_EMPTY", usbd)
++        self.assertIn('"ehci", ehci_pci_init, ehci_pci_deinit, ehci_pci_has_devices,\n'
++                      '\t\tUSBD_POLICY_LEGACY_ONLY', table)
++        auto = usbd[usbd.index("/* In normal auto mode"):usbd.index(
+             "void\nusbd_deinit_hcd")]
+-        self.assertIn("xhci_initialized && xhci_devices != 0", auto)
+-        self.assertIn("USBD: EHCI skipped: xHCI device count is %d", auto)
+         self.assertIn("!usbd_legacy_controllers_allowed()", auto)
+-        self.assertIn("if (!usbd_legacy_controllers_allowed())", usbd)
++        self.assertIn("EHCI/UHCI/OHCI left to the BIOS", auto)
+         self.assertIn("USBD: active host controller: %s", usbd)
+         xhci = (PROJECT / "minix" / "drivers" / "usb" / "usbd" / "hcd" /
+                 "xhci" / "xhci.c").read_text(encoding="utf-8",
+                                              errors="replace")
+         self.assertIn("PORTSC=0x%08x pp=%u ccs=%u ", xhci)
+ 
++    def test_eolite_goto_can_reach_sources_after_first_page(self):
++        """Discos/particoes alem dos primeiros seis ficam acessiveis no painel."""
++        self.assertIn("#define EOLITE_GOTO_ROWS 6", DESKTOP)
++        draw = grab_function(DESKTOP, "eolite_draw")
++        self.assertIn('"UP"', draw)
++        self.assertIn('"DN"', draw)
++        self.assertIn("window->eolite_source_scroll + row", draw)
++        click = grab_function(DESKTOP, "eolite_click")
++        self.assertIn("int max_scroll = eolite_source_count - EOLITE_GOTO_ROWS;",
++                      click)
++        self.assertIn("window->eolite_source_scroll + row", click)
++        goto = grab_function(DESKTOP, "eolite_goto")
++        self.assertIn("window->eolite_source_scroll =\n"
++                      "                    index - EOLITE_GOTO_ROWS + 1;", goto)
++
++    def test_eolite_mount_errors_are_not_replaced_by_directory_listing(self):
++        """Sem montar FAT/NTFS, refresh mantem os dois resultados de mount."""
++        refresh = grab_function(DESKTOP, "eolite_refresh")
++        self.assertIn("eolite_open_source(window, slot) != 0", refresh)
++        self.assertIn("goto mount_failed;", refresh)
++        self.assertLess(refresh.index("goto mount_failed;"),
++                        refresh.index("eolite_list_ntfs"))
++        self.assertIn("mount_failed:", refresh)
++        self.assertIn("window->eolite_needs_refresh = 0;", refresh)
++
++        open_window = grab_function(DESKTOP, "open_window")
++        help_message = open_window.index('"ENTER entrar  F5 atualiza+grava')
++        mount_attempt = open_window.index("eolite_open_source(&windows[slot], slot)")
++        self.assertLess(help_message, mount_attempt)
++        self.assertNotIn('"ENTER entrar  F5 atualiza+grava',
++                         open_window[mount_attempt:])
++
+*** End Patch
