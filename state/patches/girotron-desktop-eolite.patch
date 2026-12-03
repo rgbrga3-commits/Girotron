@@ -1,0 +1,143 @@
+# Focused diff of the Eolita changes from the uiW candidate.
+# The target desktop source is not present on branch main; this patch is saved
+# for review/application after importing the matching Girotron MINIX source.
+diff --git a/minix/commands/girotron/girotron_desktop.c b/minix/commands/girotron/girotron_desktop.c
+--- a/minix/commands/girotron/girotron_desktop.c
++++ b/minix/commands/girotron/girotron_desktop.c
+@@ -219,5 +219,6 @@
+ #define EOLITE_PATH_MAX 144
+ #define EOLITE_TEXT_MAX 2048
+ #define EOLITE_SOURCES_MAX 40
++#define EOLITE_GOTO_ROWS 6
+ #define EOLITE_ROW_HEIGHT 15
+ #define EOLITE_LIST_ROWS 12
+@@ -279,4 +280,5 @@
+     /* Eolita: fonte atual, diretorio, lista, seleccao e modo de interacao. */
+     int eolite_source;
++    int eolite_source_scroll;
+     int eolite_cluster;
+     int eolite_count;
+@@ -2834,6 +2836,11 @@ static void eolite_goto(struct app_window *window, int slot,
+         if (strstr(eolite_sources[index].label, target) != NULL ||
+             strstr(eolite_sources[index].device, target) != NULL) {
+             window->eolite_source = index;
++            if (index < window->eolite_source_scroll)
++                window->eolite_source_scroll = index;
++            if (index >= window->eolite_source_scroll + EOLITE_GOTO_ROWS)
++                window->eolite_source_scroll =
++                    index - EOLITE_GOTO_ROWS + 1;
+             eolite_depth[slot] = 0;
+             eolite_open_source(window, slot);
+             window->eolite_selected = 0;
+@@ -2933,7 +2940,6 @@
+ #define EOLITE_PANEL_W 148
+ #define EOLITE_LIST_X (EOLITE_PANEL_W + 20)
+ #define EOLITE_GOTO_Y 44
+-#define EOLITE_GOTO_ROWS 6
+ #define EOLITE_ACTION_Y (EOLITE_GOTO_Y + 16 + EOLITE_GOTO_ROWS * 13)
+ #define EOLITE_LIST_Y (EOLITE_ACTION_Y + 84)
+ #define EOLITE_VISIBLE_ROWS 12
+@@ -2984,14 +2990,23 @@ static void eolite_draw(struct app_window *window, int slot)
+ 
+     draw_text_raw(x, goto_y, "Goto:", rgb(37, 99, 235), 1);
+-    for (row = 0; row < eolite_source_count && row < EOLITE_GOTO_ROWS; row++) {
++    draw_button(x + 58, goto_y - 3, 24, 14, "UP",
++        window->eolite_source_scroll > 0 ? rgb(71, 85, 105) :
++            rgb(148, 163, 184));
++    draw_button(x + 84, goto_y - 3, 24, 14, "DN",
++        window->eolite_source_scroll + EOLITE_GOTO_ROWS < eolite_source_count ?
++            rgb(71, 85, 105) : rgb(148, 163, 184));
++    for (row = 0; row < EOLITE_GOTO_ROWS; row++) {
++        int index = window->eolite_source_scroll + row;
+         int item_y = goto_y + 14 + row * 13;
+ 
+-        if (row == window->eolite_source)
++        if (index >= eolite_source_count)
++            break;
++        if (index == window->eolite_source)
+             fill_rect(x - 2, item_y - 1, EOLITE_PANEL_W, 12,
+                 rgb(219, 234, 254));
+         eolite_draw_icon(x, item_y - 2,
+-            eolite_icon_for_source(&eolite_sources[row]));
+-        draw_text_raw(x + 17, item_y, eolite_sources[row].label,
++            eolite_icon_for_source(&eolite_sources[index]));
++        draw_text_raw(x + 17, item_y, eolite_sources[index].label,
+             rgb(15, 23, 42), 1);
+     }
+@@ -3123,10 +3138,29 @@ static void eolite_click(struct app_window *window, int slot, int local_x,
+         }
+         return;
+     }
++    if (local_y >= EOLITE_GOTO_Y - 3 &&
++        local_y < EOLITE_GOTO_Y + 12 &&
++        local_x >= 72 && local_x < 122) {
++        int max_scroll = eolite_source_count - EOLITE_GOTO_ROWS;
++
++        if (max_scroll < 0)
++            max_scroll = 0;
++        if (local_x < 96 && window->eolite_source_scroll > 0)
++            window->eolite_source_scroll--;
++        else if (local_x >= 98 &&
++            window->eolite_source_scroll < max_scroll)
++            window->eolite_source_scroll++;
++        return;
++    }
+     if (local_y >= EOLITE_GOTO_Y + 14 &&
+         local_y < EOLITE_GOTO_Y + 14 + EOLITE_GOTO_ROWS * 13) {
+-        int index = (local_y - (EOLITE_GOTO_Y + 14)) / 13;
++        int row = (local_y - (EOLITE_GOTO_Y + 14)) / 13;
++        int index = window->eolite_source_scroll + row;
+ 
+         if (index >= 0 && index < eolite_source_count) {
+             window->eolite_source = index;
+@@ -3708,10 +3742,10 @@ static int open_window(enum app_kind app)
+         windows[slot].eolite_mode = EOLITE_MODE_LIST;
+         windows[slot].eolite_selected = 0;
+         windows[slot].eolite_scroll = 0;
++        snprintf(windows[slot].eolite_message,
++            sizeof(windows[slot].eolite_message),
++            "ENTER entrar  F5 atualiza+grava  F6 pasta  F7 ficheiro  "
++            "F8 NTFS escrita  F9/F10 marcar  F11 colar/sonda  F12 texto");
+         eolite_open_source(&windows[slot], slot);
+         eolite_refresh(&windows[slot], slot);
+-        snprintf(windows[slot].eolite_message,
+-            sizeof(windows[slot].eolite_message),
+-            "ENTER entrar  F5 atualiza+grava  F6 pasta  F7 ficheiro  "
+-            "F8 NTFS escrita  F9/F10 marcar  F11 colar/sonda  F12 texto");
+     }
+@@ -4868,6 +4902,11 @@ static void eolite_refresh(struct app_window *window, int slot)
+ 
+     eolite_scan_sources();
++    if (window->eolite_source_scroll + EOLITE_GOTO_ROWS >
++            eolite_source_count)
++        window->eolite_source_scroll = eolite_source_count > EOLITE_GOTO_ROWS ?
++            eolite_source_count - EOLITE_GOTO_ROWS : 0;
+     if (window->eolite_source < 0 ||
+         window->eolite_source >= eolite_source_count) {
+         window->eolite_source = 0;
+-        eolite_open_source(window, slot);
++        window->eolite_source_scroll = 0;
++        if (eolite_open_source(window, slot) != 0)
++            goto mount_failed;
+@@ -4881,10 +4920,11 @@ static void eolite_refresh(struct app_window *window, int slot)
+         count = eolite_list_minix(window, slot, show_parent);
+     } else {
+-        if (!eolite_volume_open[slot])
+-            eolite_open_source(window, slot);
++        if (!eolite_volume_open[slot] &&
++            eolite_open_source(window, slot) != 0)
++            goto mount_failed;
+         if (eolite_ntfs_backend(slot))
+             count = eolite_list_ntfs(slot, window->eolite_cluster,
+                 show_parent);
+@@ -4899,6 +4939,14 @@ static void eolite_refresh(struct app_window *window, int slot)
+     eolite_keep_selection_visible(window);
+     window->eolite_needs_refresh = 0;
++    return;
++
++mount_failed:
++    window->eolite_count = 0;
++    window->eolite_selected = 0;
++    window->eolite_scroll = 0;
++    window->eolite_needs_refresh = 0;
+ }
