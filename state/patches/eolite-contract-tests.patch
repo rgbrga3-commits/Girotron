@@ -3,7 +3,7 @@
 diff --git a/_tools/tests/test_girotron_sonda.py b/_tools/tests/test_girotron_sonda.py
 --- a/_tools/tests/test_girotron_sonda.py
 +++ b/_tools/tests/test_girotron_sonda.py
-@@ -335,19 +335,51 @@ class GiroTronSondaTests(unittest.TestCase):
+@@ -335,20 +335,51 @@ class GiroTronSondaTests(unittest.TestCase):
      def test_usbd_applies_the_xhci_first_usb_policy(self):
 -        """Auto prefere xHCI, usa EHCI como fallback e protege o input do BIOS."""
 +        """Auto limita-se a xHCI para nao tomar a emulacao PS/2 do BIOS."""
