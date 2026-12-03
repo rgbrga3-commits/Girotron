@@ -37,7 +37,7 @@ diff --git a/minix/commands/girotron/girotron_desktop.c b/minix/commands/girotro
  #define EOLITE_ACTION_Y (EOLITE_GOTO_Y + 16 + EOLITE_GOTO_ROWS * 13)
  #define EOLITE_LIST_Y (EOLITE_ACTION_Y + 84)
  #define EOLITE_VISIBLE_ROWS 12
-@@ -2984,14 +2990,23 @@ static void eolite_draw(struct app_window *window, int slot)
+@@ -2984,15 +2990,24 @@ static void eolite_draw(struct app_window *window, int slot)
  
      draw_text_raw(x, goto_y, "Goto:", rgb(37, 99, 235), 1);
 -    for (row = 0; row < eolite_source_count && row < EOLITE_GOTO_ROWS; row++) {
