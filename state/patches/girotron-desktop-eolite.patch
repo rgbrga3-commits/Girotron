@@ -64,7 +64,7 @@ diff --git a/minix/commands/girotron/girotron_desktop.c b/minix/commands/girotro
 +        draw_text_raw(x + 17, item_y, eolite_sources[index].label,
              rgb(15, 23, 42), 1);
      }
-@@ -3123,10 +3138,29 @@ static void eolite_click(struct app_window *window, int slot, int local_x,
+@@ -3123,9 +3138,24 @@ static void eolite_click(struct app_window *window, int slot, int local_x,
          }
          return;
      }
@@ -90,7 +90,7 @@ diff --git a/minix/commands/girotron/girotron_desktop.c b/minix/commands/girotro
  
          if (index >= 0 && index < eolite_source_count) {
              window->eolite_source = index;
-@@ -3708,10 +3742,10 @@ static int open_window(enum app_kind app)
+@@ -3708,9 +3742,10 @@ static int open_window(enum app_kind app)
          windows[slot].eolite_mode = EOLITE_MODE_LIST;
          windows[slot].eolite_selected = 0;
          windows[slot].eolite_scroll = 0;
@@ -105,7 +105,7 @@ diff --git a/minix/commands/girotron/girotron_desktop.c b/minix/commands/girotro
 -            "ENTER entrar  F5 atualiza+grava  F6 pasta  F7 ficheiro  "
 -            "F8 NTFS escrita  F9/F10 marcar  F11 colar/sonda  F12 texto");
      }
-@@ -4868,6 +4902,11 @@ static void eolite_refresh(struct app_window *window, int slot)
+@@ -4868,7 +4902,13 @@ static void eolite_refresh(struct app_window *window, int slot)
  
      eolite_scan_sources();
 +    if (window->eolite_source_scroll + EOLITE_GOTO_ROWS >
@@ -130,7 +130,7 @@ diff --git a/minix/commands/girotron/girotron_desktop.c b/minix/commands/girotro
          if (eolite_ntfs_backend(slot))
              count = eolite_list_ntfs(slot, window->eolite_cluster,
                  show_parent);
-@@ -4899,6 +4939,14 @@ static void eolite_refresh(struct app_window *window, int slot)
+@@ -4899,3 +4939,10 @@ static void eolite_refresh(struct app_window *window, int slot)
      eolite_keep_selection_visible(window);
      window->eolite_needs_refresh = 0;
 +    return;
