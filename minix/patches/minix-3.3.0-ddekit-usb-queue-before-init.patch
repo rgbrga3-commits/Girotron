@@ -1,0 +1,29 @@
+diff --git a/minix/lib/libddekit/src/usb_client.c b/minix/lib/libddekit/src/usb_client.c
+--- a/minix/lib/libddekit/src/usb_client.c
++++ b/minix/lib/libddekit/src/usb_client.c
+@@ -198,6 +198,4 @@
+-static void _ddekit_usb_thread()
+-{ 
+-	struct ddekit_minix_msg_q *mq = ddekit_minix_create_msg_q(USB_BASE, 
+-	                                    USB_BASE + 0x1000);
++static void _ddekit_usb_thread(struct ddekit_minix_msg_q *mq)
++{
+ 	message m;
+ 	int ipc_status;
+ 
+@@ -216,11 +214,14 @@
+ int ddekit_usb_init
+ (struct ddekit_usb_driver *drv,
+  ddekit_usb_malloc_fn     *unused,
+  ddekit_usb_free_fn       *_unused) 
+ {
++	struct ddekit_minix_msg_q *mq;
+ 	/* start usb_thread */
+ 	d_usb_driver = drv;
++	mq = ddekit_minix_create_msg_q(USB_BASE,
++	    USB_BASE + 0x1000);
+ 	usb_init("dde");
+-	_ddekit_usb_thread();
++	_ddekit_usb_thread(mq);
+ 	return 0;
+ }

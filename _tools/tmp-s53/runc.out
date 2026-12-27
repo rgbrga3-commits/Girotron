@@ -1,0 +1,4 @@
+qemu pid 7076 monitor tcp:5628
+serial: 16471 bytes
+True
+qemu parado

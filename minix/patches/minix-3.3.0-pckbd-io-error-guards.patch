@@ -1,0 +1,98 @@
+diff --git a/minix/drivers/hid/pckbd/pckbd.c b/minix/drivers/hid/pckbd/pckbd.c
+--- a/minix/drivers/hid/pckbd/pckbd.c
++++ b/minix/drivers/hid/pckbd/pckbd.c
+@@ -69,23 +69,29 @@ kbd_send(void)
+ 		return;
+ 
+-	if ((r = sys_inb(KB_STATUS, &sb)) != OK)
++	if ((r = sys_inb(KB_STATUS, &sb)) != OK) {
+ 		printf("PCKBD: send sys_inb() failed (1): %d\n", r);
++		return;
++	}
+ 
+ 	if (sb & (KB_OUT_FULL | KB_IN_FULL)) {
+ 		printf("PCKBD: not sending (1): sb = 0x%x\n", sb);
+ 		return;
+ 	}
+ 	micro_delay(KBC_IN_DELAY);
+-	if ((r = sys_inb(KB_STATUS, &sb)) != OK)
++	if ((r = sys_inb(KB_STATUS, &sb)) != OK) {
+ 		printf("PCKBD: send sys_inb() failed (2): %d\n", r);
++		return;
++	}
+ 	if (sb & (KB_OUT_FULL | KB_IN_FULL)) {
+ 		printf("PCKBD: not sending (2): sb = 0x%x\n", sb);
+ 		return;
+ 	}
+ 
+ 	/* Okay, buffer is really empty */
+-	if ((r = sys_outb(KEYBD, kbdout.buf[kbdout.offset])) != OK)
++	if ((r = sys_outb(KEYBD, kbdout.buf[kbdout.offset])) != OK) {
+ 		printf("PCKBD: send sys_outb() failed: %d\n", r);
++		return;
++	}
+ 	kbdout.offset++;
+ 	kbdout.avail--;
+ 	kbdout.expect_ack = 1;
+@@ -147,8 +153,10 @@ kb_wait(void)
+ 	unsigned char byte;
+ 
+ 	SPIN_FOR(&spin, KBC_WAIT_TIME) {
+-		if ((r = sys_inb(KB_STATUS, &status)) != OK)
++		if ((r = sys_inb(KB_STATUS, &status)) != OK) {
+ 			printf("PCKBD: wait sys_inb() failed: %d\n", r);
++			return FALSE;
++		}
+ 		if (status & KB_OUT_FULL)
+ 			(void) scan_keyboard(&byte, &isaux);
+ 		if (!(status & (KB_IN_FULL | KB_OUT_FULL)))
+@@ -166,7 +174,8 @@ kbc_cmd0(int cmd)
+ {
+ 	int r;
+ 
+-	kb_wait();
++	if (!kb_wait())
++		return;
+ 	if ((r = sys_outb(KB_COMMAND, cmd)) != OK)
+ 		printf("PCKBD: cmd0 sys_outb() failed: %d\n", r);
+ }
+@@ -180,10 +189,14 @@ kbc_cmd1(int cmd, int data)
+ {
+ 	int r;
+ 
+-	kb_wait();
+-	if ((r = sys_outb(KB_COMMAND, cmd)) != OK)
++	if (!kb_wait())
++		return;
++	if ((r = sys_outb(KB_COMMAND, cmd)) != OK) {
+ 		printf("PCKBD: cmd1 sys_outb() failed (1): %d\n", r);
+-	kb_wait();
++		return;
++	}
++	if (!kb_wait())
++		return;
+ 	if ((r = sys_outb(KEYBD, data)) != OK)
+ 		printf("PCKBD: cmd1 sys_outb() failed (2): %d\n", r);
+ }
+@@ -262,15 +275,19 @@ kbc_read(void)
+ 	int r;
+ 
+ 	SPIN_FOR(&spin, KBC_READ_TIME) {
+-		if ((r = sys_inb(KB_STATUS, &status)) != OK)
++		if ((r = sys_inb(KB_STATUS, &status)) != OK) {
+ 			printf("PCKBD: read sys_inb() failed (1): %d\n", r);
++			continue;
++		}
+ 		if (status & KB_OUT_FULL) {
+ 			micro_delay(KBC_IN_DELAY);
+-			if ((r = sys_inb(KEYBD, &byte)) != OK)
++			if ((r = sys_inb(KEYBD, &byte)) != OK) {
+ 				printf("PCKBD: read sys_inb() failed (2): "
+ 				    "%d\n", r);
++				continue;
++			}
+ 			if (status & KB_AUX_BYTE)
+ 				printf("PCKBD: read got aux 0x%x\n", byte);
+ 			return byte;
+ 		}
+ 	}

@@ -1,0 +1,200 @@
+##### eolite_draw 4347-4545
+static void eolite_draw(struct app_window *window, int slot)
+{
+    int x = window->x + 14;
+    int toolbar_y = window->y + TITLE_HEIGHT + EOLITE_TOOLBAR_Y;
+    int list_x = window->x + EOLITE_LIST_X;
+    int goto_y = window->y + TITLE_HEIGHT + eolite_goto_top(window);
+    int list_y = goto_y;
+    int rows = eolite_goto_rows(window);
+    eolite_tbtn_t buttons[EOLITE_TBTN_MAX];
+    int button_count = eolite_toolbar_buttons(window, buttons,
+        EOLITE_TBTN_MAX);
+    int row;
+    int button;
+    char line[EOLITE_PATH_MAX + 24];
+    char size_text[16];
+
+    /*
+     * Botoes do topo com a palavra inteira (2026-12-17): eram prefixos de duas
+     * letras ("CT", "CP", "CL", "NP", "VR", "CR", "IR"). As posicoes saem da
+     * tabela de eolite_toolbar_buttons(), a mesma que o rato usa no clique.
+     */
+    for (button = 0; button < button_count; button++) {
+        int action = buttons[button].action;
+        int bx = window->x + buttons[button].x;
+        int icon_x = bx + (buttons[button].width - EOLITE_ICON_DIM) / 2;
+
+        draw_button(bx, toolbar_y, buttons[button].width, 20,
+            eolite_tbtn_label(action), eolite_tbtn_color(action));
+        if (action == EOLITE_TBTN_BACK)
+            eolite_draw_icon(icon_x, toolbar_y + 4, EOLITE_ICON_BACK);
+        else if (action == EOLITE_TBTN_FORWARD)
+            eolite_draw_icon(icon_x, toolbar_y + 4, EOLITE_ICON_FORWARD);
+        else if (action == EOLITE_TBTN_UP)
+            eolite_draw_icon(icon_x, toolbar_y + 4, EOLITE_ICON_UP);
+    }
+    draw_text_raw(x, toolbar_y + 26, "Buscar", rgb(37, 99, 235), 1);
+    if (window->eolite_mode == EOLITE_MODE_NAME)
+        snprintf(line, sizeof(line), "%s_", window->eolite_input);
+    else
+        snprintf(line, sizeof(line), "%s", window->eolite_dir);
+    /*
+     * Campo de pesquisa (a direita do rotulo "Buscar", acima da lista de
+     * ficheiros): tem uma borda que MUDA DE COR quando o campo recebe o foco
+     * -- a tecla 'g' (ou 'o') chama eolite_begin_name(window, 4, "") e poe o
+     * modo em EOLITE_MODE_NAME. Em repouso a borda e' cinza (a mesma cor do
+     * painel das unidades sem foco, ver draw_focus_outline mais abaixo).
+     * O fundo branco fica por baixo do texto do caminho/pesquisa.
+     */
+    {
+        int field_x = list_x - 5;
+        int field_y = toolbar_y + 22;
+        int field_w = window->x + window->width - 10 - field_x;
+        uint32_t field_edge = window->eolite_mode == EOLITE_MODE_NAME ?
+            rgb(37, 99, 235) : rgb(203, 213, 225);
+
+        if (field_w < 40)
+            field_w = 40;
+        fill_rect(field_x + 1, field_y + 1, field_w - 2, 12,
+            rgb(255, 255, 255));
+        fill_rect(field_x + 1, field_y, field_w - 2, 1, field_edge);
+        fill_rect(field_x + 1, field_y + 13, field_w - 2, 1, field_edge);
+        fill_rect(field_x, field_y + 1, 1, 12, field_edge);
+        fill_rect(field_x + field_w - 1, field_y + 1, 1, 12, field_edge);
+    }
+    draw_text_raw(list_x, toolbar_y + 26, line, rgb(15, 23, 42), 1);
+
+    draw_text_raw(x, goto_y, "Unidades:", rgb(37, 99, 235), 1);
+    draw_button(x + 84, goto_y - 3, 24, 14, "UP",
+        window->eolite_source_scroll > 0 ? rgb(71, 85, 105) :
+            rgb(148, 163, 184));
+    draw_button(x + 110, goto_y - 3, 24, 14, "DN",
+        window->eolite_source_scroll + rows < eolite_source_count ?
+            rgb(71, 85, 105) : rgb(148, 163, 184));
+    for (row = 0; row < rows; row++) {
+        int index = window->eolite_source_scroll + row;
+        int item_y = goto_y + 14 + row * 13;
+
+        if (index >= eolite_source_count)
+            break;
+        if (index == window->eolite_source)
+            fill_rect(x - 2, item_y - 1, EOLITE_PANEL_W, 12,
+                rgb(219, 234, 254));
+        eolite_draw_icon(x, item_y - 2,
+            eolite_icon_for_source(&eolite_sources[index]));
+        draw_text_raw(x + 17, item_y, eolite_sources[index].label,
+            rgb(15, 23, 42), 1);
+    }
+    /* Moldura do painel com o foco do teclado: azul nas unidades, cinza na
+     * lista (TAB troca, ver eolite_key). */
+    draw_focus_outline(x - 4, goto_y - 5, EOLITE_PANEL_W + 4,
+        rows * 13 + 16,
+        window->eolite_focus == EOLITE_FOCUS_SOURCES ? rgb(37, 99, 235) :
+            rgb(203, 213, 225));
+    /*
+     * O contentor de ficheiros tem a MESMA altura do contentor de unidades
+     * (2026-12-18): a moldura comeca no mesmo y e acaba na mesma linha
+     * (eolite_sources_bottom), pelo que os dois "comprimentos" batem e nenhum
+     * desce ate' aos textos de teclas do fundo. A cor segue o foco do teclado.
+     */
+    draw_focus_outline(list_x - 4, goto_y - 5,
+        window->x + window->width - 10 - (list_x - 4),
+        eolite_sources_bottom(window) - (eolite_goto_top(window) - 5),
+        window->eolite_focus == EOLITE_FOCUS_LIST ? rgb(37, 99, 235) :
+            rgb(203, 213, 225));
+    /*
+     * Teclas no fundo da COLUNA ESQUERDA (o contentor de ficheiros esta' a
+     * direita): linhas curtas, para nao invadirem a lista.
+     */
+    {
+        int hint_y = window->y + window->height - EOLITE_LEFT_FOOT - 22;
+
+        draw_text_raw(x, hint_y, "F2/F6/F7 renomear/pasta/novo", 
+            rgb(51, 65, 85), 1);
+        draw_text_raw(x, hint_y + 12, "Del apagar  F8 NTFS  F9-F11 copiar",
+            rgb(51, 65, 85), 1);
+        draw_text_raw(x, hint_y + 24, "F3 ver  F4 editar  TAB unidades",
+            rgb(51, 65, 85), 1);
+        draw_text_raw(x, hint_y + 36, "G vai para  ENTER monta  F5 grava",
+            rgb(51, 65, 85), 1);
+    }
+
+    if (window->eolite_mode == EOLITE_MODE_PREVIEW ||
+        window->eolite_mode == EOLITE_MODE_EDIT) {
+        size_t index = 0;
+        int text_row = 0;
+
+        draw_text_raw(list_x, list_y,
+            window->eolite_mode == EOLITE_MODE_EDIT ?
+                "EDITAR (F4 grava)" : "PREVIEW (F3 volta, F4 edita)",
+            rgb(37, 99, 235), 1);
+        while (text_row < eolite_list_rows(window) + 6) {
+            char visible[92];
+            size_t used = 0;
+
+            while (window->eolite_text[index] != '\0' &&
+                window->eolite_text[index] != '\n' &&
+                used + 1 < sizeof(visible))
+                visible[used++] = window->eolite_text[index++];
+            visible[used] = '\0';
+            if (window->eolite_text[index] == '\n')
+                index++;
+            draw_text_raw(list_x, list_y + 16 + text_row * 13, visible,
+                rgb(15, 23, 42), 1);
+            text_row++;
+            if (window->eolite_text[index] == '\0')
+                break;
+        }
+        draw_text_raw(x, window->y + window->height - 22,
+            window->eolite_message, rgb(71, 85, 105), 1);
+        return;
+    }
+
+    draw_text_raw(list_x, list_y, "File", rgb(37, 99, 235), 1);
+    draw_text_raw(list_x + 220, list_y, "Type", rgb(37, 99, 235), 1);
+    draw_text_raw(list_x + 300, list_y, "Size", rgb(37, 99, 235), 1);
+    for (row = 0; row < eolite_list_rows(window); row++) {
+        int index = window->eolite_scroll + row;
+        eolite_item_t *item;
+        int item_y = list_y + 14 + row * 15;
+
+        if (index >= window->eolite_count)
+            break;
+        item = &eolite_items[slot][index];
+        if (index == window->eolite_selected)
+            fill_rect(list_x - 2, item_y - 2,
+                window->width - EOLITE_LIST_X - 20, 14, rgb(219, 234, 254));
+        snprintf(line, sizeof(line), "%s", item->name);
+        eolite_draw_icon(list_x, item_y - 3, eolite_icon_for_item(item));
+        draw_text_raw(list_x + 16, item_y, line,
+            (item->attr & GFAT_ATTR_DIRECTORY) ? rgb(30, 64, 175) :
+                rgb(15, 23, 42), 1);
+        draw_text_raw(list_x + 220, item_y, item->type, rgb(71, 85, 105), 1);
+        eolite_size_text(item->size, size_text, sizeof(size_text));
+        draw_text_raw(list_x + 300, item_y, size_text, rgb(71, 85, 105), 1);
+    }
+    if (window->eolite_count == 0) {
+        /*
+         * Quando a unidade nao abriu, a razao (a mensagem da sonda de unidade)
+         * e o que interessa: a linha de estado da janela encosta ao fundo do
+         * ecra e fica escondida, por isso a razao aparece aqui, na lista.
+         */
+        const char *empty_text = "pasta vazia ou sem acesso";
+
+        if (!eolite_minix_backend(window) && !eolite_volume_open[slot] &&
+            window->eolite_message[0] != '\0')
+            empty_text = window->eolite_message;
+        draw_text_raw(list_x, list_y + 14, empty_text, rgb(185, 28, 28), 1);
+    }
+    draw_text_raw(x, window->y + window->height - 22, window->eolite_message,
+        rgb(71, 85, 105), 1);
+}
+
+static int eolite_full_path2(const char *directory, const char *name,
+    char *out, size_t capacity)
+{
+    size_t length = strlen(directory);
+    int need_slash = length > 0 && directory[length - 1] != '/';
+
+    return snprintf(out, capacity, "%s%s%s", directory,

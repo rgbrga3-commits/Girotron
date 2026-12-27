@@ -1,0 +1,32 @@
+{
+  "skill": "desktop-a11y-specialist",
+  "scope": [
+    "C:\\Users\\Windows\\Downloads\\projetos\\girotron-minix\\minix\\commands\\girotron\\girotron_desktop.c"
+  ],
+  "findings": [
+    {
+      "rule": "DESKTOP-API-001",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "location": "girotron_desktop.c:659-675",
+      "summary": "The changing mouse state and event count are drawn only as framebuffer pixels, so assistive technology cannot discover or receive updates to this status.",
+      "fix": "Expose the status through an accessibility API supported by the target platform, with programmatically available mouse state and event count; announce meaningful state changes without moving focus.",
+      "evidence": "draw_desktop() formats status_line and passes it to draw_text(); no accessible status interface is exposed."
+    },
+    {
+      "rule": "DESKTOP-TEXT-001",
+      "wcag": "1.4.4 AA",
+      "severity": "moderate",
+      "location": "girotron_desktop.c:659-675",
+      "summary": "The fixed-size status text is not resizable and can be clipped at the supported minimum screen width.",
+      "fix": "Support user-adjustable text scaling and ensure the complete status remains available at larger text sizes and narrow resolutions, for example by wrapping or providing a separately navigable status view.",
+      "evidence": "The status uses scale 1 bitmap text and has no wrapping; the default line is about 86 characters, or 516 pixels at 6 pixels per character, exceeding the 480-pixel minimum display width."
+    }
+  ],
+  "passed": [
+    "The wording distinguishes mouse descriptor-open state from the separately labeled received-event count."
+  ],
+  "notes": [
+    "Static source review only; runtime testing with a screen reader or magnifier was not performed."
+  ]
+}

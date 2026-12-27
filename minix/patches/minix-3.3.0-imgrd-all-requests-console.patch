@@ -1,0 +1,45 @@
+diff --git a/minix/lib/libblockdriver/driver.c b/minix/lib/libblockdriver/driver.c
+--- a/minix/lib/libblockdriver/driver.c
++++ b/minix/lib/libblockdriver/driver.c
+@@ -397,6 +397,11 @@ void blockdriver_process_on_thread(struct blockdriver *bdp, message *m_ptr,
+   int r;
++#ifdef GIROTRON_IMGRD_DIAGNOSTICS
++  static unsigned int imgrd_io_requests;
++  int imgrd_io_request;
++  unsigned int imgrd_io_sequence;
++#endif
+ 
+   /* Check for notifications first. We never reply to notifications. */
+@@ -446,6 +451,20 @@ void blockdriver_process_on_thread(struct blockdriver *bdp, message *m_ptr,
+   trace_start(id, m_ptr);
++
++#ifdef GIROTRON_IMGRD_DIAGNOSTICS
++  imgrd_io_request = m_ptr->m_lbdev_lblockdriver_msg.minor == 6 &&
++	(m_ptr->m_type == BDEV_READ || m_ptr->m_type == BDEV_WRITE ||
++	 m_ptr->m_type == BDEV_GATHER || m_ptr->m_type == BDEV_SCATTER);
++  imgrd_io_sequence = imgrd_io_requests;
++  if (imgrd_io_request && imgrd_io_requests < 32) {
++	printf("GIROTRON_IMGRD: begin request=%u type=%d minor=%d "
++		"count=%d endpoint=%d\n", imgrd_io_requests,
++		m_ptr->m_type, (int) m_ptr->m_lbdev_lblockdriver_msg.minor,
++		m_ptr->m_lbdev_lblockdriver_msg.count, m_ptr->m_source);
++	imgrd_io_requests++;
++  }
++#endif
+ 
+   /* Call the appropriate function(s) for this request. */
+   switch (m_ptr->m_type) {
+   case BDEV_OPEN:	r = do_open(bdp, m_ptr);	break;
+@@ -465,6 +484,11 @@ void blockdriver_process_on_thread(struct blockdriver *bdp, message *m_ptr,
+   if (bdp->bdr_cleanup != NULL)
+ 	(*bdp->bdr_cleanup)();
++
++#ifdef GIROTRON_IMGRD_DIAGNOSTICS
++  if (imgrd_io_request && imgrd_io_sequence < 32)
++	printf("GIROTRON_IMGRD: end request=%u result=%d\n",
++		imgrd_io_sequence, r);
++#endif
+ 
+   trace_finish(id, r);
+ 
+   blockdriver_reply(m_ptr, ipc_status, r);

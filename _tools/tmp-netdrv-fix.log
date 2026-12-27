@@ -1,0 +1,9 @@
+== 1) patch a fonte do libsys (idempotente) ==
+ja' patched: /root/minix-src/minix/lib/libsys/arch/i386/tsc_util.c
+ja' patched: /root/minix-src/minix/fs/procfs/cpuinfo.c
+ja' esta' 16
+== 2) libsys ==
+== 3) drivers (relink com o libsys novo) ==
+-rwxr-xr-x 1 root root 62330 Dec 22 14:08 /root/minix-src/obj/minix/drivers/net/e1000/e1000
+-rwxr-xr-x 1 root root 67564 Dec 22 14:08 /root/minix-src/obj/minix/drivers/net/rtl8169/rtl8169
+== fim: usar estes binarios em Make-Llama2Image.sh ==

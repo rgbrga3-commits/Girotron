@@ -1,0 +1,587 @@
+diff --git a/minix/include/minix/pae_probe.h b/minix/include/minix/pae_probe.h
+new file mode 100644
+--- /dev/null
++++ b/minix/include/minix/pae_probe.h
+@@ -0,0 +1,149 @@
++#ifndef _MINIX_PAE_PROBE_H
++#define _MINIX_PAE_PROBE_H
++
++#include <stdint.h>
++#include <minix/pae_probe_status.h>
++
++#define PAE_PROBE_WIDTH 1280
++#define PAE_PROBE_HEIGHT 160
++
++static const uint8_t pae_probe_font[128][5] = {
++	['A'] = {0x7e, 0x11, 0x11, 0x11, 0x7e},
++	['B'] = {0x7f, 0x49, 0x49, 0x49, 0x36},
++	['C'] = {0x3e, 0x41, 0x41, 0x41, 0x22},
++	['D'] = {0x7f, 0x41, 0x41, 0x22, 0x1c},
++	['E'] = {0x7f, 0x49, 0x49, 0x49, 0x41},
++	['F'] = {0x7f, 0x09, 0x09, 0x09, 0x01},
++	['G'] = {0x3e, 0x41, 0x49, 0x49, 0x7a},
++	['H'] = {0x7f, 0x08, 0x08, 0x08, 0x7f},
++	['I'] = {0x00, 0x41, 0x7f, 0x41, 0x00},
++	['J'] = {0x20, 0x40, 0x41, 0x3f, 0x01},
++	['K'] = {0x7f, 0x08, 0x14, 0x22, 0x41},
++	['L'] = {0x7f, 0x40, 0x40, 0x40, 0x40},
++	['M'] = {0x7f, 0x02, 0x0c, 0x02, 0x7f},
++	['N'] = {0x7f, 0x04, 0x08, 0x10, 0x7f},
++	['O'] = {0x3e, 0x41, 0x41, 0x41, 0x3e},
++	['P'] = {0x7f, 0x09, 0x09, 0x09, 0x06},
++	['Q'] = {0x3e, 0x41, 0x51, 0x21, 0x5e},
++	['R'] = {0x7f, 0x09, 0x19, 0x29, 0x46},
++	['S'] = {0x46, 0x49, 0x49, 0x49, 0x31},
++	['T'] = {0x01, 0x01, 0x7f, 0x01, 0x01},
++	['U'] = {0x3f, 0x40, 0x40, 0x40, 0x3f},
++	['V'] = {0x1f, 0x20, 0x40, 0x20, 0x1f},
++	['W'] = {0x3f, 0x40, 0x30, 0x40, 0x3f},
++	['X'] = {0x63, 0x14, 0x08, 0x14, 0x63},
++	['Y'] = {0x07, 0x08, 0x70, 0x08, 0x07},
++	['Z'] = {0x61, 0x51, 0x49, 0x45, 0x43},
++	['0'] = {0x3e, 0x51, 0x49, 0x45, 0x3e},
++	['1'] = {0x00, 0x42, 0x7f, 0x40, 0x00},
++	['2'] = {0x42, 0x61, 0x51, 0x49, 0x46},
++	['3'] = {0x21, 0x41, 0x45, 0x4b, 0x31},
++	['4'] = {0x18, 0x14, 0x12, 0x7f, 0x10},
++	['5'] = {0x27, 0x45, 0x45, 0x45, 0x39},
++	['6'] = {0x3c, 0x4a, 0x49, 0x49, 0x30},
++	['7'] = {0x01, 0x71, 0x09, 0x05, 0x03},
++	['8'] = {0x36, 0x49, 0x49, 0x49, 0x36},
++	['9'] = {0x06, 0x49, 0x49, 0x29, 0x1e},
++	[':'] = {0x00, 0x36, 0x36, 0x00, 0x00},
++	['-'] = {0x08, 0x08, 0x08, 0x08, 0x08},
++};
++
++static void
++pae_probe_text(volatile uint32_t *pixels, uint32_t stride,
++	uint32_t width, uint32_t height, uint32_t x, uint32_t y,
++	const char *text, uint32_t color)
++{
++	for (; *text; text++, x += 12) {
++		unsigned char ch = (unsigned char)*text;
++		unsigned int col, row, sx, sy;
++
++		if (ch >= 128)
++			ch = '?';
++		for (col = 0; col < 5; col++) {
++			for (row = 0; row < 7; row++) {
++				if (!(pae_probe_font[ch][col] & (1U << row)))
++					continue;
++				for (sy = 0; sy < 2; sy++) {
++					for (sx = 0; sx < 2; sx++) {
++						uint32_t px = x + col * 2 + sx;
++						uint32_t py = y + row * 2 + sy;
++						if (px < width && py < height)
++							pixels[py * stride + px] = color;
++					}
++				}
++			}
++		}
++	}
++}
++
++static void
++pae_probe_hex(volatile uint32_t *pixels, uint32_t stride,
++	uint32_t width, uint32_t height, uint32_t x, uint32_t y,
++	uint32_t value, uint32_t color)
++{
++	static const char digits[] = "0123456789ABCDEF";
++	char text[9];
++	int i;
++
++	for (i = 7; i >= 0; i--) {
++		text[i] = digits[value & 0x0f];
++		value >>= 4;
++	}
++	text[8] = '\0';
++	pae_probe_text(pixels, stride, width, height, x, y, text, color);
++}
++
++static void
++pae_probe_draw(volatile uint32_t *pixels, uint32_t stride,
++	uint32_t width, uint32_t height, const char *kernel_stage,
++	const char *vm_stage, uint32_t error, const char *vsp_label,
++	uint32_t vsp, const char *length_label, uint32_t length,
++	const char *region_label, uint32_t region, uint32_t cr4)
++{
++	uint32_t panel_width = width < PAE_PROBE_WIDTH ?
++		width : PAE_PROBE_WIDTH;
++	uint32_t panel_height = height < PAE_PROBE_HEIGHT ?
++		height : PAE_PROBE_HEIGHT;
++	uint32_t x, y;
++	uint32_t white = 0x00f2f4f8;
++	uint32_t cyan = 0x0060d8ff;
++	uint32_t green = 0x0040ff90;
++	uint32_t red = error ? 0x00ff6060 : white;
++
++	for (y = 0; y < panel_height; y++)
++		for (x = 0; x < panel_width; x++)
++			pixels[y * stride + x] = 0x00111b2e;
++
++	pae_probe_text(pixels, stride, panel_width, panel_height,
++		12, 6, "PAE VBE PROBE", cyan);
++	pae_probe_text(pixels, stride, panel_width, panel_height,
++		12, 26, "KERNEL:", white);
++	pae_probe_text(pixels, stride, panel_width, panel_height,
++		108, 26, kernel_stage, green);
++	pae_probe_text(pixels, stride, panel_width, panel_height,
++		12, 44, "MEMORY:", white);
++	pae_probe_text(pixels, stride, panel_width, panel_height,
++		108, 44, vm_stage, green);
++	pae_probe_text(pixels, stride, panel_width, panel_height,
++		12, 62, "ERROR:", red);
++	pae_probe_hex(pixels, stride, panel_width, panel_height,
++		108, 62, error, red);
++	pae_probe_text(pixels, stride, panel_width, panel_height,
++		12, 80, vsp_label, white);
++	pae_probe_hex(pixels, stride, panel_width, panel_height,
++		108, 80, vsp, white);
++	pae_probe_text(pixels, stride, panel_width, panel_height,
++		12, 98, length_label, white);
++	pae_probe_hex(pixels, stride, panel_width, panel_height,
++		108, 98, length, white);
++	pae_probe_text(pixels, stride, panel_width, panel_height,
++		12, 116, region_label, white);
++	pae_probe_hex(pixels, stride, panel_width, panel_height,
++		108, 116, region, white);
++	pae_probe_text(pixels, stride, panel_width, panel_height,
++		12, 134, "CR4:", white);
++	pae_probe_hex(pixels, stride, panel_width, panel_height,
++		108, 134, cr4, white);
++}
++
++#endif
+diff --git a/minix/include/minix/pae_probe_status.h b/minix/include/minix/pae_probe_status.h
+new file mode 100644
+--- /dev/null
++++ b/minix/include/minix/pae_probe_status.h
+@@ -0,0 +1,14 @@
++#ifndef _MINIX_PAE_PROBE_STATUS_H
++#define _MINIX_PAE_PROBE_STATUS_H
++#include <stdint.h>
++enum pae_probe_vm_stage {
++	PAE_PROBE_VM_WAITING, PAE_PROBE_VM_INIT, PAE_PROBE_VM_ELF_LOAD,
++	PAE_PROBE_VM_ELF_FAIL, PAE_PROBE_VM_STACK_MAP,
++	PAE_PROBE_VM_STACK_MAP_FAIL, PAE_PROBE_VM_STACK_MAPPED,
++	PAE_PROBE_VM_STACK_COPY_FAIL, PAE_PROBE_VM_EXEC_FAIL,
++	PAE_PROBE_VM_READY
++};
++struct pae_probe_vm_status {
++	uint32_t stage, error, vsp, length, region;
++};
++#endif
+diff --git a/minix/kernel/arch/i386/pg_utils.c b/minix/kernel/arch/i386/pg_utils.c
+--- a/minix/kernel/arch/i386/pg_utils.c
++++ b/minix/kernel/arch/i386/pg_utils.c
+@@ -4,10 +4,12 @@
+ #include <assert.h>
+ #include "kernel/kernel.h"
+ #include "arch_proto.h"
+ 
+ #include <string.h>
++#include <machine/framebuffer.h>
++#include <minix/pae_probe.h>
+ 
+ /* These are set/computed in kernel.lds. */
+ extern char _kern_vir_base, _kern_phys_base, _kern_size;
+ 
+ /* Retrieve the absolute values to something we can use. */
+@@ -16,10 +18,88 @@
+ static vir_bytes kern_kernlen = (vir_bytes) &_kern_size;
+ 
+ /* PAE root and flat array of four 512-entry page directories. */
+ static u64_t pdpt[I386_PAGE_SIZE/sizeof(u64_t)] __aligned(I386_PAGE_SIZE);
+ static u64_t pagedir[I386_VM_DIR_ENTRIES] __aligned(I386_PAGE_SIZE);
++
++extern char *video_mem;
++
++static const char *pae_probe_kernel_stage = "BOOT";
++static struct pae_probe_vm_status pae_probe_vm_status = {
++	PAE_PROBE_VM_WAITING, 0, 0, 0, 0
++};
++
++static const char *
++pae_probe_vm_stage_name(uint32_t stage)
++{
++	switch (stage) {
++	case PAE_PROBE_VM_INIT: return "MEMORY INIT";
++	case PAE_PROBE_VM_ELF_LOAD: return "ELF LOAD";
++	case PAE_PROBE_VM_ELF_FAIL: return "ELF FAIL";
++	case PAE_PROBE_VM_STACK_MAP: return "STACK MAP";
++	case PAE_PROBE_VM_STACK_MAP_FAIL: return "STACK MAP FAIL";
++	case PAE_PROBE_VM_STACK_MAPPED: return "STACK MAPPED";
++	case PAE_PROBE_VM_STACK_COPY_FAIL: return "STACK COPY FAIL";
++	case PAE_PROBE_VM_EXEC_FAIL: return "EXEC FAIL";
++	case PAE_PROBE_VM_READY: return "MEMORY READY";
++	case PAE_PROBE_VM_WAITING: return "MEMORY WAITING";
++	default: return "UNKNOWN";
++	}
++}
++
++static void
++pae_probe_kernel_draw(const char *vsp_label, const char *length_label,
++	const char *region_label)
++{
++	struct minix_framebuffer_info *info = &kinfo_framebuffer;
++	volatile uint32_t *pixels;
++	uint64_t end;
++
++	if (info->mfi_magic != MINIX_FRAMEBUFFER_INFO_MAGIC ||
++	    info->mfi_depth != 32 || info->mfi_physaddr == 0 ||
++	    info->mfi_physaddr > UINT32_MAX || info->mfi_width == 0 ||
++	    info->mfi_height == 0 || info->mfi_stride < info->mfi_width * 4U)
++		return;
++	end = info->mfi_physaddr + (uint64_t)info->mfi_stride * info->mfi_height;
++	if (end < info->mfi_physaddr || end > 0x100000000ULL)
++		return;
++	if (video_mem == NULL)
++		return;
++	pixels = (volatile uint32_t *)(uintptr_t)video_mem;
++	pae_probe_draw(pixels,
++	    info->mfi_stride / 4, info->mfi_width, info->mfi_height,
++	    pae_probe_kernel_stage, pae_probe_vm_stage_name(pae_probe_vm_status.stage),
++	    pae_probe_vm_status.error, vsp_label, pae_probe_vm_status.vsp,
++	    length_label, pae_probe_vm_status.length, region_label,
++	    pae_probe_vm_status.region, read_cr4());
++}
++
++static void
++pae_probe_kernel_update(const char *stage)
++{
++	pae_probe_kernel_stage = stage;
++	pae_probe_kernel_draw("VSP:", "LENGTH:", "REGION:");
++}
++
++void
++pae_probe_kernel_update_vm(const struct pae_probe_vm_status *status)
++{
++	pae_probe_vm_status = *status;
++	pae_probe_kernel_draw("VSP:", "LENGTH:", "REGION:");
++}
++
++void
++pae_probe_kernel_update_cr3(uint32_t cr3, uint32_t ptv, uint32_t kstack)
++{
++	pae_probe_kernel_stage = "MEM CR3";
++	pae_probe_vm_status.stage = PAE_PROBE_VM_INIT;
++	pae_probe_vm_status.error = 0;
++	pae_probe_vm_status.vsp = cr3;
++	pae_probe_vm_status.length = ptv;
++	pae_probe_vm_status.region = kstack;
++	pae_probe_kernel_draw("CR3:", "PTV:", "KSP0:");
++}
+ 
+ void print_memmap(kinfo_t *cbi)
+ {
+         int m;
+         assert(cbi->mmap_size < MAXMEMMAP);
+@@ -203,10 +263,11 @@
+ void vm_enable_paging(void)
+ {
+         u32_t cr0, cr4;
+         int pgeok;
+ 
++	pae_probe_kernel_update("PG SETUP");
+ 	if(!_cpufeature(_CPUF_I386_PAE))
+ 		panic("CPU does not support PAE");
+ 	if(!_cpufeature(_CPUF_I386_PSE))
+ 		panic("CPU does not support PAE 2 MiB pages");
+         pgeok = _cpufeature(_CPUF_I386_PGE);
+@@ -216,33 +277,41 @@
+ 
+ 	/* The boot loader should have put us in protected mode. */
+ 	assert(cr0 & I386_CR0_PE);
+ 
+         /* First clear PG and PGE flag, as PGE must be enabled after PG. */
++        pae_probe_kernel_update("PG CLEAR");
+         write_cr0(cr0 & ~I386_CR0_PG);
++	pae_probe_kernel_update("CR4 CLEAR");
+         write_cr4(cr4 & ~(I386_CR4_PGE | I386_CR4_PSE | I386_CR4_PAE));
+ 
+         cr0= read_cr0();
+         cr4= read_cr4();
+ 
+         /* Enable PAE before loading the PDPT and enabling paging. */
+         cr4 |= I386_CR4_PAE | I386_CR4_PSE;
+ 
++        pae_probe_kernel_update("CR4 PAE");
+         write_cr4(cr4);
++	pae_probe_kernel_update("CR3 PDPT");
+ 	write_cr3(vir2phys(pdpt));
+ 
+         /* First enable paging, then enable global page flag. */
+         cr0 |= I386_CR0_PG;
++        pae_probe_kernel_update("PG ENABLE");
+         write_cr0(cr0);
+         cr0 |= I386_CR0_WP;
++        pae_probe_kernel_update("CR0 WP");
+         write_cr0(cr0);
+ 
+         /* May we enable these features? */
+         if(pgeok)
+                 cr4 |= I386_CR4_PGE;
+ 
++        pae_probe_kernel_update("PAE READY");
+         write_cr4(cr4);
++	pae_probe_kernel_update("KERNEL READY");
+ }
+ 
+ phys_bytes pg_load(void)
+ {
+ 	phys_bytes phpagedir = vir2phys(pdpt);
+diff --git a/minix/kernel/arch/i386/arch_do_vmctl.c b/minix/kernel/arch/i386/arch_do_vmctl.c
+--- a/minix/kernel/arch/i386/arch_do_vmctl.c
++++ b/minix/kernel/arch/i386/arch_do_vmctl.c
+@@ -14,7 +14,9 @@
+ #include "arch_proto.h"
+ 
+ extern phys_bytes video_mem_vaddr;
+ 
+ extern char *video_mem;
++extern u32_t k_percpu_stacks[];
++extern void pae_probe_kernel_update_cr3(u32_t cr3, u32_t ptv, u32_t kstack);
+ 
+ static void setcr3(struct proc *p, u32_t cr3, u64_t *v)
+@@ -25,4 +27,6 @@
+ 	if(p->p_nr == VM_PROC_NR) {
+ 		if (arch_enable_paging(p) != OK)
+ 			panic("arch_enable_paging failed");
++		pae_probe_kernel_update_cr3(p->p_seg.p_cr3,
++		    (u32_t)p->p_seg.p_cr3_v, k_percpu_stacks[0]);
+ 	}
+diff --git a/minix/servers/vm/main.c b/minix/servers/vm/main.c
+--- a/minix/servers/vm/main.c
++++ b/minix/servers/vm/main.c
+@@ -18,10 +18,11 @@
+ #include <minix/vfsif.h>
+ 
+ #include <sys/exec.h>
+ 
+ #include <libexec.h>
++#include <minix/pae_probe_status.h>
+ #include <ctype.h>
+ #include <errno.h>
+ #include <string.h>
+ #include <env.h>
+ #include <stdio.h>
+@@ -227,10 +228,27 @@
+ 	struct exec_info execi;
+ 	struct boot_image *ip;
+ 	struct vmproc *vmp;
+ };
+ 
++static void
++pae_probe_vm_update(uint32_t stage, int error, vir_bytes vsp,
++	size_t length, vir_bytes region)
++{
++	struct pae_probe_vm_status status;
++	int r;
++	status.stage = stage;
++	status.error = (uint32_t)error;
++	status.vsp = (uint32_t)vsp;
++	status.length = (uint32_t)length;
++	status.region = (uint32_t)region;
++	r = sys_diagctl(DIAGCTL_CODE_PAE_PROBE, (char *)&status,
++	    (int)sizeof(status));
++	if (r != OK)
++		printf("VM: VBE probe update failed: stage=%u error=%d\n", stage, r);
++}
++
+ static int libexec_copy_physcopy(struct exec_info *execi,
+ 	off_t off, vir_bytes vaddr, size_t len)
+ {
+ 	vir_bytes end;
+ 	struct vm_exec_info *ei = execi->opaque;
+@@ -308,19 +326,23 @@
+ 	execi->filesize = ip->len;
+ 
+ 	vmexeci.ip = ip;
+ 	vmexeci.vmp = vmp;
+ 
++	pae_probe_vm_update(PAE_PROBE_VM_ELF_LOAD, 0, 0, 0, 0);
++
+ 	/* callback functions and data */
+ 	execi->copymem = libexec_copy_physcopy;
+ 	execi->clearproc = NULL;
+ 	execi->clearmem = libexec_clear_sys_memset;
+ 	execi->allocmem_prealloc_junk = libexec_alloc_vm_prealloc;
+ 	execi->allocmem_prealloc_cleared = libexec_alloc_vm_prealloc;
+ 	execi->allocmem_ondemand = libexec_alloc_vm_ondemand;
+ 
+ 	if ((load_error = libexec_load_elf(execi)) != OK)
++		pae_probe_vm_update(PAE_PROBE_VM_ELF_FAIL, load_error, 0, 0, 0);
++	if (load_error != OK)
+ 		panic("vm: boot process load of process %s (ep=%d) failed: error %d\n",
+ 			execi->progname, vmp->vm_endpoint, load_error);
+ 
+ 	/* Setup a minimal stack. */
+ 	minix_stack_params(path, argv, envp, &frame_size, &overflow, &argc,
+@@ -333,31 +355,51 @@
+ 			execi->progname, vmp->vm_endpoint);
+ 
+ 	minix_stack_fill(path, argc, argv, envc, envp, frame_size, frame, &vsp,
+ 		&psp);
+ 
++	{
++		struct vir_region *stack_region;
++		stack_region = map_lookup(vmp, vsp, NULL);
++		pae_probe_vm_update(PAE_PROBE_VM_STACK_MAP, 0, vsp, frame_size,
++		    stack_region ? stack_region->vaddr : 0);
++	}
++
+ 	load_error = handle_memory_once(vmp, vsp, frame_size, 1);
+ 	if(load_error != OK) {
++		struct vir_region *stack_region;
++		stack_region = map_lookup(vmp, vsp, NULL);
++		pae_probe_vm_update(PAE_PROBE_VM_STACK_MAP_FAIL, load_error,
++		    vsp, frame_size, stack_region ? stack_region->vaddr : 0);
+ 		printf("VM: boot stack map details: error=%d vsp=%lx frame=%lu stack_high=%lx stack_size=%lu\n",
+ 			load_error, (unsigned long)(vir_bytes)vsp,
+ 			(unsigned long)frame_size,
+ 			(unsigned long)execi->stack_high,
+ 			(unsigned long)execi->stack_size);
+ 		map_printmap(vmp);
+ 		panic("vm: could not map stack for boot process %s (ep=%d)\n",
+ 			execi->progname, vmp->vm_endpoint);
+ 	}
+ 
+-	if(sys_datacopy(SELF, (vir_bytes)frame, vmp->vm_endpoint, vsp, frame_size) != OK)
++	pae_probe_vm_update(PAE_PROBE_VM_STACK_MAPPED, 0, vsp, frame_size, vsp);
++	load_error = sys_datacopy(SELF, (vir_bytes)frame, vmp->vm_endpoint,
++	    vsp, frame_size);
++	if(load_error != OK) {
++		pae_probe_vm_update(PAE_PROBE_VM_STACK_COPY_FAIL, load_error,
++		    vsp, frame_size, vsp);
+ 		panic("vm: could not copy stack for boot process %s (ep=%d)\n",
+ 			execi->progname, vmp->vm_endpoint);
+-
+-	if(sys_exec(vmp->vm_endpoint, (vir_bytes)vsp,
++	}
++	load_error = sys_exec(vmp->vm_endpoint, (vir_bytes)vsp,
+ 		   (vir_bytes)execi->progname, execi->pc,
+-		   vsp + ((int)psp - (int)frame)) != OK)
++		   vsp + ((int)psp - (int)frame));
++	if(load_error != OK) {
++		pae_probe_vm_update(PAE_PROBE_VM_EXEC_FAIL, load_error,
++		    vsp, frame_size, vsp);
+ 		panic("vm: boot process exec of process %s (ep=%d) failed\n",
+ 			execi->progname,vmp->vm_endpoint);
++	}
+ 
+ 	/* make it runnable */
+ 	if(sys_vmctl(vmp->vm_endpoint, VMCTL_BOOTINHIBIT_CLEAR, 0) != OK)
+ 		panic("VMCTL_BOOTINHIBIT_CLEAR failed");
+ }
+@@ -377,10 +419,12 @@
+ 	static struct memory mem_chunks[NR_MEMS];
+ 	static struct boot_image *ip;
+ 	extern void __minix_init(void);
+ 	multiboot_module_t *mod;
+ 	vir_bytes kern_dyn, kern_static;
++
++	pae_probe_vm_update(PAE_PROBE_VM_INIT, 0, 0, 0, 0);
+ 
+ #if SANITYCHECKS
+ 	incheck = nocheck = 0;
+ #endif
+ 
+@@ -462,10 +506,12 @@
+ 		/* Free the file blob */
+ 		assert(!(ip->start_addr % VM_PAGE_SIZE));
+ 		ip->len = roundup(ip->len, VM_PAGE_SIZE);
+ 		free_mem(ABS2CLICK(ip->start_addr), ABS2CLICK(ip->len));
+ 	}
++
++	pae_probe_vm_update(PAE_PROBE_VM_READY, 0, 0, 0, 0);
+ 
+ 	/* Set up table of calls. */
+ #define CALLMAP(code, func) { int _cmi;		      \
+ 	_cmi=CALLNUMBER(code);				\
+ 	assert(_cmi >= 0);					\
+diff --git a/minix/lib/libsys/sys_diagctl.c b/minix/lib/libsys/sys_diagctl.c
+--- a/minix/lib/libsys/sys_diagctl.c
++++ b/minix/lib/libsys/sys_diagctl.c
+@@ -10,6 +10,7 @@
+   switch(code) {
+   case DIAGCTL_CODE_DIAG:
++  case DIAGCTL_CODE_PAE_PROBE:
+ 	m.m_lsys_krn_sys_diagctl.buf = (vir_bytes)arg1;
+ 	m.m_lsys_krn_sys_diagctl.len = arg2;
+ 	break;
+   case DIAGCTL_CODE_STACKTRACE:
+diff --git a/minix/kernel/system/do_diagctl.c b/minix/kernel/system/do_diagctl.c
+--- a/minix/kernel/system/do_diagctl.c
++++ b/minix/kernel/system/do_diagctl.c
+@@ -8,10 +8,15 @@
+  *	m_lsys_krn_sys_diagctl.len
+  *	m_lsys_krn_sys_diagctl.endpt
+  */
+ 
+ #include "kernel/system.h"
++#include <minix/pae_probe_status.h>
++
++#ifdef __i386__
++extern void pae_probe_kernel_update_vm(const struct pae_probe_vm_status *status);
++#endif
+ 
+ 
+ /*===========================================================================*
+  *			        do_diagctl				     *
+  *===========================================================================*/
+@@ -20,10 +25,28 @@
+   vir_bytes len, buf;
+   static char mybuf[DIAG_BUFSIZE];
+   int s, i, proc_nr;
+ 
+   switch (m_ptr->m_lsys_krn_sys_diagctl.code) {
++#ifdef __i386__
++    case DIAGCTL_CODE_PAE_PROBE: {
++	struct pae_probe_vm_status status;
++	if (caller->p_endpoint != VM_PROC_NR)
++		return EPERM;
++	buf = m_ptr->m_lsys_krn_sys_diagctl.buf;
++	len = m_ptr->m_lsys_krn_sys_diagctl.len;
++	if (len != sizeof(status))
++		return EINVAL;
++	if ((s = data_copy_vmcheck(caller, caller->p_endpoint, buf, KERNEL,
++	    (vir_bytes)&status, len)) != OK)
++		return s;
++	if (status.stage > PAE_PROBE_VM_READY)
++		return EINVAL;
++	pae_probe_kernel_update_vm(&status);
++	return OK;
++    }
++#endif
+     case DIAGCTL_CODE_DIAG:
+         buf = m_ptr->m_lsys_krn_sys_diagctl.buf;
+         len = m_ptr->m_lsys_krn_sys_diagctl.len;
+ 	if(len < 1 || len > DIAG_BUFSIZE) {
+ 		printf("do_diagctl: diag for %d: len %d out of range\n",
+diff --git a/minix/include/minix/com.h b/minix/include/minix/com.h
+--- a/minix/include/minix/com.h
++++ b/minix/include/minix/com.h
+@@ -409,10 +409,11 @@
+ /* Codes and field names for SYS_DIAGCTL. */
+ #define DIAGCTL_CODE_DIAG	1	/* Print diagnostics. */
+ #define DIAGCTL_CODE_STACKTRACE	2	/* Print process stack. */
+ #define DIAGCTL_CODE_REGISTER	3	/* Register for diagnostic signals */
+ #define DIAGCTL_CODE_UNREGISTER	4	/* Unregister for diagnostic signals */
++#define DIAGCTL_CODE_PAE_PROBE	5	/* Update the PAE framebuffer probe. */
+ #define DIAG_BUFSIZE	(80*25)
+ 
+ /* Field names for SYS_VTIMER. */
+ #define VT_WHICH	m2_i1	/* which timer to set/retrieve */
+ #  define VT_VIRTUAL        1	/* the ITIMER_VIRTUAL timer */
+diff --git a/minix/include/minix/Makefile b/minix/include/minix/Makefile
+--- a/minix/include/minix/Makefile
++++ b/minix/include/minix/Makefile
+@@ -24,7 +24,8 @@
+ 	vfsif.h vtreefs.h libminixfs.h netsock.h \
+ 	virtio.h
+ INCS+=	girotron_hdc.h girotron_ipc.h
+ INCS+=	girotron_hdc_raw.h girotron_hdc_region.h
+ INCS+=	minixai.h
++INCS+=	pae_probe.h pae_probe_status.h
+ 
+ .include <bsd.kinc.mk>

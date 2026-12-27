@@ -1,0 +1,9 @@
+rc.local de ensaio: /tmp/rc-s44.local 111303 bytes
+> /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Patch-GiroTron-MemoryModule.py --extract
+> /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Patch-GiroTron-RamRootFile.py --replace
+> /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Patch-GiroTron-RamRootFile.py --replace
+> /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Patch-GiroTron-RamRootFile.py --replace
+> /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Patch-GiroTron-RamRootFile.py --replace
+> /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Patch-GiroTron-RamRootFile.py --add
+> /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Patch-GiroTron-MemoryModule.py --replace
+imagem de ensaio: /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/downloads/tmp-s44-diag.img

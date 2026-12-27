@@ -1,0 +1,31 @@
+diff --git a/minix/drivers/storage/memory/memory.c b/minix/drivers/storage/memory/memory.c
+--- a/minix/drivers/storage/memory/memory.c
++++ b/minix/drivers/storage/memory/memory.c
+@@ -173,7 +173,10 @@
+ 	if (output_size == 0 || imgrd_size == 4)
+ 		panic("memory: compressed imgrd has invalid size");
+ 
++	printf("memory: imgrd inflate starts (%lu -> %lu bytes)\n",
++		(unsigned long)(imgrd_size - 4),
++		(unsigned long)output_size);
+ 	imgrd_uncompressed = malloc(output_size);
+ 	if (imgrd_uncompressed == NULL)
+ 		panic("memory: cannot allocate %lu bytes for imgrd",
+ 			(unsigned long)output_size);
+@@ -181,6 +184,8 @@
+ 	actual_size = output_size;
+ 	zerr = uncompress(imgrd_uncompressed, &actual_size, header + 4,
+ 		(uLong)(imgrd_size - 4));
++	printf("memory: imgrd inflate finished (zlib %d, %lu bytes)\n",
++		zerr, (unsigned long)actual_size);
+ 	if (zerr != Z_OK || actual_size != output_size)
+ 		panic("memory: cannot decompress imgrd (zlib error %d)", zerr);
+@@ -487,6 +490,8 @@
+   dv_size = dv->dv_size;
+   dev_vaddr = m_vaddrs[minor];
+ 
++  if (minor == IMGRD_DEV && position == 0)
++	printf("memory: imgrd read request (%u bytes)\n", iov->iov_size);
++
+   if (ex64hi(position) != 0)
+ 	return OK;	/* Beyond EOF */

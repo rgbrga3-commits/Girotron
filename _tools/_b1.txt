@@ -1,0 +1,67 @@
+if [ ! -e "$STAGE/service/ai_netd" ]; then
+	cp -- "$AI_NETD_BINARY" "$STAGE/service/ai_netd"
+fi
+chmod 0555 "$STAGE/usr/bin/minixai" "$STAGE/service/ai_netd"
+printf '%s\n' \
+	'./usr/bin/minixai type=file uid=0 gid=0 mode=0555' \
+	'./service/ai_netd type=file uid=0 gid=0 mode=0555' \
+	>>"$RAMROOT_EXTRA_MTREE"
+echo "Staged minixai (/usr/bin/minixai, /service/ai_netd)"
+
+# --- Rede universal: servidor inet (lwIP) + drivers ethernet ---------------
+# Sem rede nao ha ai_netd: o Master/Slave e as APIs de treino/inferencia falam
+# TCP binario. Entram os quatro drivers que cobrem quase todo o hardware:
+#   virtio_net  QEMU/KVM (o mais rapido em maquina virtual)
+#   e1000       Intel (placas e o NIC por omissao do QEMU em modo emulacao)
+#   rtl8169     Realtek gigabit (placas novas e muitos dongles USB3)
+#   rtl8139     Realtek 10/100 (placas antigas e dongles USB2)
+# O rc escolhe em tempo de arranque o primeiro que responder ao PCI e escreve
+# /etc/inet.conf a condizer (ver start_net_services em girotron_x86.rc).
+echo "Building the inet server and the ethernet drivers"
+for net_driver in virtio_net e1000 rtl8169 rtl8139; do
+	(
+		cd "$MINIX_SRC/minix/drivers/net/$net_driver"
+		ARCH=i386 OBJ="$MINIX_OBJ" CROSS_TOOLS="$TOOLDIR/bin" \
+			DESTDIR="$DESTDIR" "$NBMAKE_I386" -B all install
+	)
+done
+(
+	cd "$MINIX_SRC/minix/net/lwip"
+	ARCH=i386 OBJ="$MINIX_OBJ" CROSS_TOOLS="$TOOLDIR/bin" \
+		DESTDIR="$DESTDIR" "$NBMAKE_I386" -B all install
+)
+(
+	cd "$MINIX_SRC/minix/net/inet"
+	ARCH=i386 OBJ="$MINIX_OBJ" CROSS_TOOLS="$TOOLDIR/bin" \
+		DESTDIR="$DESTDIR" "$NBMAKE_I386" -B all install
+)
+mkdir -p "$STAGE/service" "$STAGE/etc/system.conf.d"
+for net_service in inet lwip virtio_net e1000 rtl8169 rtl8139; do
+	if [ ! -s "$DESTDIR/service/$net_service" ]; then
+		echo "network build did not produce $DESTDIR/service/$net_service" >&2
+		exit 1
+	fi
+	if [ ! -e "$STAGE/service/$net_service" ]; then
+		cp -- "$DESTDIR/service/$net_service" "$STAGE/service/$net_service"
+	fi
+	chmod 0555 "$STAGE/service/$net_service"
+	printf '%s\n' \
+		"./service/$net_service type=file uid=0 gid=0 mode=0555" \
+		>>"$RAMROOT_EXTRA_MTREE"
+	if [ -s "$DESTDIR/etc/system.conf.d/$net_service" ] &&
+			[ ! -e "$STAGE/etc/system.conf.d/$net_service" ]; then
+		cp -f -- "$DESTDIR/etc/system.conf.d/$net_service" \
+			"$STAGE/etc/system.conf.d/$net_service"
+	fi
+	if [ -s "$STAGE/etc/system.conf.d/$net_service" ]; then
+		chmod 0444 "$STAGE/etc/system.conf.d/$net_service"
+		printf '%s\n' \
+			"./etc/system.conf.d/$net_service type=file uid=0 gid=0 mode=0444" \
+			>>"$RAMROOT_EXTRA_MTREE"
+	fi
+done
+echo "Staged inet + lwip + ethernet drivers (virtio_net, e1000, rtl8169, rtl8139)"
+
+# --- Arranque da rede DEPOIS do desktop ------------------------------------
+# O rc nao pode subir a rede: em arranque o RS esta saturado pelos workers do
+===DRIVER-NET===

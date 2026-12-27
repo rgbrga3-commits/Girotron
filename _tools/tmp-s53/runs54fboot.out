@@ -1,0 +1,4 @@
+qemu pid 11652 monitor tcp:5635
+serial: 890 bytes
+False
+qemu parado

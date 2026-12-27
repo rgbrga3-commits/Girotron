@@ -1,0 +1,253 @@
+diff --git a/minix/lib/libddekit/src/usb_server.c b/minix/lib/libddekit/src/usb_server.c
+--- a/minix/lib/libddekit/src/usb_server.c
++++ b/minix/lib/libddekit/src/usb_server.c
+@@ -1,6 +1,6 @@
+ #include "common.h"
+ 
+-#include <ddekit/lock.h>
++#include <ddekit/lock.h>
+ #include <ddekit/minix/msg_queue.h>
+ #include <ddekit/panic.h>
+ #include <ddekit/printf.h>
+@@ -10,8 +10,43 @@
+ #include <minix/usb_ch9.h>
+ #include <minix/devman.h>
+ 
++#include <fcntl.h>
++#include <stdarg.h>
++#include <stdio.h>
++#include <string.h>
++#include <unistd.h>
++
+ #define MAX_URBS    10
+ 
++/*
++ * Write one dispatch trace line to the boot serial console.
++ *
++ * The bind/unbind/register path is not observable through the service
++ * stdout while the desktop is running, so keep it next to the xHCI
++ * traces that already use /dev/tty00.
++ */
++static void
++usbd_dispatch_trace(const char *format, ...)
++{
++	static const char prefix[] = "USBD-DISPATCH: ";
++	static const char newline[] = "\n";
++	char buffer[160];
++	va_list arguments;
++	int fd;
++
++	va_start(arguments, format);
++	vsnprintf(buffer, sizeof(buffer), format, arguments);
++	va_end(arguments);
++
++	fd = open("/dev/tty00", O_WRONLY);
++	if (fd < 0)
++		return;
++	(void)write(fd, prefix, sizeof(prefix) - 1);
++	(void)write(fd, buffer, strlen(buffer));
++	(void)write(fd, newline, sizeof(newline) - 1);
++	(void)close(fd);
++}
++
+ #define DRIVER_UNUSED 0
+ #define DRIVER_ACTIVE 1
+ #define DRIVER_BOUND  2
+@@ -98,7 +133,7 @@
+ static ddekit_usb_free_fn my_free;
+ static struct minix_usb_driver gbl_drivers[MAX_DRIVERS];
+ static struct minix_usb_device _devices[MAX_DEVS];
+-static ddekit_lock_t device_connect_lock;
++static ddekit_lock_t device_connect_lock;
+ 
+ static struct ddekit_usb_driver my_driver = {
+ 	.completion = completion_callback,
+@@ -195,21 +230,25 @@
+ {
+ 	endpoint_t ep = msg->m_source;
+ 	struct minix_usb_driver *drv;
+-	int result;
++	int result;
+ 
+ 	msg->m_type=USB_REPLY;
+ 
+ 	if ( (drv = find_driver(ep)) != NULL) {
+ 		msg->m_type = USB_REPLY;
+ 		msg->USB_RESULT = OK;
+-		ddekit_printf("USB_REGISTER_DRIVER: endpoint=%d result=%d\n",
+-			(int)ep, msg->USB_RESULT);
++		ddekit_printf("USB_REGISTER_DRIVER: endpoint=%d result=%d\n",
++			(int)ep, msg->USB_RESULT);
++		usbd_dispatch_trace("register ep=%d dev_id=%d interfaces=0x%x",
++			(int)ep, drv->dev, drv->interfaces);
+ 		ipc_send(ep,msg);
+ 	} else {
+ 		msg->m_type = USB_REPLY;
+ 		msg->USB_RESULT = EPERM;
+-		ddekit_printf("USB_REGISTER_DRIVER: endpoint=%d result=%d (EPERM)\n",
+-			(int)ep, msg->USB_RESULT);
++		ddekit_printf("USB_REGISTER_DRIVER: endpoint=%d result=%d (EPERM)\n",
++			(int)ep, msg->USB_RESULT);
++		usbd_dispatch_trace("register rejected ep=%d: no bound device",
++			(int)ep);
+ 		ipc_send(ep,msg);
+ 		return; 
+ 	}
+@@ -224,10 +263,10 @@
+ 	msg->m_type = USB_ANNOUCE_DEV;
+ 	msg->USB_DEV_ID     = drv->dev;
+ 	msg->USB_INTERFACES = drv->interfaces;
+-	result = asynsend3(ep, msg, AMF_NOREPLY);
+-	if (result != OK)
+-		ddekit_printf("USB_ANNOUCE_DEV: endpoint=%d result=%d\n",
+-			(int)ep, result);
++	result = asynsend3(ep, msg, AMF_NOREPLY);
++	if (result != OK)
++		ddekit_printf("USB_ANNOUCE_DEV: endpoint=%d result=%d\n",
++			(int)ep, result);
+ }
+ 
+ /*****************************************************************************
+@@ -247,6 +286,8 @@
+ 	} else {
+ 		/* do not accept requests for this client anymore! */
+ 		drv->status = DRIVER_UNUSED;
++		usbd_dispatch_trace("deregister ep=%d dev_id=%d", (int)ep,
++			drv->dev);
+ 
+ 		msg->USB_RESULT = 0;
+ 		asynsend3(ep, msg, AMF_NOREPLY);
+@@ -347,13 +388,22 @@
+ 		
+ 		/* create ddekit_usb_urb */
+ 		struct ddekit_usb_urb *d_urb = ddekit_usb_urb_from_mx_urb(mx_urb);
+-		d_urb->dev = _devices[drv->dev].dev;
+ 		/* submit urb */
+ 
+-		if (!d_urb) {
++		if (d_urb == NULL) {
+ 			res = ENOMEM;
+ 			goto out;
+ 		}
++		/* A client registered without a bound device would make
++		 * _devices[drv->dev] an out-of-bounds access here. */
++		if (drv->dev < 0 || drv->dev >= MAX_DEVS ||
++				_devices[drv->dev].dev == NULL) {
++			usbd_dispatch_trace("urb rejected: driver ep=%d dev_id=%d",
++				(int)drv->ep, drv->dev);
++			res = ENODEV;
++			goto out;
++		}
++		d_urb->dev = _devices[drv->dev].dev;
+ 		
+ 		struct my_context *ctx = (struct my_context *) 
+ 		    my_malloc(sizeof(struct my_context));
+@@ -581,8 +631,8 @@
+ 	
+ 	int i, res;
+ 
+-	ddekit_lock_lock(&device_connect_lock);
+-
++	ddekit_lock_lock(&device_connect_lock);
++
+ 	/* add to device list */
+ 	for (i=0; i < MAX_DEVS; i++) {
+ 		if (_devices[i].dev == NULL)
+@@ -591,8 +641,8 @@
+ 
+ 	if (i >= MAX_DEVS) {
+ 		DEBUG_MSG("Too much devices...");
+-		ddekit_lock_unlock(&device_connect_lock);
+-		return;
++		ddekit_lock_unlock(&device_connect_lock);
++		return;
+ 	} else {
+ 		_devices[i].dev = dev;
+ 		_devices[i].interfaces = (1 << interfaces);
+@@ -617,9 +667,11 @@
+ 		/* TODO: Error*/
+ 		printf("ERROR!");
+ 	}
+-	ddekit_printf("USB_DEVICE_CONNECT: id=%d interfaces=0x%x result=%d\n",
+-		i, interfaces, res);
+-	ddekit_lock_unlock(&device_connect_lock);
++	ddekit_printf("USB_DEVICE_CONNECT: id=%d interfaces=0x%x result=%d\n",
++		i, interfaces, res);
++	usbd_dispatch_trace("device connect id=%d interfaces=0x%x result=%d",
++		i, interfaces, res);
++	ddekit_lock_unlock(&device_connect_lock);
+ }
+ 
+ /*****************************************************************************
+@@ -644,6 +696,7 @@
+ 		if (_devices[i].dev == dev) {
+ 			_devices[i].dev = NULL;
+ 			_devices[i].interfaces = 0;
++			usbd_dispatch_trace("device disconnect id=%d", i);
+ 		}
+ 	}
+ 
+@@ -675,8 +728,17 @@
+ 	int i;
+ 	struct minix_usb_driver *drv;
+ 
++	usbd_dispatch_trace("bind requested dev_id=%d interface=%u ep=%d",
++		dev_id, interfaces, (int)ep);
++	if (dev_id < 0 || dev_id >= MAX_DEVS) {
++		usbd_dispatch_trace("bind rejected: dev_id=%d out of range",
++			dev_id);
++		return ENODEV;
++	}
+ 	if (_devices[dev_id].dev == NULL) {
+ 		/* if no device with that ID */
++		usbd_dispatch_trace("bind rejected: dev_id=%d not connected",
++			dev_id);
+ 		return  ENODEV;
+ 	} 
+ 	
+@@ -684,7 +746,8 @@
+ 	for (i = 0; i< MAX_DRIVERS; i++) {
+ 		if (gbl_drivers[i].status != DRIVER_UNUSED &&
+ 			gbl_drivers[i].dev == dev_id) {
+-			printf("devid: %d\n", dev_id);
++			usbd_dispatch_trace("bind rejected: dev_id=%d already bound",
++				dev_id);
+ 			return EBUSY;
+ 		}
+ 	}
+@@ -693,6 +756,7 @@
+ 	drv = find_unused_driver();
+ 
+ 	if (drv == NULL) {
++		usbd_dispatch_trace("bind rejected: no free driver slot");
+ 		return ENOMEM;
+ 	}
+ 	
+@@ -702,6 +766,9 @@
+ 	drv->ep         = ep;
+ 	drv->urb_id     = 0;
+ 
++	usbd_dispatch_trace("bind ok dev_id=%d ep=%d interfaces=0x%x",
++		dev_id, (int)ep, drv->interfaces);
++
+ 	return OK;
+ }
+ 
+@@ -722,6 +789,8 @@
+ 	}
+ 
+ 	dev = drv->dev;
++	usbd_dispatch_trace("unbind requested dev_id=%d ep=%d", dev,
++		(int)ep);
+ 
+ 	if (drv->status == DRIVER_ACTIVE) {
+ 		withdraw = 1;
+@@ -846,7 +915,7 @@
+ 	 * this function has to be called inside the context of an dedicated
+ 	 * DDELinux thread
+ 	 */
+-	ddekit_lock_init(&device_connect_lock);
++	ddekit_lock_init(&device_connect_lock);
+ 	devman_usb_init(bind_cb, unbind_cb);	
+ 	ddekit_usb_init(&my_driver, &my_malloc, &my_free);
+ 	for (i = 0; i< MAX_DRIVERS; i++) {

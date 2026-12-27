@@ -1,0 +1,12 @@
+total 72
+drwxr-xr-x 1 root root  4096 Nov 21 08:37 .
+drwxr-xr-x 1 root root  4096 Nov  8 12:56 ..
+-rw-r--r-- 1 root root   435 Nov  8 12:49 Makefile
+-rw-r--r-- 1 root root   671 Nov 21 08:37 devmand.cfg
+-rw-r--r-- 1 root root 29182 Nov 21 16:23 main.c
+-rw-r--r-- 1 root root 24400 Nov 12 11:58 main.c.orig
+drwxr-xr-x 1 root root  4096 Nov  9 20:47 obj
+-rw-r--r-- 1 root root   208 Nov  8 12:49 proto.h
+-rw-r--r-- 1 root root  2460 Nov  8 12:49 usb.y
+-rw-r--r-- 1 root root  1292 Nov  8 12:49 usb_driver.h
+-rw-r--r-- 1 root root  1211 Nov  8 12:49 usb_scan.l

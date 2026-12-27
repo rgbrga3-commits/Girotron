@@ -1,0 +1,65 @@
+== sendkey (scripts _tools) ==
+_tools/Capture-GiroTron-FatSources.py
+_tools/Capture-GiroTron-Sonda-Screen.py
+_tools/Run-GiroTron-QEMU-Image.py
+_tools/Run-GiroTron-Visible-BootMenu.py
+_tools/Send-GiroTron-BootMenu.py
+_tools/Smoke-GiroTron-Visible.py
+_tools/Test-GiroTron-Eolita-FatNtfs.py
+_tools/Test-GiroTron-Player-Clicks.py
+_tools/fix_procedimento_s14.py
+_tools/tmp-audio-ram.py
+_tools/tmp-hmp.py
+_tools/tmp-qemu-visible.py
+_tools/tmp-qmp-keys.py
+_tools/Run-GiroTron-Player-Test.sh
+_tools/Run-GiroTron-WSL-Boot-Test-HD.sh
+_tools/Run-GiroTron-WSL-Boot-Test.sh
+_tools/Run-GiroTron-WSL-Live-Test.sh
+_tools/tmp-el-step.sh
+_tools/tmp-probe2.sh
+_tools/tmp-probe3.sh
+== key-sim / simular (scripts e docs) ==
+_tools/Build-GiroTron-15b-SYS-AI-v13-Safe-XHCI.sh
+_tools/tmp-probe2.sh
+_tools/tmp-probe3.sh
+PRINCIPIO-DA-INTERFACE.md
+implementação.md
+== helper_key / sim_key ==
+_tools/tmp-probe2.sh
+_tools/tmp-probe3.sh
+== ohci/ehci (scripts e docs) ==
+_tools/Capture-GiroTron-FatSources.py
+_tools/Capture-GiroTron-Sonda-Screen.py
+_tools/Patch-Girotron-Menu.py
+_tools/Run-GiroTron-QEMU-Image.py
+_tools/Run-GiroTron-Visible-BootMenu.py
+_tools/Test-GiroTron-Eolita-FatNtfs.py
+_tools/Test-GiroTron-Player-Clicks.py
+_tools/replace_girotron_ramroot.py
+_tools/tmp-audio-ram.py
+_tools/tmp-menu7-patch.py
+_tools/tmp-patch-rc.py
+_tools/tmp-scan-ram.py
+_tools/tmp-scan-usb.py
+_tools/Build-GiroTron-15b-KbdMouse-Image.sh
+_tools/Build-GiroTron-15b-SYS-AI-v13-Safe-XHCI.sh
+_tools/Build-GiroTron-15b-UsbDrivers-Image.sh
+_tools/Build-GiroTron-v15-Line.sh
+_tools/Make-EolitaNoScanImage.sh
+_tools/Make-HdaConfdImage.sh
+_tools/Make-HdaGlobalConfImage.sh
+_tools/Make-HdaProductImage.sh
+_tools/Run-GiroTron-Llama2-Fat.sh
+_tools/Run-GiroTron-Llama2-QEMU.sh
+_tools/Run-GiroTron-Player-Test.sh
+_tools/Run-GiroTron-WSL-Boot-Test-HD.sh
+_tools/Run-GiroTron-WSL-Boot-Test.sh
+_tools/Run-GiroTron-WSL-Live-Test.sh
+_tools/Run-GiroTron-WSL-QEMU.sh
+_tools/Verify-GiroTron-Final-Image.sh
+_tools/_tmp-qemu-probe.sh
+== usb_hid (fonte) ==
+minix/commands/girotron/girotron_desktop.c
+minix/releasetools/girotron-15b-rc.local
+minix/releasetools/girotron_x86.rc

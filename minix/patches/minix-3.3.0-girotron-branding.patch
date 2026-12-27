@@ -1,0 +1,21 @@
+diff --git a/minix/commands/girotron/girotron_desktop.c b/minix/commands/girotron/girotron_desktop.c
+--- a/minix/commands/girotron/girotron_desktop.c
++++ b/minix/commands/girotron/girotron_desktop.c
+@@ -324,7 +324,7 @@
+     int x = window->x + 24;
+     int y = window->y + TITLE_HEIGHT + 22;
+     draw_text(x, y, "BEM-VINDO AO GIROTRON", rgb(30, 41, 59), 2);
+-    draw_text(x, y + 38, "MINIX 3 - DESKTOP EXPERIMENTAL",
++    draw_text(x, y + 38, "AMBIENTE GIROTRON",
+         rgb(71, 85, 105), 1);
+     draw_text(x, y + 68, "Use o dock para abrir aplicativos.",
+         rgb(71, 85, 105), 1);
+@@ -463,7 +463,7 @@
+         rgb(219, 234, 254));
+     fill_rect(0, 0, (int)screen_width, 30, rgb(15, 23, 42));
+     draw_text(14, 10, "GIROTRON", rgb(255, 255, 255), 1);
+-    draw_text((int)screen_width - 190, 10, "MINIX 3  |  VBE",
++    draw_text((int)screen_width - 190, 10, "DESKTOP GIROTRON",
+         rgb(203, 213, 225), 1);
+ 
+     for (i = 0; i < z_count; i++)

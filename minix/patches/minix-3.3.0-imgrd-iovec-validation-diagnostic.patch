@@ -1,0 +1,70 @@
+diff --git a/minix/lib/libblockdriver/driver.c b/minix/lib/libblockdriver/driver.c
+--- a/minix/lib/libblockdriver/driver.c
++++ b/minix/lib/libblockdriver/driver.c
+@@ -225,6 +225,7 @@ static int do_vrdwt(struct blockdriver *bdp, message *mp, thread_id_t id)
+ #ifdef GIROTRON_IMGRD_DIAGNOSTICS
+   static unsigned int imgrd_diagnostic_requests;
+   int imgrd_diagnostic_request;
+   unsigned int imgrd_diagnostic_sequence;
++  static unsigned int imgrd_iovec_failure_reports;
+ #endif
+   unsigned int nr_req;
+   u64_t position;
+@@ -255,12 +256,24 @@ static int do_vrdwt(struct blockdriver *bdp, message *mp, thread_id_t id)
+ 	(vir_bytes) mp->m_lbdev_lblockdriver_msg.grant, 0,
+ 	(vir_bytes) iovec, nr_req * sizeof(iovec[0]));
+   if (r != OK) {
++#ifdef GIROTRON_IMGRD_DIAGNOSTICS
++	if (imgrd_diagnostic_request && imgrd_iovec_failure_reports < 8) {
++		printf("GIROTRON_IMGRD: vector validation=copy-failed "
++			"request=%u count=%d capped=%u grant=%d endpoint=%d "
++			"error=%d sizes=unavailable\n",
++			imgrd_iovec_failure_reports,
++			mp->m_lbdev_lblockdriver_msg.count, nr_req,
++			(int) mp->m_lbdev_lblockdriver_msg.grant,
++			mp->m_source, r);
++		imgrd_iovec_failure_reports++;
++	}
++	if (!imgrd_diagnostic_request)
++#endif
+ 	printf("blockdriver: iovec safecopy failed: error=%d endpoint=%d "
+ 		"count=%d capped=%u\n", r, mp->m_source,
+ 		mp->m_lbdev_lblockdriver_msg.count, nr_req);
+ #ifdef GIROTRON_IMGRD_DIAGNOSTICS
+-	if (imgrd_diagnostic_request)
++	if (imgrd_diagnostic_request && imgrd_iovec_failure_reports < 8)
+ 		printf("GIROTRON_IMGRD: vector safecopy error=%d; returning EINVAL\n", r);
+ #endif
+ 	return EINVAL;
+@@ -268,11 +281,31 @@ static int do_vrdwt(struct blockdriver *bdp, message *mp, thread_id_t id)
+   /* Check for overflow condition, and update the size for block tracing. */
+   for (i = size = 0; i < nr_req; i++) {
+ 	if ((ssize_t) (size + iovec[i].iov_size) < size) {
++#ifdef GIROTRON_IMGRD_DIAGNOSTICS
++		if (imgrd_diagnostic_request &&
++		    imgrd_iovec_failure_reports < 8) {
++			unsigned int j;
++
++			printf("GIROTRON_IMGRD: vector validation=overflow "
++				"request=%u count=%d capped=%u index=%d "
++				"total=%ld\n", imgrd_iovec_failure_reports,
++				mp->m_lbdev_lblockdriver_msg.count, nr_req,
++				i, (long) size);
++			for (j = 0; j < nr_req; j++)
++				printf("GIROTRON_IMGRD: vector[%u] size=%lu\n",
++					j, (unsigned long) iovec[j].iov_size);
++			imgrd_iovec_failure_reports++;
++		}
++		if (!imgrd_diagnostic_request)
++#endif
+ 		printf("blockdriver: iovec size overflow at %d: total=%ld "
+ 			"entry=%lu count=%u\n", i, (long) size,
+ 			(unsigned long) iovec[i].iov_size, nr_req);
+ #ifdef GIROTRON_IMGRD_DIAGNOSTICS
+-		if (imgrd_diagnostic_request)
++		if (imgrd_diagnostic_request &&
++		    imgrd_iovec_failure_reports < 8)
+ 			printf("GIROTRON_IMGRD: vector size overflow; returning EINVAL\n");
+ #endif
+ 		return EINVAL;
+ 	}

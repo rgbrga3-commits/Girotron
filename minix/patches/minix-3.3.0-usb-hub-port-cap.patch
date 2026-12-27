@@ -1,0 +1,20 @@
+diff --git a/minix/drivers/usb/usb_hub/usb_hub.c b/minix/drivers/usb/usb_hub/usb_hub.c
+--- a/minix/drivers/usb/usb_hub/usb_hub.c
++++ b/minix/drivers/usb/usb_hub/usb_hub.c
+@@ -46,8 +46,8 @@
+ /* How often to check for changes */
+ #define USB_HUB_POLLING_INTERVAL 1000
+ 
+ /* Max number of hub ports */
+-#define USB_HUB_PORT_LIMIT 8
++#define USB_HUB_PORT_LIMIT 255
+ 
+ /* Limits number of communication retries (when needed) */
+ #define USB_HUB_MAX_TRIES 3
+@@ -185,5 +185,5 @@ typedef struct hub_state {
+ 	hub_descriptor descriptor;		/* Class specific descriptor */
+ 	struct ddekit_usb_dev * dev;		/* DDEKit device */
+ 	int num_ports;				/* Number of hub ports */
+-	port_conn conn[USB_HUB_PORT_LIMIT];	/* Map of connected ports */
++	port_conn conn[USB_HUB_PORT_LIMIT + 1];	/* Ports are numbered from 1 */
+ }

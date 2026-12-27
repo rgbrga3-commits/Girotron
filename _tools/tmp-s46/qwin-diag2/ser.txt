@@ -1,0 +1,31 @@
+GiroTron: rc.local started
+GiroTron: VBE handoff=
+GiroTron: terminal aceita escrita; diagnostico tambem no ecra/serie
+GiroTron: nos de bloco preparados (MAKEDEV)
+GiroTron: rede a pedido (inet/rede no console; nada no arranque)
+GiroTron: varrimento USB do arranque: no (pendrive a pedido: F5 no Eolita)
+GiroTron: preparing graphics devices
+GiroTron: USB experimental selecionado no boot (girotron_usb_controller=ehci+ohci)
+GiroTron: framebuffer service requested
+GiroTron: HDC aguardando desktop
+GiroTron: waiting for desktop before USB boot-log startup
+GiroTron: VBE em accao; o texto do arranque termina no primeiro frame
+GiroTron: launching desktop
+GiroTron: rede a cargo do desktop (ver /var/run/girotron-net.log)
+GiroTron: first framebuffer frame; starting input
+GiroTron: iniciando input
+GiroTron: iniciando ACPI
+GiroTron: waiting for HDC startup before USB boot log
+GiroTron: iniciando ACPI: ativo
+GiroTron: iniciando input: ativo
+
+===== S45 NETDIAG Wed Dec 23 15:00:26 GMT 2026 =====
+GiroTron: iniciando PCI
+GiroTron: iniciando teclado pckbd
+rede: a ligar (pedido explicito) - log em /var/run/girotron-net.log
+GiroTron: iniciando teclado pckbd: ativo
+service up /service/input exit=0
+aviso RS (inofensivo): Request 0x700 to RS failed: specified endpoint is not alive (error 215)
+aviso RS: endpoint anterior morto; isto nao significa que o service up abaixo falhou
+service up /service/pckbd exit=0
+GiroTron: entrada kbdmux=presente mousemux=presente (o desktop exige os dois)

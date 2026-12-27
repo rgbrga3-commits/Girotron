@@ -1,0 +1,10 @@
+--- a/etc/system.conf
++++ b/etc/system.conf
+@@ -318,6 +318,7 @@
+ {
+ 	io	cf8:8		# PCI bus controller
+ 		4d0:2		# PIIX
++		e9		# QEMU PCI init trace
+ 	;
+ 	system
+ 		PRIVCTL		#  4

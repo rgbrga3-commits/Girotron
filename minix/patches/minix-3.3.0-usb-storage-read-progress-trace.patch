@@ -1,0 +1,22 @@
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.c b/minix/drivers/usb/usb_storage/usb_storage.c
+--- a/minix/drivers/usb/usb_storage/usb_storage.c
++++ b/minix/drivers/usb/usb_storage/usb_storage.c
+@@ -1006,6 +1006,15 @@ mass_storage_read(unsigned long sector_number,
+ 	iov_state cur_iov;		/* Current state of vector copying */
+ 	unsigned long bytes_to_read;	/* To be read in this iteration */
+ 	ssize_t bytes_already_read;	/* Total amount read (retval) */
++	int trace_read;
+ 
+ 	MASS_DEBUG_DUMP;
+ 
++	{
++		static unsigned int read_trace_count;
++
++		trace_read = read_trace_count < 8;
++		if (trace_read) {
++			read_trace_count++;
++			MASS_TRACE("block read started");
++		}
++	}
+ 	/* Initialize locals */
+ 	cur_iov.remaining_bytes = 0;	/* No IO vector initially */

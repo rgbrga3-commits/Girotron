@@ -1,0 +1,17 @@
+diff --git a/minix/kernel/arch/i386/acpi.c b/minix/kernel/arch/i386/acpi.c
+--- a/minix/kernel/arch/i386/acpi.c
++++ b/minix/kernel/arch/i386/acpi.c
+@@ -231,1 +231,1 @@
+-static void acpi_init_poweroff(void)
++void acpi_init_poweroff(void)
+@@ -341,1 +341,0 @@
+-	acpi_init_poweroff();
+diff --git a/minix/kernel/arch/i386/arch_smp.c b/minix/kernel/arch/i386/arch_smp.c
+--- a/minix/kernel/arch/i386/arch_smp.c
++++ b/minix/kernel/arch/i386/arch_smp.c
+@@ -321,4 +321,5 @@
+ 	bsp_lapic_id = apicid();
+ 	
++	acpi_init_poweroff();
+ 	if (!detect_ioapics()) {
+ 		lapic_disable();

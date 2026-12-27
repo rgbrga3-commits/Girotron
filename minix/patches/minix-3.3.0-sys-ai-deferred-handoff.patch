@@ -1,0 +1,125 @@
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -244,40 +244,5 @@
+ 	p = get_cpulocal_var(proc_ptr);
+-#ifdef CONFIG_SMP
+-	/*
+-	 * AI_PIN_SELF changes the assigned CPU while this process is in its
+-	 * kernel call. Move it only after the current CPU has saved its context.
+-	 */
+-	if (p->p_endpoint != IDLE && p->p_cpu != cpuid) {
+-		printf("SYS_AI_SWITCH: cpu=%u endpoint=%d target=%d flags=%x\n",
+-		    cpuid, p->p_endpoint, p->p_cpu, p->p_rts_flags);
+-		{
+-			int target_cpu = p->p_cpu;
+-			int was_preempted = proc_is_preempted(p);
+-			int requeue_at_head;
+-			int target_was_idle;
+-			if (proc_used_fpu(p) &&
+-					get_cpulocal_var(fpu_owner) == p) {
+-				disable_fpu_exception();
+-				save_local_fpu(p, FALSE /*retain*/);
+-				release_fpu(p);
+-			}
+-			if (was_preempted)
+-				p->p_rts_flags &= ~RTS_PREEMPTED;
+-			p->p_cpu = target_cpu;
+-			target_was_idle = get_cpu_var(target_cpu, cpu_is_idle);
+-			requeue_at_head = was_preempted && p->p_cpu_time_left;
+-			if (proc_is_runnable(p)) {
+-				if (requeue_at_head)
+-					enqueue_head(p);
+-				else
+-					enqueue(p);
+-				if (!target_was_idle || requeue_at_head)
+-					smp_schedule_reschedule_sync(p);
+-			}
+-		}
+-		goto not_runnable_pick_new;
+-	}
+-#endif
++
+ 	/*
+ 	 * if the current process is still runnable check the misc flags and let
+ 	 * it run unless it becomes not runnable in the meantime
+@@ -398,6 +363,34 @@
+ 	if (!proc_is_runnable(p))
+ 		goto not_runnable_pick_new;
+ 
++#ifdef CONFIG_SMP
++	/*
++	 * Apply a self-migration only after the kernel call has completed.
++	 */
++	if (p->p_endpoint != IDLE && p->p_cpu_pending >= 0) {
++		int target_cpu = p->p_cpu_pending;
++		int target_was_idle;
++		p->p_cpu_pending = -1;
++		if (target_cpu != cpuid) {
++			printf("SYS_AI_SWITCH: cpu=%u endpoint=%d target=%d flags=%x\n",
++			    cpuid, p->p_endpoint, target_cpu, p->p_rts_flags);
++			if (proc_used_fpu(p) &&
++					get_cpulocal_var(fpu_owner) == p) {
++				disable_fpu_exception();
++				save_local_fpu(p, FALSE /*retain*/);
++				release_fpu(p);
++			}
++			RTS_SET(p, RTS_PREEMPTED);
++			p->p_rts_flags &= ~RTS_PREEMPTED;
++			p->p_cpu = target_cpu;
++			target_was_idle = get_cpu_var(target_cpu, cpu_is_idle);
++			enqueue(p);
++			if (!target_was_idle)
++				smp_schedule_reschedule_sync(p);
++			goto not_runnable_pick_new;
++		}
++	}
++#endif
+ 	TRACE(VF_SCHEDULING, printf("cpu %d starting %s / %d "
+ 				"pc 0x%08x\n",
+ 		cpuid, p->p_name, p->p_endpoint, p->p_reg.pc););
+--- a/minix/kernel/proc.h
++++ b/minix/kernel/proc.h
+@@ -131,4 +131,7 @@
+ #if DEBUG_TRACE
+   int p_schedules;
+ #endif
++#ifdef CONFIG_SMP
++  int p_cpu_pending;		/* deferred AI_PIN_SELF migration target */
++#endif
+ };
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -135,6 +135,10 @@
+ 		rp->p_priority = 0;		/* no priority */
+ 		rp->p_quantum_size_ms = 0;	/* no priority */
+ 
++#ifdef CONFIG_SMP
++		rp->p_cpu_pending = -1;
++#endif
++
+ 		/* arch-specific initialization */
+ 		arch_proc_reset(rp);
+ 	}
+--- a/minix/kernel/system/do_ai.c
++++ b/minix/kernel/system/do_ai.c
+@@ -48,1 +48,1 @@
+-		caller->p_cpu = cpu;
++		caller->p_cpu_pending = cpu;
+--- a/minix/kernel/system/do_fork.c
++++ b/minix/kernel/system/do_fork.c
+@@ -95,5 +95,8 @@
+   rpc->p_kcall_cycles = 0;
+   rpc->p_kipc_cycles = 0;
+   rpc->p_signal_received = 0;
++#ifdef CONFIG_SMP
++  rpc->p_cpu_pending = -1;
++#endif
+ 
+   /* If the parent is a privileged process, take away the privileges from the 
+--- a/minix/kernel/system/do_update.c
++++ b/minix/kernel/system/do_update.c
+@@ -146,3 +146,4 @@
+ #ifdef CONFIG_SMP
+   rp->p_cpu = from_rp->p_cpu;
++  rp->p_cpu_pending = from_rp->p_cpu_pending;
+   memcpy(rp->p_cpu_mask, from_rp->p_cpu_mask,

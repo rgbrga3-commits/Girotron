@@ -1,0 +1,96 @@
+diff --git a/minix/servers/rs/request.c b/minix/servers/rs/request.c
+--- a/minix/servers/rs/request.c
++++ b/minix/servers/rs/request.c
+@@ -8,6 +8,25 @@
+ #include "kernel/proc.h"
+ 
+ static int check_request(struct rs_start *rs_start);
++
++static void rs_up_debugcon(const char *stage, int result)
++{
++  char line[64];
++  int length, i, r;
++
++  length = snprintf(line, sizeof(line), "PAE RS_UP_STAGE: %s=%d\n",
++      stage, result);
++  if(length < 0 || length >= (int) sizeof(line))
++      return;
++
++  for(i = 0; i < length; i++) {
++      r = sys_outb(0xe9, (unsigned char) line[i]);
++      if(r != OK) {
++          printf("PAE RS_UP_TRACE: debugcon write failed: %d\n", r);
++          return;
++      }
++  }
++}
+ 
+ /*===========================================================================*
+  *				   do_up				     *
+@@ -24,6 +43,7 @@
+ 
+   /* Check if the call can be allowed. */
+   if((r = check_call_permission(m_ptr->m_source, RS_UP, NULL)) != OK) {
++      rs_up_debugcon("permission", r);
+       printf("PAE RS_UP_STAGE: permission=%d\n", r);
+       return r;
+   }
+@@ -31,6 +51,7 @@
+   /* Allocate a new system service slot. */
+   r = alloc_slot(&rp);
+   if(r != OK) {
++      rs_up_debugcon("alloc_slot", r);
+       printf("RS: do_up: unable to allocate a new slot: %d\n", r);
+       return r;
+   }
+@@ -39,11 +60,13 @@
+   /* Copy the request structure. */
+   r = copy_rs_start(m_ptr->m_source, m_ptr->m_rs_req.addr, &rs_start);
+   if (r != OK) {
++      rs_up_debugcon("copy_rs_start", r);
+       printf("PAE RS_UP_STAGE: copy_rs_start=%d\n", r);
+       return r;
+   }
+   r = check_request(&rs_start);
+   if (r != OK) {
++      rs_up_debugcon("check_request", r);
+       printf("PAE RS_UP_STAGE: check_request=%d\n", r);
+       return r;
+   }
+@@ -52,6 +75,7 @@
+   /* Initialize the slot as requested. */
+   r = init_slot(rp, &rs_start, m_ptr->m_source);
+   if(r != OK) {
++      rs_up_debugcon("init_slot", r);
+       printf("PAE RS_UP_STAGE: init_slot=%d\n", r);
+       printf("RS: do_up: unable to init the new slot: %d\n", r);
+       return r;
+@@ -59,11 +83,13 @@
+ 
+   /* Check for duplicates */
+   if(lookup_slot_by_label(rpub->label)) {
++      rs_up_debugcon("duplicate_label", EBUSY);
+       printf("RS: service with the same label '%s' already exists\n",
+           rpub->label);
+       return EBUSY;
+   }
+   if(rpub->dev_nr>0 && lookup_slot_by_dev_nr(rpub->dev_nr)) {
++      rs_up_debugcon("duplicate_dev_nr", EBUSY);
+       printf("RS: service with the same device number %d already exists\n",
+           rpub->dev_nr);
+       return EBUSY;
+@@ -72,12 +98,14 @@
+   /* All information was gathered. Now try to start the system service. */
+   r = start_service(rp);
+   if(r != OK) {
++      rs_up_debugcon("start_service", r);
+       printf("PAE RS_UP_STAGE: start_service=%d\n", r);
+       return r;
+   }
+ 
+   /* Unblock the caller immediately if requested. */
+   if(noblock) {
++      rs_up_debugcon("success", OK);
+       return OK;
+   }
+ 

@@ -1,0 +1,43 @@
+diff --git a/minix/drivers/usb/usbd/hcd/hcd.c b/minix/drivers/usb/usbd/hcd/hcd.c
+--- a/minix/drivers/usb/usbd/hcd/hcd.c
++++ b/minix/drivers/usb/usbd/hcd/hcd.c
+@@ -270,8 +270,9 @@ hcd_device_thread(void * thread_args)
+ 			ddekit_sem_up(this_device->driver->device_lock);
+ 		hcd_device_finish(this_device, "USB device enumeration failed");
++		return;
+ 	}
+ 	this_device->driver->active_device = NULL;
+ 	if (this_device->driver->device_lock != NULL)
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -804,11 +804,17 @@ xhci_submit_control(struct xhci_controller *controller,
+ 	int direction_in;
+ 
+-	if (controller->active_slot == 0)
++	if (controller->active_slot == 0) {
++		USB_MSG("xHCI: control submission rejected: no active slot");
+ 		return EXIT_FAILURE;
++	}
+ 	slot = &controller->slots[controller->active_slot];
+ 	ring = slot->endpoint[1];
+-	if (ring == NULL)
++	if (ring == NULL) {
++		USB_MSG("xHCI: control submission rejected: no EP0 ring for slot %u",
++			controller->active_slot);
+ 		return EXIT_FAILURE;
++	}
+ 	length = setup->wLength;
+ 	direction_in = (setup->bRequestType & 0x80u) != 0;
+ 	if (length > XHCI_DMA_BUFFER_SIZE)
+@@ -965,6 +971,8 @@ xhci_setup_device(void *private_data, hcd_reg1 endpoint, hcd_reg1 address,
+ 	slot_id = address == 0 ? xhci_slot_for_port(controller, port) :
+ 		xhci_slot_for_address(controller, address);
+ 	if (slot_id == 0 ||
+ 			(port != 0 && controller->slots[slot_id].port != port) ||
+ 			endpoint > HCD_LAST_EP || address > HCD_LAST_ADDR) {
++		USB_MSG("xHCI: device mapping failed address %u endpoint %u port %u slot %u",
++			address, endpoint, port, slot_id);
+ 		controller->last_code = 0;
+ 		controller->active_slot = 0;
+ 		return;

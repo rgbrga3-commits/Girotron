@@ -1,0 +1,32 @@
+diff --git a/minix/drivers/usb/usbd/base/usbd.c b/minix/drivers/usb/usbd/base/usbd.c
+--- a/minix/drivers/usb/usbd/base/usbd.c
++++ b/minix/drivers/usb/usbd/base/usbd.c
+@@ -35,5 +35,27 @@
+ void
+ usbd_trace(const char *stage)
+ {
+-	(void)stage;
++	static const char prefix[] = "USBD-TRACE: ";
++	static const char newline[] = "\n";
++	int fd;
++	size_t length;
++	ssize_t written;
++
++	fd = open("/dev/tty00", O_WRONLY);
++	if (fd < 0) {
++		USB_MSG("USBD trace: cannot open serial console");
++		return;
++	}
++	written = write(fd, prefix, sizeof(prefix) - 1);
++	if (written != (ssize_t)(sizeof(prefix) - 1))
++		USB_MSG("USBD trace: short serial write for prefix");
++	length = strlen(stage);
++	written = write(fd, stage, length);
++	if (written != (ssize_t)length)
++		USB_MSG("USBD trace: short serial write for stage");
++	written = write(fd, newline, sizeof(newline) - 1);
++	if (written != (ssize_t)(sizeof(newline) - 1))
++		USB_MSG("USBD trace: short serial write for newline");
++	if (close(fd) != 0)
++		USB_MSG("USBD trace: cannot close serial console");
+ }

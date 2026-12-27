@@ -1,0 +1,94 @@
+
+/* O relatorio inteiro: cabecalho, estados, marcadores e os registos. */
+static void sonda_write_report(FILE *report, time_t now)
+{
+    size_t i;
+
+    sonda_report_header(report, now);
+    sonda_statuses_dump(report);
+    sonda_markers_dump(report);
+    sonda_line(report, "\n== REGISTOS DE /var/run (copiados pelo fim) ==\n");
+    for (i = 0; sonda_logs[i].path != NULL; i++)
+        sonda_log_dump(report, &sonda_logs[i]);
+    sonda_line(report, "\n== FIM DA SONDA (so' registos de /var/run; %lu bytes) ==\n",
+        (unsigned long)((SONDA_REPORT_MAX - SONDA_BUDGET_RESERVE) - sonda_room));
+}
+
+/*
+ * Mostra no console o inicio do relatorio (SONDA_CONSOLE_EXCERPT bytes, cortado
+ * numa linha inteira) e a caixa com o tamanho. O relatorio completo fica no
+ * clipboard, que o F11 do Eolita grava em sonda.md.
+ */
+static void sonda_publish(struct app_window *window, int slot,
+    unsigned long total)
+{
+    char excerpt[SONDA_CONSOLE_EXCERPT + 1];
+    char size_text[32];
+    FILE *report;
+    size_t bytes;
+
+    report = fopen(CONSOLE_CLIPBOARD_PATH, "r");
+    bytes = report != NULL ? fread(excerpt, 1, SONDA_CONSOLE_EXCERPT, report)
+                           : 0;
+    if (report != NULL)
+        fclose(report);
+    excerpt[bytes] = '\0';
+    if (bytes == SONDA_CONSOLE_EXCERPT) {
+        char *cut = strrchr(excerpt, '\n');
+
+        if (cut != NULL)
+            *cut = '\0';
+    }
+    console_text_append_text(slot, "\n[sonda] leitura dos registos de "
+        "/var/run:\n");
+    console_text_append(slot, excerpt, strlen(excerpt));
+    if (excerpt[0] != '\0' && excerpt[strlen(excerpt) - 1] != '\n')
+        console_text_append_text(slot, "\n");
+    snprintf(size_text, sizeof(size_text), "%lu", total);
+    console_text_append_text(slot, "[sonda] relatorio completo (");
+    console_text_append_text(slot, size_text);
+    console_text_append_text(slot, " bytes) em " CONSOLE_CLIPBOARD_PATH
+        "; F11 no Eolita grava " SONDA_CLIPBOARD_NAME ".\n");
+    snprintf(window->result, sizeof(window->result),
+        "Sonda pronta (%lu bytes) em " CONSOLE_CLIPBOARD_PATH
+        "; F11 no Eolita grava " SONDA_CLIPBOARD_NAME ".", total);
+    msx_box("Sonda GiroTron", window->result);
+}
+
+/*
+ * O comando `sonda` (e o botao SONDA): le os registos de /var/run e escreve o
+ * relatorio no clipboard, aqui, no processo da interface -- sem fork, sem
+ * sleep, sem alarm e sem /dev. Sao ficheiros de /var/run (mfs, RAM): a leitura
+ * e' barata e nao ha disco pelo meio (ver o cabecalho desta seccao).
+ */
+static int console_probe(struct app_window *window, int slot)
+{
+    FILE *report;
+    time_t now = time(NULL);
+    unsigned long total;
+
+    console_text_append_text(slot,
+        "\n$ sonda (so' leitura dos registos de /var/run)\n");
+    report = fopen(CONSOLE_CLIPBOARD_PATH, "w");
+    if (report == NULL) {
+        snprintf(window->result, sizeof(window->result),
+            "Sonda: nao foi possivel escrever %s (errno %d: %s).",
+            CONSOLE_CLIPBOARD_PATH, errno, strerror(errno));
+        msx_box("Sonda GiroTron", window->result);
+        return -1;
+    }
+    sonda_room = SONDA_REPORT_MAX - SONDA_BUDGET_RESERVE;
+    sonda_report_length = 0;
+    sonda_report[0] = '\0';
+    sonda_write_report(report, now);
+    if (fclose(report) != 0) {
+        snprintf(window->result, sizeof(window->result),
+            "Sonda: falha ao fechar %s (errno %d: %s).",
+            CONSOLE_CLIPBOARD_PATH, errno, strerror(errno));
+        msx_box("Sonda GiroTron", window->result);
+        return -1;
+    }
+    total = (unsigned long)((SONDA_REPORT_MAX - SONDA_BUDGET_RESERVE) - sonda_room);
+    sonda_publish(window, slot, total);
+    return 0;
+}

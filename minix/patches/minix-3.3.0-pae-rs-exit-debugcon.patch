@@ -1,0 +1,73 @@
+diff --git a/minix/kernel/system.c b/minix/kernel/system.c
+--- a/minix/kernel/system.c
++++ b/minix/kernel/system.c
+@@ -36,6 +36,7 @@
+ #include "kernel/system.h"
+ #include "kernel/vm.h"
+ #include "kernel/clock.h"
++#include "arch_proto.h"
+ #include <stdlib.h>
+ #include <assert.h>
+ #include <signal.h>
+@@ -50,6 +51,43 @@
+  * array size will be negative and this won't compile. 
+  */
+ static int (*call_vec[NR_SYS_CALLS])(struct proc * caller, message *m_ptr);
++
++static void
++pae_rs_exit_diag_puts(const char *text)
++{
++	while (*text != '\0')
++		outb(0xe9, *text++);
++}
++
++static void
++pae_rs_exit_diag_hex(unsigned int value)
++{
++	static const char digits[] = "0123456789abcdef";
++	int shift;
++
++	for (shift = 28; shift >= 0; shift -= 4)
++		outb(0xe9, digits[(value >> shift) & 0x0f]);
++}
++
++static void
++pae_rs_exit_diag(struct proc *rs, struct proc *blocked)
++{
++	pae_rs_exit_diag_puts("PAE RS EXIT endpoint=0x");
++	pae_rs_exit_diag_hex((unsigned int)rs->p_endpoint);
++	pae_rs_exit_diag_puts(" flags=0x");
++	pae_rs_exit_diag_hex((unsigned int)rs->p_rts_flags);
++	pae_rs_exit_diag_puts(" pc=0x");
++	pae_rs_exit_diag_hex((unsigned int)rs->p_reg.pc);
++	pae_rs_exit_diag_puts(" sp=0x");
++	pae_rs_exit_diag_hex((unsigned int)rs->p_reg.sp);
++	if (blocked != NULL) {
++		pae_rs_exit_diag_puts(" unblock=0x");
++		pae_rs_exit_diag_hex((unsigned int)blocked->p_endpoint);
++		pae_rs_exit_diag_puts(" caller_flags=0x");
++		pae_rs_exit_diag_hex((unsigned int)blocked->p_rts_flags);
++	}
++	outb(0xe9, '\n');
++}
+ 
+ #define map(call_nr, handler) 					\
+     {	int call_index = call_nr-KERNEL_CALL; 				\
+@@ -538,6 +576,8 @@
+ #endif
+ 
+   /* Make sure that the exiting process is no longer scheduled. */
++  if (rc->p_nr == RS_PROC_NR)
++      pae_rs_exit_diag(rc, NULL);
+   RTS_SET(rc, RTS_NO_ENDPOINT);
+   if (priv(rc)->s_flags & SYS_PROC)
+   {
+@@ -585,6 +625,8 @@
+ 
+       /* Check if process depends on given process. */
+       if (P_BLOCKEDON(rp) == rc->p_endpoint) {
++          if (rc->p_nr == RS_PROC_NR)
++              pae_rs_exit_diag(rc, rp);
+           rp->p_reg.retreg = caller_ret;	/* return requested code */
+ 	  clear_ipc(rp);
+       }

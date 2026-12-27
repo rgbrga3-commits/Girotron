@@ -1,0 +1,4 @@
+ls: cannot access '/tmp/s44q-root.mfs': No such file or directory
+-rwxrwxrwx 1 root root   0 Dec 22 17:11 /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tmp-conf-out.txt
+-rwxrwxrwx 1 root root 970 Dec 22 16:56 /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tmp-strip.log
+3

@@ -1,0 +1,2 @@
+﻿P6 1024 768 [b'255'] 2359296
+written tmp-qwin\shot.png 16700

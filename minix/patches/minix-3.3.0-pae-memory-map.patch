@@ -1,0 +1,11 @@
+--- a/minix/drivers/storage/memory/memory.c
++++ b/minix/drivers/storage/memory/memory.c
+@@ -299,7 +299,7 @@
+ 			any_mapped = 0;
+ 		}
+ 
+-		vaddr = vm_map_phys(SELF, (void *) pagestart, PAGE_SIZE);
++		vaddr = vm_map_phys64(SELF, pagestart, PAGE_SIZE);
+ 		if (vaddr == MAP_FAILED) {
+ 			printf("memory: vm_map_phys failed\n");
+ 			return ENOMEM;

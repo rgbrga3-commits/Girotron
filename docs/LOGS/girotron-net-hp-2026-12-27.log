@@ -1,0 +1,153 @@
+== rede (pos-desktop): Sun Dec 27 11:16:36 GMT 2026 ==
+ETAPA PCI: /proc/pci ausente e sem inventario anterior; pci NAO e' refrescado; sem montar procfs (lentidao); tentativa directa de drivers
+devmand vivo (pid=62); nada a repor
+log/syslogd presente (/var/log/messages legivel)
+a testar /service/rtl8169
+up rtl8169: /bin/service up /service/rtl8169 -label rtl8169_0 -args instance=0 -period 5HZ
+driver rtl8169: exit=0
+service(rtl8169) disse:
+comando: /bin/service up /service/rtl8169 -label rtl8169_0 -args instance=0 -period 5HZ exit=0
+driver=rtl8169 anunciou-se (exit=0)
+inet.conf: eth0 rtl8169 0 { default; };
+"/usr/pkg/etc/system.conf.d/inet", line 1: Invalid argument
+/etc/girotron-netinit: cannot create /tmp/girotron-bounded.902: error 22
+comando: /bin/service up /service/inet -dev /dev/ip terminou sem status (VFS EINVAL?); sem esperar o tecto
+INET-TENTATIVA 1/6: o service correu mas o exit perdeu-se (VFS EINVAL?)
+INET-TENTATIVA 1/6 falhou (exit=125) com rtl8169
+"/usr/pkg/etc/system.conf.d/inet", line 1: parse error at ''
+/etc/girotron-netinit: cannot create /tmp/girotron-bounded.902: is a directory
+comando: /bin/service up /service/inet -dev /dev/ip terminou sem status (VFS EINVAL?); sem esperar o tecto
+INET-TENTATIVA 2/6: o service correu mas o exit perdeu-se (VFS EINVAL?)
+INET-TENTATIVA 2/6 falhou (exit=125) com rtl8169
+comando: /bin/service up /service/inet -dev /dev/ip exit=0
+inet ativo com rtl8169 (tentativa 3)
+DL_CONF: o driver rtl8169 respondeu ENXIO (sem placa) em 1s
+DRIVER-FALHOU driver=rtl8169 (dl falhou, exit=0)
+[2]   Killed                  /usr/bin/hostadd...
+derrubar rtl8169: service down rtl8169_0 exit=0
+mensagens depois de derrubar rtl8169:
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 163858 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: rtl8169: DL_CONF recebido
+Dec 27 11:16:49 minix kernel: rtl8169#0: sem placa (re_seen=0) -> DL_CONF ENXIO
+a testar /service/bcm5762
+up bcm5762: /bin/service up /service/bcm5762 -label bcm5762_0 -args instance=0 -period 5HZ
+driver bcm5762: exit=0
+service(bcm5762) disse:
+"/usr/pkg/etc/system.conf.d/bcm5762", line 1: parse error at ''
+/etc/girotron-netinit: cannot create /tmp/girotron-bounded.902: is a directory
+comando: /bin/service up /service/bcm5762 -label bcm5762_0 -args instance=0 -period 5HZ exit=0
+driver=bcm5762 anunciou-se (exit=0)
+inet.conf: eth0 bcm5762 0 { default; };
+"/usr/pkg/etc/system.conf.d/inet", line 1: parse error at ''
+/etc/girotron-netinit: cannot create /tmp/girotron-bounded.902: is a directory
+comando: /bin/service up /service/inet -dev /dev/ip terminou sem status (VFS EINVAL?); sem esperar o tecto
+INET-TENTATIVA 1/6: o service correu mas o exit perdeu-se (VFS EINVAL?)
+INET-TENTATIVA 1/6 falhou (exit=125) com bcm5762
+service: fatal error: no passwd file entry for 'service'
+comando: /bin/service up /service/inet -dev /dev/ip exit=1
+INET-TENTATIVA 2/6 falhou (exit=1) com bcm5762
+comando: /bin/service up /service/inet -dev /dev/ip exit=0
+inet ativo com bcm5762 (tentativa 3)
+DL_CONF: hostaddr ficou pendurado no NWIOGETHSTAT (sem DL_CONF)
+DRIVER-FALHOU driver=bcm5762 (dl falhou, exit=0)
+[2]   Killed                  /usr/bin/hostadd...
+derrubar bcm5762: service down bcm5762_0 exit=0
+mensagens depois de derrubar bcm5762:
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 163858 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: rtl8169: DL_CONF recebido
+Dec 27 11:16:49 minix kernel: rtl8169#0: sem placa (re_seen=0) -> DL_CONF ENXIO
+a testar /service/e1000
+up e1000: /bin/service up /service/e1000 -label e1000_0 -args instance=0 -period 5HZ
+driver e1000: exit=0
+service(e1000) disse:
+comando: /bin/service up /service/e1000 -label e1000_0 -args instance=0 -period 5HZ exit=0
+driver=e1000 anunciou-se (exit=0)
+inet.conf: eth0 e1000 0 { default; };
+comando: /bin/service up /service/inet -dev /dev/ip exit=0
+inet ativo com e1000 (tentativa 1)
+DL_CONF: hostaddr ficou pendurado no NWIOGETHSTAT (sem DL_CONF)
+DRIVER-FALHOU driver=e1000 (dl falhou, exit=0)
+[2]   Killed                  /usr/bin/hostadd...
+derrubar e1000: service down e1000_0 exit=0
+mensagens depois de derrubar e1000:
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 163858 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: rtl8169: DL_CONF recebido
+Dec 27 11:16:49 minix kernel: rtl8169#0: sem placa (re_seen=0) -> DL_CONF ENXIO
+a testar /service/rtl8139
+up rtl8139: /bin/service up /service/rtl8139 -label rtl8139_0 -args instance=0 -period 5HZ
+driver rtl8139: exit=1
+service(rtl8139) disse:
+service: fatal error: no passwd file entry for 'service'
+comando: /bin/service up /service/rtl8139 -label rtl8139_0 -args instance=0 -period 5HZ exit=1
+up rtl8139: 2.a tentativa com -c (RSS_COPY)
+driver rtl8139: exit=0 (com -c)
+service(rtl8139) disse:
+comando: /bin/service -c up /service/rtl8139 -label rtl8139_0 -args instance=0 -period 5HZ exit=0
+driver=rtl8139 anunciou-se (exit=0)
+inet.conf: eth0 rtl8139 0 { default; };
+service: fatal error: no passwd file entry for 'service'
+comando: /bin/service up /service/inet -dev /dev/ip exit=1
+INET-TENTATIVA 1/6 falhou (exit=1) com rtl8139
+comando: /bin/service up /service/inet -dev /dev/ip exit=0
+inet ativo com rtl8139 (tentativa 2)
+DL_CONF: hostaddr ficou pendurado no NWIOGETHSTAT (sem DL_CONF)
+DRIVER-FALHOU driver=rtl8139 (dl falhou, exit=0)
+[2]   Killed                  /usr/bin/hostadd...
+derrubar rtl8139: service down rtl8139_0 exit=0
+mensagens depois de derrubar rtl8139:
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 163858 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: rtl8169: DL_CONF recebido
+Dec 27 11:16:49 minix kernel: rtl8169#0: sem placa (re_seen=0) -> DL_CONF ENXIO
+a testar /service/virtio_net
+up virtio_net: /bin/service up /service/virtio_net -label virtio_net_0 -args instance=0 -period 5HZ
+driver virtio_net: exit=0
+service(virtio_net) disse:
+comando: /bin/service up /service/virtio_net -label virtio_net_0 -args instance=0 -period 5HZ exit=0
+driver=virtio_net anunciou-se (exit=0)
+inet.conf: eth0 virtio_net 0 { default; };
+comando: /bin/service up /service/inet -dev /dev/ip exit=0
+inet ativo com virtio_net (tentativa 1)
+DL_CONF: hostaddr ficou pendurado no NWIOGETHSTAT (sem DL_CONF)
+DRIVER-FALHOU driver=virtio_net (dl falhou, exit=0)
+[2]   Killed                  /usr/bin/hostadd...
+derrubar virtio_net: service down virtio_net_0 exit=0
+mensagens depois de derrubar virtio_net:
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 163858 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: rtl8169: DL_CONF recebido
+Dec 27 11:16:49 minix kernel: rtl8169#0: sem placa (re_seen=0) -> DL_CONF ENXIO
+SEM-DRIVER: nenhum driver ethernet passou o DL_CONF
+SEM-DRIVER: sem inventario PCI (procfs nao montado); a lista cega nao validou nenhum driver
+RESUMO: rtl8169=nao(dl=0) bcm5762=nao(dl=0) e1000=nao(dl=0) rtl8139=nao(dl=0) virtio_net=nao(dl=0)
+mensagens dos drivers (via /var/log/messages):
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131089 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131089 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 163858 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 163858 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: VM: pagefault: SIGSEGV 131091 bad addr 0x0; err 0x4 nopage read
+Dec 27 11:16:49 minix kernel: rtl8169: DL_CONF recebido
+Dec 27 11:16:49 minix kernel: rtl8169#0: sem placa (re_seen=0) -> DL_CONF ENXIO
+rasto do driver bcm5762 (/var/run/girotron-bcm5762.log):
+rasto do driver rtl8169 (/var/run/girotron-rtl8169.log):
+rtl8169: init: comecei (instance=0)
+rtl8169: init: buffers prontos; a anunciar
+rtl8169: init: anunciado (drv.net.<label>)
+rtl8169: DL_CONF recebido (first_time=1)
+rtl8169: probe: visivel devind=27 14e4:1687
+rtl8169: probe: sem placa Realtek suportada (ver visiveis)
+rtl8169: DL_CONF -> ENXIO (re_seen=0)
+rasto PCI (/var/run/girotron-pci-init.log):
+  dispositivos vistos: 0
+rmdir: permission denied
+/etc/girotron-netinit: cannot create /dev/null: is a directory
+guardiao: netinit (pid 902) morreu sem trap; lock removido (Sun Dec 27 11:18:44 GMT 2026)

@@ -1,0 +1,433 @@
+GiroTron: rc.local started
+GiroTron: VBE handoff=
+GiroTron: terminal aceita escrita; diagnostico tambem no ecra/serie
+GiroTron: nos de bloco preparados (MAKEDEV)
+GiroTron: rede a pedido (inet/rede no console; nada no arranque)
+GiroTron: varrimento USB do arranque: no (pendrive a pedido: F5 no Eolita)
+GiroTron: preparing graphics devices
+GiroTron: USB experimental selecionado no boot (girotron_usb_controller=ehci+ohci)
+GiroTron: framebuffer service requested
+GiroTron: HDC aguardando desktop
+GiroTron: waiting for desktop before USB boot-log startup
+GiroTron: VBE em accao; o texto do arranque termina no primeiro frame
+GiroTron: launching desktop
+GiroTron: rede a cargo do desktop (ver /var/run/girotron-net.log)
+GiroTron: first framebuffer frame; starting input
+GiroTron: waiting for HDC startup before USB boot log
+GiroTron: iniciando ACPI
+GiroTron: iniciando input
+GiroTron: iniciando ACPI: ativo
+GiroTron: iniciando input: ativo
+GiroTron: iniciando PCI
+GiroTron: iniciando teclado pckbd
+GiroTron: iniciando PCI: aguardando init_complete
+GiroTron: PCI service up request returned 0
+GiroTron: iniciando teclado pckbd: ativo
+service up /service/input exit=0
+aviso RS (inofensivo): Request 0x700 to RS failed: specified endpoint is not alive (error 215)
+aviso RS: endpoint anterior morto; isto nao significa que o service up abaixo falhou
+service up /service/pckbd exit=0
+GiroTron: PCI inicializado (init_complete=0)
+GiroTron: entrada kbdmux=presente mousemux=presente (o desktop exige os dois)
+GiroTron: rasto do arranque do PCI (init_complete=yes init_complete=0; na convencao da MINIX OK=0)
+service callback not reached
+callback_entered=0
+sys_getmachine=0
+apic_enabled=1
+acpi_endpoint_lookup_begin=0
+acpi_endpoint_lookup_result=0
+pci_intel_init_entered=0
+pci_config_probe_begin=0
+pci_config_vendor_read=32902
+pci_config_device_read=10688
+pci_config_clear_begin=0
+pci_config_clear_result=0
+pci_bus_scan_begin=0
+probe_bus_entered=0
+dev 0 0.0.0 8086:29c0 sub 1af4:1100 cls 06/00/00
+record_irq_begin=0
+record_irq_complete=0
+dev 1 0.1.0 1002:5046 sub 1af4:1100 cls 03/00/00
+record_irq_begin=1
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=1
+dev 2 0.2.0 8086:100e sub 1af4:1100 cls 02/00/00
+record_irq_begin=2
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=2
+dev 3 0.3.0 106b:003f sub 1af4:1100 cls 0c/03/10
+record_irq_begin=3
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=3
+dev 4 0.31.0 8086:2918 sub 1af4:1100 cls 06/01/00
+record_irq_begin=4
+record_irq_complete=4
+dev 5 0.31.2 8086:2922 sub 1af4:1100 cls 01/06/01
+record_irq_begin=5
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=5
+dev 6 0.31.3 8086:2930 sub 1af4:1100 cls 0c/05/00
+record_irq_begin=6
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=6
+pci_bus_scan_complete=0
+pci_intel_init=0
+init_complete=0
+GiroTron: som de abertura em /desktop/sons (a pedido)
+GiroTron: iniciando at_wini
+GiroTron: iniciando at_wini: ativo
+GiroTron: iniciando ahci
+GiroTron: iniciando ahci: ativo
+GiroTron: ahci ativo (SATA)
+GiroTron: ahci dono do /dev/c0d0; particoes a pedido (Eolita)
+GiroTron: drivers de disco ativos; girotron_hdc nao arranca no boot
+GiroTron: HDC startup worker exited (239)
+GiroTron: blindagem USB: usbd aguardou o disco 0s (HDC=indisponivel (worker exit 239))
+GiroTron: ensuring USB device manager is available
+GiroTron: USB device manager and PCI active
+GiroTron: starting USB host controller
+GiroTron: processos: devmand.pid=62 usbd=presente
+GiroTron: USB HCD/devman/URB ready after 1s (nao prova disco nem HID)
+GiroTron: devmand pid=62 vivo=sim log_bytes=    3467
+GiroTron: devmand log (arranque do usbd; ultimas 40 linhas)
+devmand supervisor: starting
+DEVMAND-TRACE: startup pid=62 argc=6
+DEVMAND-TRACE: pid file ready; parsing configuration
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 489:  parse_config()| Parsing configuration directories... 
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 493:  parse_config()| Parsing config dir /etc/devmand 
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 531:  parse_config()| Parsing file /etc/devmand/usb_hid.cfg
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 547:  parse_config()| Done.
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 531:  parse_config()| Parsing file /etc/devmand/usb_hub.cfg
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 547:  parse_config()| Done.
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 531:  parse_config()| Parsing file /etc/devmand/usb_storage.cfg
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 547:  parse_config()| Done.
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 493:  parse_config()| Parsing config dir /usr/pkg/etc/devmand 
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 498:  parse_config()| Failed to read directory '/usr/pkg/etc/devmand':No such file or directory (skipping) 
+
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 552:  parse_config()| Parsing configuration directories done... 
+DEVMAND-TRACE: configuration parsed; cleaning device nodes
+DEVMAND-TRACE: clean begin driver=usb_disk
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/block clean usb_disk "
+DEVMAND-TRACE: clean end driver=usb_disk
+DEVMAND-TRACE: clean begin driver=usb_hid
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_hid "
+DEVMAND-TRACE: clean end driver=usb_hid
+DEVMAND-TRACE: clean begin driver=usb_hid
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_hid "
+DEVMAND-TRACE: clean end driver=usb_hid
+DEVMAND-TRACE: clean begin driver=usb_mouse
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_mouse "
+DEVMAND-TRACE: clean end driver=usb_mouse
+DEVMAND-TRACE: clean begin driver=usb_keyboard
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_keyboard "
+DEVMAND-TRACE: clean end driver=usb_keyboard
+DEVMAND-TRACE: entering event loop path=/sys/
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c:1139:     main_loop()| handle_event:  ADD ./devices/USB0/intf0/ 0x00000002
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c:1039:  handle_event()| USB interface added: (/sys/./devices/USB0/intf0/, devid: = 2)
+DEVMAND-TRACE: intf event accepted path=/sys/./devices/USB0/intf0/ id=2
+DEVMAND-TRACE: intf add path=/sys/./devices/USB0/intf0/ devman_id=2
+DEVMAND-TRACE: driver usb_keyboard matched for /sys/./devices/USB0/intf0/
+DEVMAND-TRACE: launched label=usb_keyboard2 major=65 devman_id=2 pid=757
+devmand: launched driver /service/usb_hid with label usb_keyboard2 for device 2 (pid 757)
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 130:  run_upscript()| Running Upscript:  "/etc/devmand/scripts/singlechar up usb_keyboard2 65 2"
+GiroTron: OHCI HCD trace (last 100 lines)
+USBD: USBD: ohci active (2 device(s))
+USBD-TRACE: USBD: forced host controller(s) ready
+USBD-TRACE: after HCD initialization
+USBD-TRACE: before devman initialization
+USBD-TRACE: after devman initialization
+USBD-TRACE: before USB server loop
+USBD-TRACE: USBD_ACTIVE: HCD, devman, USB server and URB scheduler initialized
+USBD-TRACE: DDEKit USB callbacks registered
+USBD: OHCI: root port 1 connected (status 0x00000101)
+USBD-TRACE: OHCI: root port connected
+USBD: Started USB device thread dev0
+USBD: OHCI: root port 2 connected (status 0x00000101)
+USBD-TRACE: OHCI: root port connected
+USBD: Started USB device thread dev1
+USBD: Starting USB device enumeration
+USBD: Resetting USB device
+USBD-TRACE: OHCI: reset port 1/0
+USBD-TRACE: OHCI: reset status 257/0
+USBD: OHCI: resetting device on root port 1
+USBD: Starting USB device enumeration
+USBD-TRACE: OHCI: reset wait status 1048835/0
+USBD: OHCI: root port 1 reset, status 0x00100103
+USBD: USB device reset completed
+USBD-TRACE: HCD: requesting device descriptor
+USBD-TRACE: OHCI: setup device/endpoint 0/0
+USBD-TRACE: OHCI: control request/length 6/18
+USBD: OHCI: control request 6 type 0x80 length 18
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: device descriptor complete
+USBD-TRACE: HCD: setting device address
+USBD-TRACE: HCD: SET_ADDRESS URB event received
+USBD-TRACE: OHCI: control request/length 5/0
+USBD: OHCI: control request 5 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: SET_ADDRESS URB handled
+USBD-TRACE: HCD: set address urb status ok
+USBD-TRACE: HCD: set address size ok
+USBD-TRACE: HCD: control urb has no data
+USBD-TRACE: HCD: control len zero
+USBD-TRACE: HCD: device address set
+USBD-TRACE: HCD: requesting configuration descriptors
+USBD-TRACE: OHCI: setup device/endpoint 1/0
+USBD-TRACE: OHCI: control request/length 6/9
+USBD: OHCI: control request 6 type 0x80 length 9
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: control request/length 6/34
+USBD: OHCI: control request 6 type 0x80 length 34
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: configuration descriptors complete
+USBD-TRACE: HCD: setting configuration
+USBD-TRACE: OHCI: control request/length 9/0
+USBD: OHCI: control request 9 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: enumeration complete
+USBD: Resetting USB device
+USBD-TRACE: OHCI: reset port 2/0
+USBD-TRACE: OHCI: reset status 257/0
+USBD: OHCI: resetting device on root port 2
+USBD: USB device enumeration completed
+USBD-TRACE: OHCI: reset wait status 1048835/0
+USBD: OHCI: root port 2 reset, status 0x00100103
+USBD: USB device reset completed
+USBD-TRACE: HCD: requesting device descriptor
+USBD-TRACE: OHCI: control request/length 6/18
+USBD: OHCI: control request 6 type 0x80 length 18
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: device descriptor complete
+USBD-TRACE: HCD: setting device address
+USBD-TRACE: HCD: SET_ADDRESS URB event received
+USBD-TRACE: OHCI: control request/length 5/0
+USBD: OHCI: control request 5 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: SET_ADDRESS URB handled
+USBD-TRACE: HCD: set address urb status ok
+USBD-TRACE: HCD: set address size ok
+USBD-TRACE: HCD: control urb has no data
+USBD-TRACE: HCD: control len zero
+USBD-TRACE: HCD: device address set
+USBD-TRACE: HCD: requesting configuration descriptors
+USBD-TRACE: OHCI: setup device/endpoint 2/0
+USBD-TRACE: OHCI: control request/length 6/9
+USBD: OHCI: control request 6 type 0x80 length 9
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: control request/length 6/34
+USBD: OHCI: control request 6 type 0x80 length 34
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: configuration descriptors complete
+USBD-TRACE: HCD: setting configuration
+USBD-TRACE: OHCI: control request/length 9/0
+USBD: OHCI: control request 9 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: enumeration complete
+USBD: USB device enumeration completed
+USBD-TRACE: OHCI: control request/length 6/1024
+USBD: OHCI: control request 6 type 0x80 length 1024
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: control request/length 11/0
+USBD: OHCI: control request 11 type 0x21 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: setup device/endpoint 1/1
+GiroTron: usb_hid log linhas=      14 teclado=1 rato=0 configurados=2
+GiroTron: rato USB nos: nenhum; mousemux=presente
+GiroTron: USB boot-log worker exited (127)
+
+===== S56 NETDIAG Sat Dec 26 15:39:50 GMT 2026 =====
+--- procs (girotron-cpu.status) ---
+em R: pid 10 mfs (76 de 76 amostras)
+secoes(ms/s): input=0 produto=0 relogio=0 usb=0 console=0 jobs=0 draw=166 outros=0
+procs: 5 pm; 7 vfs; 4 rs; 8 memory; 6 sched; 9 tty; 3 ds; 10 mfs; 11 vm; 12 pfs; 1 init; 20 is; 23 readclock.drv; 32 devman; 521 fb; 575 acpi; 583 input; 617 pci; 695 ahci; 752 usbd; 760 usb_hid; 789 usb_hid; 798 random; 807 pty; 811 uds; 815 ipc; 819 log; 823 printer; 58 sh; 62 devmand; 544 girotron; 552 sleep; 827 update; 829 cron; 835 syslogd; 837 getty; 838 getty; 839 getty; 841 getty; 636 girotron; 493 sh; 494 sh; 495 sh; 497 sh; 
+--- /var/log ---
+lrwxrwxrwx  1 root  operator  8 Nov  8 16:10 /var/log -> /usr/log
+rede: a ligar (pedido explicito) - log em /var/run/girotron-net.log
+rede: driver rtl8169 (1/4)
+rede: driver rtl8169 activo
+rede: DL_CONF nao fechou (driver sem placa)
+rede: driver e1000 (2/4)
+rede: driver e1000 activo
+rede: driver e1000 activo
+rede: dhcp
+rede: ip=10.0.2.15 driver=e1000; a verificar a internet
+rede: CONFIGURADO ip=10.0.2.15 internet=nao
+S58 netinit exit=0 (inicio Sat Dec 26 15:39:51 GMT 2026 fim Sat Dec 26 15:40:51 GMT 2026)
+--- log do netinit ---
+== rede (pos-desktop): Sat Dec 26 15:39:51 GMT 2026 ==
+ETAPA PCI: /proc/pci ausente e sem inventario anterior; pci NAO e' refrescado; sem montar procfs (lentidao); tentativa directa de drivers
+devmand vivo (pid=62); nada a repor
+log/syslogd presente (/var/log/messages legivel)
+a testar /service/rtl8169
+up rtl8169: /bin/service up /service/rtl8169 -label rtl8169_0 -args instance=0 -period 5HZ
+driver rtl8169: exit=0
+service(rtl8169) disse:
+comando: /bin/service up /service/rtl8169 -label rtl8169_0 -args instance=0 -period 5HZ exit=0
+driver=rtl8169 anunciou-se (exit=0)
+inet.conf: eth0 rtl8169 0 { default; };
+comando: /bin/service up /service/inet -dev /dev/ip exit=0
+inet ativo com rtl8169 (tentativa 1)
+DL_CONF: o driver rtl8169 respondeu ENXIO (sem placa) em 1s
+DRIVER-FALHOU driver=rtl8169 (dl falhou, exit=0)
+[1]   Killed                  /usr/bin/hostadd...
+derrubar rtl8169: service down rtl8169_0 exit=124
+[1]   Terminated              ("${@}"; echo "$...
+mensagens depois de derrubar rtl8169:
+Dec 26 15:40:02 minix kernel: rtl8169: DL_CONF recebido
+Dec 26 15:40:02 minix kernel: rtl8169#0: sem placa (re_seen=0) -> DL_CONF ENXIO
+a testar /service/e1000
+up e1000: /bin/service up /service/e1000 -label e1000_0 -args instance=0 -period 5HZ
+driver e1000: exit=0
+service(e1000) disse:
+comando: /bin/service up /service/e1000 -label e1000_0 -args instance=0 -period 5HZ exit=0
+driver=e1000 anunciou-se (exit=0)
+inet.conf: eth0 e1000 0 { default; };
+comando: /bin/service up /service/inet -dev /dev/ip exit=0
+inet ativo com e1000 (tentativa 1)
+DL_CONF: hostaddr respondeu (52:54:00:12:34:56)
+driver=e1000 VALIDADO (DL_CONF ok)
+RESUMO: rtl8169=nao(dl=0) e1000=OK
+rasto do driver rtl8169 (/var/run/girotron-rtl8169.log):
+rtl8169: init: comecei (instance=0)
+rtl8169: init: buffers prontos; a anunciar
+rtl8169: init: anunciado (drv.net.<label>)
+rtl8169: DL_CONF recebido (first_time=1)
+rtl8169: probe: visivel devind=2 8086:100e
+rtl8169: probe: sem placa Realtek suportada (ver visiveis)
+rtl8169: DL_CONF -> ENXIO (re_seen=0)
+rasto PCI (/var/run/girotron-pci-init.log):
+  dispositivos vistos: 7
+first_dev result=1 devind=3
+reserve caller=163867 devind=3 result=0
+first_dev caller=163867 acl=1 nrdev=0 nrcls=4
+first_dev result=1 devind=3
+reserve caller=163867 devind=3 result=0
+acl entry=2 label=rtl8169_0 endpoint=163878 nrdev=10 nrcls=1
+first_dev caller=163878 acl=1 nrdev=10 nrcls=1
+first_dev result=1 devind=2
+acl entry=2 label=e1000_0 endpoint=196648 nrdev=7 nrcls=0
+first_dev caller=196648 acl=1 nrdev=7 nrcls=0
+first_dev result=1 devind=2
+reserve caller=196648 devind=2 result=0
+dhcpd lancado (pid 1070, -d1)
+/dev/eth0: Ethernet address is 52:54:00:12:34:56
+/dev/eth0: Broadcast DHCP DISCOVER
+Memory use = 21476
+/dev/eth0: Got a DHCP OFFER from 10.0.2.2
+/dev/eth0: Broadcast DHCP REQUEST
+/dev/eth0: Got a DHCP ACK from 10.0.2.2
+/dev/ip0: Address set to 10.0.2.15/24
+Memory use = 25572
+[1]   Terminated              ("${@}"; echo "$...
+[1]   Terminated              ("${@}"; echo "$...
+ping (ultima tentativa):
+[1]   Terminated              ("${@}"; echo "$...
+comando: /sbin/ping -c 1 -w 3 1.1.1.1 tempo esgotado (6s); a seguir
+conectividade: nao (gw=desconhecido)
+estado: CONFIGURADO driver=e1000 ip=10.0.2.15 internet=nao
+--- rasto do rtl8169 ---
+rtl8169: init: comecei (instance=0)
+rtl8169: init: buffers prontos; a anunciar
+rtl8169: init: anunciado (drv.net.<label>)
+rtl8169: DL_CONF recebido (first_time=1)
+rtl8169: probe: visivel devind=2 8086:100e
+rtl8169: probe: sem placa Realtek suportada (ver visiveis)
+rtl8169: DL_CONF -> ENXIO (re_seen=0)
+--- conta_sem_placa (manual, como o netinit) ---
+msgs rtl8169: 0
+rasto rtl8169: 1
+--- rasto do PCI (dev/acl/first_dev/bridge) ---
+dev 0 0.0.0 8086:29c0 sub 1af4:1100 cls 06/00/00
+dev 1 0.1.0 1002:5046 sub 1af4:1100 cls 03/00/00
+dev 2 0.2.0 8086:100e sub 1af4:1100 cls 02/00/00
+dev 3 0.3.0 106b:003f sub 1af4:1100 cls 0c/03/10
+dev 4 0.31.0 8086:2918 sub 1af4:1100 cls 06/01/00
+dev 5 0.31.2 8086:2922 sub 1af4:1100 cls 01/06/01
+dev 6 0.31.3 8086:2930 sub 1af4:1100 cls 0c/05/00
+init_complete=0
+acl entry=0 label=at_wini_0 endpoint=131097 nrdev=3 nrcls=1
+first_dev caller=131097 acl=1 nrdev=3 nrcls=1
+first_dev result=0 devind=-1
+acl entry=0 label=ahci_0 endpoint=131098 nrdev=0 nrcls=4
+first_dev caller=131098 acl=1 nrdev=0 nrcls=4
+first_dev result=1 devind=5
+reserve caller=131098 devind=5 result=0
+acl entry=1 label=usbd endpoint=163867 nrdev=0 nrcls=4
+first_dev caller=163867 acl=1 nrdev=0 nrcls=4
+first_dev result=1 devind=3
+reserve caller=163867 devind=3 result=0
+first_dev caller=163867 acl=1 nrdev=0 nrcls=4
+first_dev result=1 devind=3
+reserve caller=163867 devind=3 result=0
+first_dev caller=163867 acl=1 nrdev=0 nrcls=4
+first_dev result=1 devind=3
+reserve caller=163867 devind=3 result=0
+acl entry=2 label=rtl8169_0 endpoint=163878 nrdev=10 nrcls=1
+first_dev caller=163878 acl=1 nrdev=10 nrcls=1
+first_dev result=1 devind=2
+acl entry=2 label=e1000_0 endpoint=196648 nrdev=7 nrcls=0
+first_dev caller=196648 acl=1 nrdev=7 nrcls=0
+first_dev result=1 devind=2
+reserve caller=196648 devind=2 result=0
+--- ping ao gateway 10.0.2.2 (-w 3) ---
+PING 10.0.2.2 (10.0.2.2): 64 data bytes
+64 bytes from 10.0.2.2: icmp_seq=0 ttl=255 time=50.000000 ms
+
+----10.0.2.2 PING Statistics----
+1 packets transmitted, 1 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 50.000000/50.000000/50.000000/0.000000 ms
+ping gw rc=0
+--- ping 8.8.8.8 (-w 3) ---
+rede: CONFIGURADO ip=10.0.2.15 internet=internet (tardia)
+PING 8.8.8.8 (8.8.8.8): 64 data bytes
+64 bytes from 8.8.8.8: icmp_seq=0 ttl=255 time=33.333333 ms
+
+----8.8.8.8 PING Statistics----
+1 packets transmitted, 1 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 33.333333/33.333333/33.333333/0.000000 ms
+ping publico rc=0
+--- quando e que o 8.8.8.8 comeca a responder ---
+OK ao fim de 0 x 5 s (Sat Dec 26 15:41:39 GMT 2026)
+--- /var/run/girotron-ping.log ---
+PING 8.8.8.8 (8.8.8.8): 64 data bytes
+64 bytes from 8.8.8.8: icmp_seq=0 ttl=255 time=116.666666 ms
+
+----8.8.8.8 PING Statistics----
+1 packets transmitted, 1 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 116.666666/116.666666/116.666666/0.000000 ms
+p min/avg/max/stddev = 100.000000/100.000000/100.000000/0.000000 ms
+--- estado da rede ---
+CONFIGURADO driver=e1000 ip=10.0.2.15 internet=internet
+--- fim do girotron-net.log ---
+ping (ultima tentativa):
+[1]   Terminated              ("${@}"; echo "$...
+comando: /sbin/ping -c 1 -w 3 1.1.1.1 tempo esgotado (6s); a seguir
+conectividade: nao (gw=desconhecido)
+estado: CONFIGURADO driver=e1000 ip=10.0.2.15 internet=nao
+conectividade tardia: 8.8.8.8 respondeu ao fim de 5 s
+===== S58 FIM =====

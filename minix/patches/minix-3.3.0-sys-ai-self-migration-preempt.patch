@@ -1,0 +1,33 @@
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -250,16 +250,19 @@
+ 	if (p->p_endpoint != IDLE && p->p_cpu != cpuid) {
+ 		printf("SYS_AI_SWITCH: cpu=%u endpoint=%d target=%d flags=%x\n",
+ 		    cpuid, p->p_endpoint, p->p_cpu, p->p_rts_flags);
+-		if (proc_is_runnable(p)) {
+-			if (proc_is_preempted(p)) {
+-				p->p_rts_flags &= ~RTS_PREEMPTED;
+-				if (p->p_cpu_time_left)
+-					enqueue_head(p);
+-				else
+-					enqueue(p);
+-			} else {
+-				enqueue(p);
+-			}
+-		}
++		{
++			int target_cpu = p->p_cpu;
++			int was_preempted = proc_is_preempted(p);
++			if (was_preempted)
++				p->p_rts_flags &= ~RTS_PREEMPTED;
++			p->p_cpu = target_cpu;
++			if (proc_is_runnable(p)) {
++				if (was_preempted && p->p_cpu_time_left)
++					enqueue_head(p);
++				else
++					enqueue(p);
++			}
++			smp_schedule(target_cpu);
++		}
+ 		goto not_runnable_pick_new;
+ 	}

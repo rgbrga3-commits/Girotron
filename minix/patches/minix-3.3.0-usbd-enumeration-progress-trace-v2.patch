@@ -1,0 +1,78 @@
+diff --git a/minix/drivers/usb/usbd/hcd/hcd.c b/minix/drivers/usb/usbd/hcd/hcd.c
+--- a/minix/drivers/usb/usbd/hcd/hcd.c
++++ b/minix/drivers/usb/usbd/hcd/hcd.c
+@@ -504,10 +504,12 @@
+ 		this_device->max_packet_size = HCD_LS_MAXPACKETSIZE;
+ 
+ 	/* Get device descriptor */
++	usbd_trace("HCD: requesting device descriptor");
+ 	if (EXIT_SUCCESS != hcd_get_device_descriptor(this_device)) {
+ 		USB_MSG("Failed to get device descriptor");
+ 		return EXIT_FAILURE;
+ 	}
++	usbd_trace("HCD: device descriptor complete");
+ 
+ 	/* Remember max packet size from device descriptor */
+ 	this_device->max_packet_size = this_device->device_desc.bMaxPacketSize;
+@@ -537,10 +539,12 @@
+ #endif
+ 
+ 	/* Set reserved address */
++	usbd_trace("HCD: setting device address");
+ 	if (EXIT_SUCCESS != hcd_set_address(this_device)) {
+ 		USB_MSG("Failed to set device address");
+ 		return EXIT_FAILURE;
+ 	}
++	usbd_trace("HCD: device address set");
+ 
+ 	/* Sleep 5msec to allow addressing */
+ 	hcd_os_nanosleep(HCD_NANOSLEEP_MSEC(5));
+@@ -549,20 +553,24 @@
+ 	this_device->current_address = this_device->reserved_address;
+ 
+ 	/* Get other descriptors */
++	usbd_trace("HCD: requesting configuration descriptors");
+ 	if (EXIT_SUCCESS != hcd_get_descriptor_tree(this_device)) {
+ 		USB_MSG("Failed to get configuration descriptor tree");
+ 		return EXIT_FAILURE;
+ 	}
++	usbd_trace("HCD: configuration descriptors complete");
+ 
+ 	/* TODO: Always use first configuration, as there is no support for
+ 	 * multiple configurations in DDEKit/devman and devices rarely have
+ 	 * more than one anyway */
+ 	/* Set configuration */
++	usbd_trace("HCD: setting configuration");
+ 	if (EXIT_SUCCESS != hcd_set_configuration(this_device,
+ 				HCD_SET_CONFIG_NUM(HCD_DEFAULT_CONFIG))) {
+ 		USB_MSG("Failed to set configuration");
+ 		return EXIT_FAILURE;
+ 	}
++	usbd_trace("HCD: enumeration complete");
+ 
+ 	USB_DBG("Enumeration completed");
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -932,6 +932,7 @@
+ 
+ 	request = setup->bRequest;
+ 	value = setup->wValue;
++	usbd_trace("xHCI: control setup callback");
+ 	USB_MSG("xHCI: control request %u type 0x%02x length %u",
+ 		request, setup->bRequestType, setup->wLength);
+ 	if (request == 5 && setup->wLength == 0 &&
+@@ -940,6 +941,7 @@
+ 			setup->bRequestType == 0) {
+ 		if (xhci_address_device(controller, 0) == EXIT_SUCCESS) {
++			usbd_trace("xHCI: address-device command completed");
+ 			USB_MSG("xHCI: address-device command completed");
+ 			controller->last_code = XHCI_CC_SUCCESS;
+@@ -1070,6 +1072,8 @@
+ 	if (code == XHCI_CC_SUCCESS && controller->transfer_control)
+ 		actual = controller->transfer_requested;
++	if (controller->transfer_control)
++		usbd_trace("xHCI: control transfer event completed");
+ 	if (controller->transfer_control)
+ 		USB_MSG("xHCI: control transfer completion %u, %u bytes",
+ 			code, actual);

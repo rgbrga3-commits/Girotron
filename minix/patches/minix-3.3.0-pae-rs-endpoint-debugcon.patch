@@ -1,0 +1,50 @@
+diff --git a/minix/kernel/proc.c b/minix/kernel/proc.c
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -96,6 +96,38 @@
+ }
+ 
+ 
++static void
++pae_rs_endpoint_debugcon_puts(const char *text)
++{
++	while (*text != '\0')
++		outb(0xe9, *text++);
++}
++
++static void
++pae_rs_endpoint_debugcon_hex(unsigned int value)
++{
++	static const char digits[] = "0123456789abcdef";
++	int shift;
++
++	for (shift = 28; shift >= 0; shift -= 4)
++		outb(0xe9, digits[(value >> shift) & 0x0f]);
++}
++
++static void
++pae_rs_endpoint_debugcon(endpoint_t requested, struct proc *caller,
++	struct proc *rs_slot)
++{
++	pae_rs_endpoint_debugcon_puts("PAE RSENDPOINT: caller=0x");
++	pae_rs_endpoint_debugcon_hex((unsigned int)caller->p_endpoint);
++	pae_rs_endpoint_debugcon_puts(" requested=0x");
++	pae_rs_endpoint_debugcon_hex((unsigned int)requested);
++	pae_rs_endpoint_debugcon_puts(" slot_ep=0x");
++	pae_rs_endpoint_debugcon_hex((unsigned int)rs_slot->p_endpoint);
++	pae_rs_endpoint_debugcon_puts(" flags=0x");
++	pae_rs_endpoint_debugcon_hex((unsigned int)rs_slot->p_rts_flags);
++	outb(0xe9, '\n');
++}
++
+ #define PICK_ANY	1
+ #define PICK_HIGHERONLY	2
+ 
+@@ -507,6 +539,7 @@
+ #endif
+ 		if (_ENDPOINT_P(src_dst_e) == RS_PROC_NR) {
+ 			struct proc *rs_slot = proc_addr(RS_PROC_NR);
++			pae_rs_endpoint_debugcon(src_dst_e, caller_ptr, rs_slot);
+ 			printf("GIROTRON: RS endpoint invalid caller=%d request=%d "
+ 			    "slot-endpoint=%d slot-flags=0x%x\n",
+ 			    (int)caller_ptr->p_endpoint, (int)src_dst_e,

@@ -1,0 +1,4 @@
+qemu pid 8216 monitor tcp:5626
+serial: 16561 bytes
+True
+qemu parado

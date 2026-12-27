@@ -1,0 +1,74 @@
+--- a/minix/servers/pm/forkexit.c
++++ b/minix/servers/pm/forkexit.c
+@@ -243,4 +243,5 @@
+   else {
++      printf("PM_EXIT_TRACE do_exit endpoint=%d\n", mp->mp_endpoint);
+       exit_proc(mp, m_in.m_lc_pm_exit.status, FALSE /*dump_core*/);
+   }
+   return(SUSPEND);		/* can't communicate from beyond the grave */
+@@ -263,5 +264,7 @@
+   struct mproc *p_mp;
+   clock_t user_time, sys_time;
+   message m;
++
++  printf("PM_EXIT_TRACE exit_proc begin endpoint=%d\n", rmp->mp_endpoint);
+ 
+   /* Do not create core files for set uid execution */
+@@ -287,4 +290,6 @@
+   /* Do accounting: fetch usage times and accumulate at parent. */
++  printf("PM_EXIT_TRACE sys_times begin endpoint=%d\n", proc_nr_e);
+   if((r=sys_times(proc_nr_e, &user_time, &sys_time, NULL, NULL)) != OK)
+   	panic("exit_proc: sys_times failed: %d", r);
++  printf("PM_EXIT_TRACE sys_times done endpoint=%d\n", proc_nr_e);
+ 
+@@ -305,5 +310,7 @@
+   if (!(rmp->mp_flags & PROC_STOPPED)) {
++	printf("PM_EXIT_TRACE sys_stop begin endpoint=%d\n", proc_nr_e);
+ 	if ((r = sys_stop(proc_nr_e)) != OK)		/* stop the process */
+ 		panic("sys_stop failed: %d", r);
+ 	rmp->mp_flags |= PROC_STOPPED;
++	printf("PM_EXIT_TRACE sys_stop done endpoint=%d\n", proc_nr_e);
+   }
+@@ -311,4 +318,6 @@
++  printf("PM_EXIT_TRACE vm_willexit begin endpoint=%d\n", proc_nr_e);
+   if((r=vm_willexit(proc_nr_e)) != OK) {
+ 	panic("exit_proc: vm_willexit failed: %d", r);
+   }
++  printf("PM_EXIT_TRACE vm_willexit done endpoint=%d\n", proc_nr_e);
+   vm_notify_sig_wrapper(rmp->mp_endpoint);
+@@ -333,6 +342,8 @@
+ 	m.VFS_PM_PATH = rmp->mp_name;
+   }
+ 
++  printf("PM_EXIT_TRACE tell_vfs begin endpoint=%d\n", proc_nr_e);
+   tell_vfs(rmp, &m);
++  printf("PM_EXIT_TRACE tell_vfs done endpoint=%d\n", proc_nr_e);
+ 
+   if (rmp->mp_flags & PRIV_PROC)
+@@ -402,3 +414,4 @@
+   int r;
+ 
++  printf("PM_EXIT_TRACE exit_restart begin endpoint=%d\n", rmp->mp_endpoint);
+   if((r = sched_stop(rmp->mp_scheduler, rmp->mp_endpoint)) != OK) {
+@@ -420,3 +432,4 @@
+   rmp->mp_scheduler = NONE;
+ 
++  printf("PM_EXIT_TRACE sched_stop done endpoint=%d status=%d\n", rmp->mp_endpoint, r);
+   /* For core dumps, now is the right time to try to contact the parent. */
+@@ -426,6 +439,8 @@
+   if (!(rmp->mp_flags & PRIV_PROC))
+   {
+ 	/* destroy the (user) process */
++	printf("PM_EXIT_TRACE sys_clear begin endpoint=%d\n", rmp->mp_endpoint);
+ 	if((r=sys_clear(rmp->mp_endpoint)) != OK)
+ 		panic("exit_restart: sys_clear failed: %d", r);
++	printf("PM_EXIT_TRACE sys_clear done endpoint=%d\n", rmp->mp_endpoint);
+   }
+@@ -433,5 +448,7 @@
+   /* Release the memory occupied by the child. */
++  printf("PM_EXIT_TRACE vm_exit begin endpoint=%d\n", rmp->mp_endpoint);
+   if((r=vm_exit(rmp->mp_endpoint)) != OK) {
+   	panic("exit_restart: vm_exit failed: %d", r);
+   }
++  printf("PM_EXIT_TRACE vm_exit done endpoint=%d\n", rmp->mp_endpoint);
+ 

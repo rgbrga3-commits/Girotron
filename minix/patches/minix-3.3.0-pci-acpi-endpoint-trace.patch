@@ -1,0 +1,16 @@
+diff --git a/minix/drivers/bus/pci/pci.c b/minix/drivers/bus/pci/pci.c
+--- a/minix/drivers/bus/pci/pci.c
++++ b/minix/drivers/bus/pci/pci.c
+@@ -195,6 +195,9 @@
+ 	pci_init_trace("sys_getmachine", OK);
+ 	pci_init_trace("apic_enabled", machine.apic_enabled);
+-	if (machine.apic_enabled &&
+-			ds_retrieve_label_endpt("acpi", &acpi_ep) != OK) {
+-		panic("PCI: Cannot use APIC mode without ACPI!\n");
++	if (machine.apic_enabled) {
++		pci_init_trace("acpi_endpoint_lookup_begin", OK);
++		r = ds_retrieve_label_endpt("acpi", &acpi_ep);
++		pci_init_trace("acpi_endpoint_lookup_result", r);
++		if (r != OK)
++			panic("PCI: Cannot use APIC mode without ACPI!\n");
+ 	}

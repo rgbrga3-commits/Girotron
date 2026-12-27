@@ -1,0 +1,18 @@
+diff --git a/minix/lib/libddekit/src/usb_server.c b/minix/lib/libddekit/src/usb_server.c
+--- a/minix/lib/libddekit/src/usb_server.c
++++ b/minix/lib/libddekit/src/usb_server.c
+@@ -197,14 +197,18 @@
+ 	if ( (drv = find_driver(ep)) != NULL) {
+ 		msg->m_type = USB_REPLY;
+ 		msg->USB_RESULT = OK;
++		ddekit_printf("USB_REGISTER_DRIVER: endpoint=%d result=%d\n",
++			(int)ep, msg->USB_RESULT);
+ 		ipc_send(ep,msg);
+ 	} else {
+ 		msg->m_type = USB_REPLY;
+ 		msg->USB_RESULT = EPERM;
++		ddekit_printf("USB_REGISTER_DRIVER: endpoint=%d result=%d (EPERM)\n",
++			(int)ep, msg->USB_RESULT);
+ 		ipc_send(ep,msg);
+ 		return; 
+ 	}

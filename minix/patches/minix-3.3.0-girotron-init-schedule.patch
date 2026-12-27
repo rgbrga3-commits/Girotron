@@ -1,0 +1,37 @@
+diff --git a/minix/kernel/system/do_privctl.c b/minix/kernel/system/do_privctl.c
+--- a/minix/kernel/system/do_privctl.c
++++ b/minix/kernel/system/do_privctl.c
+@@ -61,6 +61,10 @@
+ 	if (!RTS_ISSET(rp, RTS_NO_PRIV) || priv(rp)->s_proc_nr == NONE) {
+ 		return(EPERM);
+ 	}
++	if (rp->p_nr == INIT_PROC_NR) {
++		printf("GIROTRON: init privilege allowed flags=%x\n",
++		    rp->p_rts_flags);
++	}
+ 	RTS_UNSET(rp, RTS_NO_PRIV);
+ 	return(OK);
+ 
+diff --git a/minix/kernel/proc.c b/minix/kernel/proc.c
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -1722,6 +1722,7 @@
+   register struct proc *rp;			/* process to run */
+   struct proc **rdy_head;
+   int q;				/* iterate over queues */
++  static int girotron_init_scheduled;
+ 
+   /* Check each of the scheduling queues for ready processes. The number of
+    * queues is defined in proc.h, and priorities are set in the task table.
+@@ -1734,6 +1735,11 @@
+ 		continue;
+ 	}
+ 	assert(proc_is_runnable(rp));
++	if (rp->p_nr == INIT_PROC_NR && !girotron_init_scheduled) {
++		girotron_init_scheduled = 1;
++		printf("GIROTRON: init selected by scheduler flags=%x\n",
++		    rp->p_rts_flags);
++	}
+ 	if (priv(rp)->s_flags & BILLABLE)	 	
+ 		get_cpulocal_var(bill_ptr) = rp; /* bill for system time */
+ 	return rp;

@@ -1,0 +1,9 @@
+diff --git a/minix/kernel/arch/i386/memory.c b/minix/kernel/arch/i386/memory.c
+--- a/minix/kernel/arch/i386/memory.c
++++ b/minix/kernel/arch/i386/memory.c
+@@ -646,3 +646,4 @@
+-				printf("PAEDEBUG vm_memset caller=%d target=%d ph=%llx cur=%llx ptr=%lx count=%llx chunk=%lx pfa=%lx target-cr3=%lx target-v=%lx pde=%llx\n",
+-					caller->p_endpoint, whoptr->p_endpoint,
++				printf("PAEDEBUG vm_memset caller=%d(%s) target=%d(%s) ph=%llx cur=%llx ptr=%lx count=%llx chunk=%lx pfa=%lx target-cr3=%lx target-v=%lx pde=%llx\n",
++					caller->p_endpoint, caller->p_name,
++					whoptr->p_endpoint, whoptr->p_name,

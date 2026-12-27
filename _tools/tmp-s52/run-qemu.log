@@ -1,0 +1,4 @@
+qemu pid 2572 monitor tcp:5632
+serial: 20715 bytes
+True
+qemu parado

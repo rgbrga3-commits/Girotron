@@ -1,0 +1,7 @@
+diff --git a/minix/lib/libddekit/src/usb_client.c b/minix/lib/libddekit/src/usb_client.c
+--- a/minix/lib/libddekit/src/usb_client.c
++++ b/minix/lib/libddekit/src/usb_client.c
+@@ -223,2 +223,2 @@
+ 	mq = ddekit_minix_create_msg_q(USB_BASE,
+-	    USB_BASE + 0x1000);
++	    USB_BASE + 0xff);

@@ -1,0 +1,51 @@
+== 1. todas as libsys.a / tsc_util.o no objdir ==
+-rw-r--r-- 1 root root 188284 Dec 22 19:49 /root/obj.i386-nonpae/minix/lib/libsys/libsys.a
+-rw-r--r-- 1 root root   2408 Dec 22 19:49 /root/obj.i386-nonpae/minix/lib/libsys/tsc_util.o
+== 2. tsc_calibrate dentro do libsys.a do objdir ==
+00000000 <tsc_calibrate>:
+   0:	55                   	push   %ebp
+   1:	89 e5                	mov    %esp,%ebp
+   3:	81 ec 28 01 00 00    	sub    $0x128,%esp
+   9:	e8 fc ff ff ff       	call   a <tsc_calibrate+0xa>
+   e:	a3 08 00 00 00       	mov    %eax,0x8
+  13:	c7 44 24 10 00 00 00 	movl   $0x0,0x10(%esp)
+  1a:	00 
+  1b:	c7 44 24 0c 00 00 00 	movl   $0x0,0xc(%esp)
+  22:	00 
+  23:	c7 44 24 08 00 01 00 	movl   $0x100,0x8(%esp)
+  2a:	00 
+== 3. log do build do libsys ==
+#   compile  libsys/tsc_util.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2 -fno-builtin -std=gnu99  -Wall -Wstrict-prototypes -Wmissing-prototypes -Wpointer-arith -Wno-sign-compare  -Wno-traditional  -Wreturn-type -Wswitch -Wshadow -Wcast-qual -Wwrite-strings -Wextra -Wno-unused-parameter -Wno-sign-compare -Wold-style-definition -Wsign-compare -Wformat=2   -Wno-format-zero-length        --sysroot=/root/minix-src/obj/destdir.i386 -D_MINIX_SYSTEM -D_SYSTEM -I/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/../../ -DUSE_LIVEUPDATE -DUSE_SYSDEBUG  -c    /root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c -o tsc_util.o
+In file included from /root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c:12:0:
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/../../sysutil.h:3:0: warning: "_SYSTEM" redefined
+<command-line>:0:0: note: this is the location of the previous definition
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-objcopy -x tsc_util.o
+#   compile  libsys/tsc_util.pico
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2 -fno-builtin -std=gnu99  -Wall -Wstrict-prototypes -Wmissing-prototypes -Wpointer-arith -Wno-sign-compare  -Wno-traditional  -Wreturn-type -Wswitch -Wshadow -Wcast-qual -Wwrite-strings -Wextra -Wno-unused-parameter -Wno-sign-compare -Wold-style-definition -Wsign-compare -Wformat=2   -Wno-format-zero-length        --sysroot=/root/minix-src/obj/destdir.i386 -D_MINIX_SYSTEM -D_SYSTEM -I/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/../../ -DUSE_LIVEUPDATE -DUSE_SYSDEBUG  -c    -fPIC /root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c -o tsc_util.pico
+In file included from /root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c:12:0:
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/../../sysutil.h:3:0: warning: "_SYSTEM" redefined
+<command-line>:0:0: note: this is the location of the previous definition
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-objcopy -x tsc_util.pico
+#     build  libsys/libsys.a
+rm -f libsys.a
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-ar crsD libsys.a `NM=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-nm NM=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-nm MKTEMP=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nbmktemp /root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nblorder get_randomness.o getidle.o profile.o profile_extern.o ser_putc.o spin.o sys_eniop.o sys_in.o sys_int86.o sys_out.o sys_readbios.o sys_sdevio.o sys_umap_remote.o sys_vinb.o sys_vinl.o sys_vinw.o sys_voutb.o sys_voutl.o sys_voutw.o timing.o tsc_util.o vbox.o alloc_util.o assert.o asynsend.o checkperms.o copyfd.o ds.o env_get_prm.o env_panic.o env_parse.o env_prefix.o fkey_ctl.o getepinfo.o getprocnr.o getticks.o getsysinfo.o getuptime.o kernel_call.o kprintf.o kputc.o kputs.o mapdriver.o optset.o panic.o safecopies.o sched_start.o sched_stop.o sef.o sef_fi.o sef_init.o sef_liveupdate.o sef_ping.o sef_signal.o sqrt_approx.o srv_fork.o srv_kill.o stacktrace.o sys_abort.o sys_clear.o sys_cprof.o sys_diagctl.o sys_endsig.o sys_exec.o sys_exit.o sys_fork.o sys_getinfo.o sys_getsig.o sys_hz.o sys_irqctl.o sys_kill.o sys_mcontext.o sys_memset.o sys_padconf.o sys_physcopy.o sys_privctl.o sys_profbuf.o sys_runctl.o sys_safecopy.o sys_safememset.o sys_schedctl.o sys_ai.o sys_ai_window.o sys_schedule.o sys_setalarm.o sys_setgrant.o sys_settime.o sys_sigreturn.o sys_sigsend.o sys_sprof.o sys_statectl.o sys_stime.o sys_times.o sys_trace.o sys_umap.o sys_update.o sys_vircopy.o sys_vmctl.o sys_vsafecopy.o sys_vtimer.o sys_vumap.o taskcall.o tickdelay.o timers.o vm_cache.o vm_exit.o vm_fork.o vm_info.o vm_map_phys.o vm_memctl.o vm_notify_sig.o vm_procctl.o vm_query_exit.o vm_set_priv.o vm_update.o pci_attr_r16.o pci_attr_r32.o pci_attr_r8.o pci_attr_w16.o pci_attr_w32.o pci_attr_w8.o pci_del_acl.o pci_dev_name.o pci_find_dev.o pci_first_dev.o pci_get_bar.o pci_ids.o pci_init.o pci_next_dev.o pci_rescan_bus.o pci_reserve.o pci_set_acl.o pci_slot_name.o | /root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nbtsort -q`
+#     build  libsys/libsys_pic.a
+rm -f libsys_pic.a
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-ar crsD libsys_pic.a `NM=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-nm NM=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-nm MKTEMP=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nbmktemp /root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nblorder get_randomness.pico getidle.pico profile.pico profile_extern.pico ser_putc.pico spin.pico sys_eniop.pico sys_in.pico sys_int86.pico sys_out.pico sys_readbios.pico sys_sdevio.pico sys_umap_remote.pico sys_vinb.pico sys_vinl.pico sys_vinw.pico sys_voutb.pico sys_voutl.pico sys_voutw.pico timing.pico tsc_util.pico vbox.pico alloc_util.pico assert.pico asynsend.pico checkperms.pico copyfd.pico ds.pico env_get_prm.pico env_panic.pico env_parse.pico env_prefix.pico fkey_ctl.pico getepinfo.pico getprocnr.pico getticks.pico getsysinfo.pico getuptime.pico kernel_call.pico kprintf.pico kputc.pico kputs.pico mapdriver.pico optset.pico panic.pico safecopies.pico sched_start.pico sched_stop.pico sef.pico sef_fi.pico sef_init.pico sef_liveupdate.pico sef_ping.pico sef_signal.pico sqrt_approx.pico srv_fork.pico srv_kill.pico stacktrace.pico sys_abort.pico sys_clear.pico sys_cprof.pico sys_diagctl.pico sys_endsig.pico sys_exec.pico sys_exit.pico sys_fork.pico sys_getinfo.pico sys_getsig.pico sys_hz.pico sys_irqctl.pico sys_kill.pico sys_mcontext.pico sys_memset.pico sys_padconf.pico sys_physcopy.pico sys_privctl.pico sys_profbuf.pico sys_runctl.pico sys_safecopy.pico sys_safememset.pico sys_schedctl.pico sys_ai.pico sys_ai_window.pico sys_schedule.pico sys_setalarm.pico sys_setgrant.pico sys_settime.pico sys_sigreturn.pico sys_sigsend.pico sys_sprof.pico sys_statectl.pico sys_stime.pico sys_times.pico sys_trace.pico sys_umap.pico sys_update.pico sys_vircopy.pico sys_vmctl.pico sys_vsafecopy.pico sys_vtimer.pico sys_vumap.pico taskcall.pico tickdelay.pico timers.pico vm_cache.pico vm_exit.pico vm_fork.pico vm_info.pico vm_map_phys.pico vm_memctl.pico vm_notify_sig.pico vm_procctl.pico vm_query_exit.pico vm_set_priv.pico vm_update.pico pci_attr_r16.pico pci_attr_r32.pico pci_attr_r8.pico pci_attr_w16.pico pci_attr_w32.pico pci_attr_w8.pico pci_del_acl.pico pci_dev_name.pico pci_find_dev.pico pci_first_dev.pico pci_get_bar.pico pci_ids.pico pci_init.pico pci_next_dev.pico pci_rescan_bus.pico pci_reserve.pico pci_set_acl.pico pci_slot_name.pico | /root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nbtsort -q`
+#     build  libsys/libsys.so.0.0
+rm -f libsys.so.0.0
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -nodefaultlibs -Wl,-x -shared -Wl,-soname,libsys.so.0 -Wl,--warn-shared-textrel -Wl,-Map=libsys.so.0.map   --sysroot=/root/minix-src/obj/destdir.i386  -o libsys.so.0.0   -Wl,--whole-archive libsys_pic.a  -Wl,--no-whole-archive  
+ln -sf libsys.so.0.0 libsys.so.0.tmp
+mv -f libsys.so.0.tmp libsys.so.0
+ln -sf libsys.so.0.0 libsys.so.tmp
+mv -f libsys.so.tmp libsys.so
+== 4. log do build do e1000 (link) ==
+2:/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc    --sysroot=/root/minix-src/obj/destdir.i386 -L /root/minix-src/obj/destdir.i386/usr/lib   -static  -o e1000  e1000.o  -nodefaultlibs -lnetdriver -lsys -ltimers -lsys -lminc    
+== 5. datas dos fontes ==
+-rw-rw-r-- 1 root root 2335 Dec 10 18:04 /root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile
+-rw-rw-r-- 1 root root 2876 Dec 22 19:49 /root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c
+== 6. Makefile libsys: SRCS/tsc ==
+15:SRCS+=  \
+111:SRCS+=	pci_attr_r16.c \
+132:SRCS+=	gcov.c \

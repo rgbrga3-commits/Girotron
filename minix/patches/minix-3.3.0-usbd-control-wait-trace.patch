@@ -1,0 +1,11 @@
+diff --git a/minix/drivers/usb/usbd/hcd/hcd.c b/minix/drivers/usb/usbd/hcd/hcd.c
+--- a/minix/drivers/usb/usbd/hcd/hcd.c
++++ b/minix/drivers/usb/usbd/hcd/hcd.c
+@@ -1097,6 +1097,7 @@
+ 
+ 	/* Wait for response */
+ 	hcd_device_wait(this_device, HCD_EVENT_ENDPOINT, ep);
++	usbd_trace("HCD: control endpoint event received");
+ 
+ 	/* Check response */
+ 	if (EXIT_SUCCESS != d->check_error(d->private_data,

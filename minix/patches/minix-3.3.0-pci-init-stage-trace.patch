@@ -1,0 +1,60 @@
+diff --git a/minix/drivers/bus/pci/pci.c b/minix/drivers/bus/pci/pci.c
+--- a/minix/drivers/bus/pci/pci.c
++++ b/minix/drivers/bus/pci/pci.c
+@@ -152,6 +152,26 @@
+ static struct machine machine;
+ static endpoint_t acpi_ep;
+ 
++static void pci_init_trace(const char *stage, int result)
++{
++	FILE *fp;
++	int write_result;
++
++	fp = fopen("/var/run/girotron-pci-init.log", "a");
++	if (fp == NULL) {
++		printf("PCI: cannot open init trace\n");
++		return;
++	}
++
++	write_result = fprintf(fp, "%s=%d\n", stage, result);
++	if (fclose(fp) != 0) {
++		printf("PCI: cannot close init trace\n");
++		return;
++	}
++	if (write_result < 0)
++		printf("PCI: cannot write init trace\n");
++}
++
+ /*===========================================================================*
+  *				sef_cb_init_fresh			     *
+  *===========================================================================*/
+@@ -166,10 +186,14 @@
+ 	env_parse("pci_debug", "d", 0, &v, 0, 1);
+ 	debug= v;
+ 
++	pci_init_trace("callback_entered", OK);
+ 	if ((r = sys_getmachine(&machine)) != OK) {
++		pci_init_trace("sys_getmachine", r);
+ 		printf("PCI: sys_getmachine failed: %d\n", r);
+ 		return r;
+ 	}
++	pci_init_trace("sys_getmachine", OK);
++	pci_init_trace("apic_enabled", machine.apic_enabled);
+ 	if (machine.apic_enabled &&
+ 			ds_retrieve_label_endpt("acpi", &acpi_ep) != OK) {
+ 		panic("PCI: Cannot use APIC mode without ACPI!\n");
+@@ -179,6 +203,7 @@
+ 	 * moment.
+ 	 */
+ 	pci_intel_init();
++	pci_init_trace("pci_intel_init", OK);
+ 
+ 	/* Map all the services in the boot image. */
+ 	if((r = sys_safecopyfrom(RS_PROC_NR, info->rproctab_gid, 0,
+@@ -193,6 +218,7 @@
+ 		}
+ 	}
+ 
++	pci_init_trace("init_complete", OK);
+ 	return(OK);
+ }

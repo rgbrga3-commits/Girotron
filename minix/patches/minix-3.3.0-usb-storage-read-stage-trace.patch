@@ -1,0 +1,30 @@
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.c b/minix/drivers/usb/usb_storage/usb_storage.c
+--- a/minix/drivers/usb/usb_storage/usb_storage.c
++++ b/minix/drivers/usb/usb_storage/usb_storage.c
+@@ -1052,1 +1052,3 @@ mass_storage_read(unsigned long sector_number,
+ 			/* SCSI READ OUT stage */
++			if (trace_read)
++				MASS_TRACE("block read before CBW");
+@@ -1056,1 +1058,3 @@ mass_storage_read(unsigned long sector_number,
+ 			/* SCSI READ first IN stage */
++			if (trace_read)
++				MASS_TRACE("block read before data IN");
+@@ -1061,1 +1065,3 @@ mass_storage_read(unsigned long sector_number,
+ 			/* SCSI READ second IN stage */
++			if (trace_read)
++				MASS_TRACE("block read before CSW");
+@@ -1123,2 +1129,4 @@ mass_storage_read(unsigned long sector_number,
+ 					ssize_t copy_res;
++					if (trace_read)
++						MASS_TRACE("block read before safecopyto");
+ 					if ((copy_res = sys_safecopyto(endpt,
+@@ -1134,1 +1142,3 @@ mass_storage_read(unsigned long sector_number,
++				if (trace_read)
++					MASS_TRACE("block read copy stage completed");
+ 				}
+@@ -1151,3 +1161,5 @@ mass_storage_read(unsigned long sector_number,
+ 	}
+ 
++	if (trace_read)
++		MASS_TRACE("block read completed");
+ 	return bytes_already_read;

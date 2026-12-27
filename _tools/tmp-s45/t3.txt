@@ -1,0 +1,117 @@
+﻿python : C:\Users\Windows\Ap
+pData\Local\Temp\tmph0hufj94
+\select.sh: line 9: /C:Users
+WindowsAppDataLocalTemptmph0
+hufj94net-pci: No such file 
+or directory
+No linha:1 caractere:252
++ ... \_tools\tests'; 
+python -m unittest 
+test_girotron_net_pci 2>&1 
+| Out-F ...
++                     ~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~
+    + CategoryInfo          
+    : NotSpecified: (C:\Us  
+  ers\Window...le or dire   
+ ctory:String) [], Remot    
+eException
+    + FullyQualifiedErrorId 
+    : NativeCommandError
+ 
+FC:\Users\Windows\AppData\Lo
+cal\Temp\tmpcgmpmoe5\select.
+sh: line 9: /C:UsersWindowsA
+ppDataLocalTemptmpcgmpmoe5ne
+t-pci: No such file or 
+directory
+.C:\Users\Windows\AppData\Lo
+cal\Temp\tmpue5j23l7\select.
+sh: line 9: /C:UsersWindowsA
+ppDataLocalTemptmpue5j23l7ne
+t-pci: No such file or 
+directory
+FC:\Users\Windows\AppData\Lo
+cal\Temp\tmpjol6fdbf\select.
+sh: line 9: /C:UsersWindowsA
+ppDataLocalTemptmpjol6fdbfne
+t-pci: No such file or 
+directory
+F
+============================
+============================
+==============
+FAIL: test_intel (test_girot
+ron_net_pci.PciSelectionTest
+s.test_intel)
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 47, in 
+test_intel
+    self.assertEqual(self.se
+lect("0.3.0 2/0/0 8086:100E 
+Intel\n"), "e1000")
+AssertionError: '' != 
+'e1000'
++ e1000
+
+============================
+============================
+==============
+FAIL: test_realtek_not_first
+_binary_e1000 (test_girotron
+_net_pci.PciSelectionTests.t
+est_realtek_not_first_binary
+_e1000)
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 43, in t
+est_realtek_not_first_binary
+_e1000
+    self.assertEqual(
+AssertionError: '' != 
+'rtl8169'
++ rtl8169
+
+============================
+============================
+==============
+FAIL: test_virtio (test_giro
+tron_net_pci.PciSelectionTes
+ts.test_virtio)
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 54, in 
+test_virtio
+    self.assertEqual(self.se
+lect("0.3.0 2/0/0 1AF4:1000 
+Virtio\n"),
+AssertionError: '' != 
+'virtio_net'
++ virtio_net
+
+----------------------------
+----------------------------
+--------------
+Ran 4 tests in 0.791s
+
+FAILED (failures=3)

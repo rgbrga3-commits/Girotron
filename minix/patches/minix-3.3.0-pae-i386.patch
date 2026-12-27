@@ -1,0 +1,1919 @@
+--- a/minix/include/minix/type.h
++++ b/minix/include/minix/type.h
+@@ -15,7 +15,11 @@
+ 
+ /* Type definitions. */
+ typedef unsigned int vir_clicks; 	/*  virtual addr/length in clicks */
++#if defined(__i386__)
++typedef uint64_t phys_bytes;		/* physical addr/length in bytes */
++#else
+ typedef unsigned long phys_bytes;	/* physical addr/length in bytes */
++#endif
+ typedef unsigned int phys_clicks;	/* physical addr/length in clicks */
+ typedef int endpoint_t;			/* process identifier */
+ typedef int32_t cp_grant_id_t;		/* A grant ID. */
+@@ -24,7 +28,7 @@
+ /* Structure for virtual copying by means of a vector with requests. */
+ struct vir_addr {
+   endpoint_t proc_nr_e; /* NONE for phys, otherwise process endpoint */
+-  vir_bytes offset;
++  phys_bytes offset;
+ };
+ 
+ #define phys_cp_req vir_cp_req 
+--- a/minix/include/minix/const.h
++++ b/minix/include/minix/const.h
+@@ -82,8 +82,8 @@
+ #endif
+ 
+ /* Click alignment macros. */
+-#define CLICK_FLOOR(n)  (((vir_bytes)(n) / CLICK_SIZE) * CLICK_SIZE)
+-#define CLICK_CEIL(n)   CLICK_FLOOR((vir_bytes)(n) + CLICK_SIZE-1)
++#define CLICK_FLOOR(n)  (((n) / CLICK_SIZE) * CLICK_SIZE)
++#define CLICK_CEIL(n)   CLICK_FLOOR((n) + CLICK_SIZE-1)
+ 
+ /* Sizes of memory tables. The boot monitor distinguishes three memory areas,
+  * namely low mem below 1M, 1M-16M, and mem after 16M. More chunks are needed
+@@ -91,8 +91,8 @@
+ */
+ #define NR_MEMS            16
+ 
+-#define CLICK2ABS(v) ((v) << CLICK_SHIFT)
+-#define ABS2CLICK(a) ((a) >> CLICK_SHIFT)
++#define CLICK2ABS(v) ((phys_bytes)(v) << CLICK_SHIFT)
++#define ABS2CLICK(a) ((phys_clicks)((a) >> CLICK_SHIFT))
+ 
+ /* Flag bits for i_mode in the inode. */
+ #define I_TYPE          0170000	/* this field gives inode type */
+--- a/minix/include/arch/i386/include/vm.h
++++ b/minix/include/arch/i386/include/vm.h
+@@ -5,7 +5,11 @@
+ */
+ 
+ #define I386_PAGE_SIZE		4096
+-#define I386_BIG_PAGE_SIZE	(I386_PAGE_SIZE*I386_VM_PT_ENTRIES)
++#define I386_PAE_MAX_PHYS_ADDR	(1ULL << 36)
++#define I386_PAE_PDPT_ENTRIES	4
++#define I386_PAE_DIR_ENTRIES	512
++#define I386_PAE_PT_ENTRIES	512
++#define I386_BIG_PAGE_SIZE	(I386_PAGE_SIZE*I386_PAE_PT_ENTRIES)
+ 
+ /* i386 paging constants */
+ #define I386_VM_PRESENT	0x001	/* Page is present */
+@@ -15,12 +19,13 @@
+ #define I386_VM_PWT	0x008	/* Write through */
+ #define I386_VM_PCD	0x010	/* Cache disable */
+ #define I386_VM_ACC	0x020	/* Accessed */
+-#define I386_VM_ADDR_MASK 0xFFFFF000 /* physical address */
+-#define I386_VM_ADDR_MASK_4MB 0xFFC00000 /* physical address */
+-#define I386_VM_OFFSET_MASK_4MB 0x003FFFFF /* physical address */
++#define I386_VM_ADDR_MASK 0x0000000ffffff000ULL /* 36-bit physical address */
++#define I386_VM_ADDR_MASK_2MB 0x0000000fffe00000ULL
++#define I386_VM_OFFSET_MASK_2MB 0x001fffffULL
++#define I386_VM_PDE_MASK I386_VM_ADDR_MASK
+ 
+ /* Page directory specific flags. */
+-#define I386_VM_BIGPAGE	0x080	/* 4MB page */
++#define I386_VM_BIGPAGE	0x080	/* 2MB page */
+ 
+ /* Page table specific flags. */
+ #define I386_VM_DIRTY    (1L<< 6)	/* Dirty */
+@@ -30,13 +35,13 @@
+ #define I386_VM_PTAVAIL2 (1L<<10)	/* Available for use. */
+ #define I386_VM_PTAVAIL3 (1L<<11)	/* Available for use. */
+ 
+-#define I386_VM_PT_ENT_SIZE	4	/* Size of a page table entry */
+-#define I386_VM_DIR_ENTRIES	1024	/* Number of entries in a page dir */
+-#define I386_VM_DIR_ENT_SHIFT	22	/* Shift to get entry in page dir. */
++#define I386_VM_PT_ENT_SIZE	8	/* Size of a page table entry */
++#define I386_VM_DIR_ENTRIES	2048	/* Flat PDE count across four PAE dirs */
++#define I386_VM_DIR_ENT_SHIFT	21	/* Shift to get flat PDE index */
+ #define I386_VM_PT_ENT_SHIFT	12	/* Shift to get entry in page table */
+-#define I386_VM_PT_ENT_MASK	0x3FF	/* Mask to get entry in page table */
+-#define I386_VM_PT_ENTRIES	1024	/* Number of entries in a page table */
+-#define I386_VM_PFA_SHIFT	22	/* Page frame address shift */
++#define I386_VM_PT_ENT_MASK	0x1FF	/* Mask to get entry in page table */
++#define I386_VM_PT_ENTRIES	I386_PAE_PT_ENTRIES
++#define I386_VM_PFA_SHIFT	21	/* Large-page frame address shift */
+ 
+ /* CR0 bits */
+ #define I386_CR0_PE		0x00000001	/* Protected mode  */
+@@ -59,7 +64,9 @@
+ 
+ /* i386 paging 'functions' */
+ #define I386_VM_PTE(v)	(((v) >> I386_VM_PT_ENT_SHIFT) & I386_VM_PT_ENT_MASK)
+-#define I386_VM_PDE(v)	( (v) >> I386_VM_DIR_ENT_SHIFT)
++#define I386_VM_PDE(v)	(((v) >> I386_VM_DIR_ENT_SHIFT) & 0x7FF)
++#define I386_VM_PDPT(v)	((v) >> 30)
++#define I386_VM_PDE_IN_DIR(v)	(((v) >> I386_VM_DIR_ENT_SHIFT) & 0x1FF)
+ #define I386_VM_PFA(e)	( (e) & I386_VM_ADDR_MASK)
+ #define I386_VM_PAGE(v)	( (v) >> I386_VM_PFA_SHIFT)
+ 
+@@ -73,6 +80,7 @@
+ /* CPUID flags */
+ #define CPUID1_EDX_FPU		(1L)		/* FPU presence */
+ #define CPUID1_EDX_PSE 		(1L <<  3)	/* Page Size Extension */
++#define CPUID1_EDX_PAE 		(1L <<  6)	/* Physical Address Extension */
+ #define CPUID1_EDX_SYSENTER	(1L << 11)	/* Intel SYSENTER */
+ #define CPUID1_EDX_PGE 		(1L << 13)	/* Page Global (bit) Enable */
+ #define CPUID1_EDX_APIC_ON_CHIP (1L << 9)	/* APIC is present on the chip */
+@@ -92,6 +100,32 @@
+ 
+ #include <minix/type.h>
+ 
++static inline u64_t i386_pae_read(volatile u64_t *entry)
++{
++	u64_t value = 0;
++	u32_t zero = 0;
++
++	__asm__ __volatile__("lock; cmpxchg8b %1"
++		: "+A" (value), "+m" (*entry)
++		: "b" (zero), "c" (zero)
++		: "memory");
++	return value;
++}
++
++static inline void i386_pae_write(volatile u64_t *entry, u64_t value)
++{
++	u64_t old = 0;
++	u32_t low = (u32_t)value;
++	u32_t high = (u32_t)(value >> 32);
++
++	__asm__ __volatile__(
++		"1: lock; cmpxchg8b %1\n\t"
++		"jnz 1b"
++		: "+A" (old), "+m" (*entry)
++		: "b" (low), "c" (high)
++		: "memory");
++}
++
+ /* structure used by VM to pass data to the kernel while enabling paging */
+ struct vm_ep_data {
+ 	struct mem_map	* mem_map;
+--- a/minix/include/arch/i386/include/archtypes.h
++++ b/minix/include/arch/i386/include/archtypes.h
+@@ -31,7 +31,7 @@
+ 
+ typedef struct segframe {
+ 	reg_t	p_cr3;		/* page table root */
+-	u32_t	*p_cr3_v;
++	u64_t	*p_cr3_v;
+ 	char	*fpu_state;
+ 	int	p_kern_trap_style;
+ } segframe_t;
+--- a/minix/servers/vm/arch/i386/pagetable.h
++++ b/minix/servers/vm/arch/i386/pagetable.h
+@@ -24,9 +24,11 @@
+ #define ARCH_VM_PTE_PRESENT	I386_VM_PRESENT
+ #define ARCH_VM_PTE_USER	I386_VM_USER
+ #define ARCH_VM_PTE_RW		I386_VM_WRITE
+-#define ARCH_PAGEDIR_SIZE	I386_PAGE_SIZE
+ #define ARCH_VM_BIGPAGE		I386_VM_BIGPAGE
+ #define ARCH_VM_PT_ENTRIES      I386_VM_PT_ENTRIES
++#define ARCH_PAGEDIR_SIZE	(I386_PAGE_SIZE * (I386_PAE_PDPT_ENTRIES + 1))
++
++typedef u64_t arch_vm_entry_t;
+ 
+ /* For arch-specific PT routines to check if no bits outside
+  * the regular flags are set.
+--- a/minix/servers/vm/pt.h
++++ b/minix/servers/vm/pt.h
+@@ -10,11 +10,19 @@
+ /* A pagetable. */
+ typedef struct {
+ 	/* Directory entries in VM addr space - root of page table.  */
+-	u32_t *pt_dir;		/* page aligned (ARCH_VM_DIR_ENTRIES) */
+-	u32_t pt_dir_phys;	/* physical address of pt_dir */
++#if defined(__i386__)
++	u64_t *pt_dir;		/* Flat PDE array, after the PDPT page. */
++#else
++	u32_t *pt_dir;
++#endif
++	phys_bytes pt_dir_phys;	/* Physical address of the PDPT page. */
+ 
+ 	/* Pointers to page tables in VM address space. */
++#if defined(__i386__)
++	u64_t *pt_pt[ARCH_VM_DIR_ENTRIES];
++#else
+ 	u32_t *pt_pt[ARCH_VM_DIR_ENTRIES];
++#endif
+ 
+ 	/* When looking for a hole in virtual address space, start
+ 	 * looking here. This is in linear addresses, i.e.,
+--- a/minix/servers/vm/pagetable.c
++++ b/minix/servers/vm/pagetable.c
+@@ -32,15 +32,37 @@
+ #include "vm.h"
+ #include "sanitycheck.h"
+ 
++#if defined(__i386__)
++#define PT_PDE(pt, index) \
++	i386_pae_read(&(pt)->pt_dir[(index)])
++#define PT_PDE_SET(pt, index, value) \
++	i386_pae_write(&(pt)->pt_dir[(index)], (value))
++#define PT_PTE(pt, pde, pte) \
++	i386_pae_read(&(pt)->pt_pt[(pde)][(pte)])
++#define PT_PTE_SET(pt, pde, pte, value) \
++	i386_pae_write(&(pt)->pt_pt[(pde)][(pte)], (value))
++#else
++#define PT_PDE(pt, index) ((pt)->pt_dir[(index)])
++#define PT_PDE_SET(pt, index, value) ((pt)->pt_dir[(index)] = (value))
++#define PT_PTE(pt, pde, pte) ((pt)->pt_pt[(pde)][(pte)])
++#define PT_PTE_SET(pt, pde, pte, value) \
++	((pt)->pt_pt[(pde)][(pte)] = (value))
++#endif
++
+ static int vm_self_pages;
+ 
+ /* PDE used to map in kernel, kernel physical address. */
+ #define MAX_PAGEDIR_PDES 5
+ static struct pdm {
+ 	int		pdeno;
++	phys_bytes	phys;
++#if defined(__i386__)
++	u64_t		val;
++	u64_t		*page_directories;
++#else
+ 	u32_t		val;
+-	phys_bytes	phys;
+ 	u32_t		*page_directories;
++#endif
+ } pagedir_mappings[MAX_PAGEDIR_PDES];
+ 
+ static multiboot_module_t *kern_mb_mod = NULL;
+@@ -112,6 +134,9 @@
+ 
+ #if defined(__arm__)
+ static char static_sparepagedirs[ARCH_PAGEDIR_SIZE*STATIC_SPAREPAGEDIRS + ARCH_PAGEDIR_SIZE] __aligned(ARCH_PAGEDIR_SIZE);
++#elif defined(__i386__)
++static char static_sparepagedirs[ARCH_PAGEDIR_SIZE*STATIC_SPAREPAGEDIRS]
++	__aligned(VM_PAGE_SIZE);
+ #endif
+ 
+ #if SANITYCHECKS
+@@ -136,7 +161,7 @@
+ 		panic("pt_sanitycheck: passed pt not in any proc");
+ 	}
+ 
+-	MYASSERT(usedpages_add(pt->pt_dir_phys, VM_PAGE_SIZE) == OK);
++	MYASSERT(usedpages_add(pt->pt_dir_phys, ARCH_PAGEDIR_SIZE) == OK);
+ }
+ #endif
+ 
+@@ -182,8 +207,8 @@
+ 		pde = ARCH_VM_PDE(curv);
+ 		pte = ARCH_VM_PTE(curv);
+ 
+-		if((pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT) &&
+-		   (pt->pt_pt[pde][pte] & ARCH_VM_PTE_PRESENT)) {
++		if((PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT) &&
++		   (PT_PTE(pt, pde, pte) & ARCH_VM_PTE_PRESENT)) {
+ 			/* there is a page here - so keep looking for holes */
+ 			holev = NO_MEM;
+ 			holesize = 0;
+@@ -345,7 +370,8 @@
+ 		void *s;
+ 
+ 		if(pages == 1) s=vm_getsparepage(phys);
+-		else if(pages == 4) s=vm_getsparepagedir(phys);
++		else if(pages == ARCH_PAGEDIR_SIZE/VM_PAGE_SIZE)
++			s=vm_getsparepagedir(phys);
+ 		else panic("%d pages", pages);
+ 
+ 		level--;
+@@ -361,6 +387,9 @@
+ 	if (reason == VMP_PAGEDIR) {
+ 		mem_flags |= PAF_ALIGN16K;
+ 	}
++#elif defined(__i386__)
++	if (reason == VMP_PAGEDIR)
++		mem_flags |= PAF_LOWER4GB;
+ #endif
+ 
+ 	/* Allocate page of memory for use by VM. As VM
+@@ -440,26 +469,26 @@
+ 	pde = ARCH_VM_PDE(v);
+ 	pte = ARCH_VM_PTE(v);
+ 
+-	if(!(pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT)) {
++	if(!(PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT)) {
+ 		printf("addr not ok: missing pde %d\n", pde);
+ 		return 0;
+ 	}
+ 
+ #if defined(__i386__)
+ 	if(writeflag &&
+-		!(pt->pt_dir[pde] & ARCH_VM_PTE_RW)) {
++		!(PT_PDE(pt, pde) & ARCH_VM_PTE_RW)) {
+ 		printf("addr not ok: pde %d present but pde unwritable\n", pde);
+ 		return 0;
+ 	}
+ #elif defined(__arm__)
+ 	if(writeflag &&
+-		 (pt->pt_dir[pde] & ARCH_VM_PTE_RO)) {
++		 (PT_PDE(pt, pde) & ARCH_VM_PTE_RO)) {
+ 		printf("addr not ok: pde %d present but pde unwritable\n", pde);
+ 		return 0;
+ 	}
+ 
+ #endif
+-	if(!(pt->pt_pt[pde][pte] & ARCH_VM_PTE_PRESENT)) {
++	if(!(PT_PTE(pt, pde, pte) & ARCH_VM_PTE_PRESENT)) {
+ 		printf("addr not ok: missing pde %d / pte %d\n",
+ 			pde, pte);
+ 		return 0;
+@@ -467,12 +496,12 @@
+ 
+ #if defined(__i386__)
+ 	if(writeflag &&
+-		!(pt->pt_pt[pde][pte] & ARCH_VM_PTE_RW)) {
++		!(PT_PTE(pt, pde, pte) & ARCH_VM_PTE_RW)) {
+ 		printf("addr not ok: pde %d / pte %d present but unwritable\n",
+ 			pde, pte);
+ #elif defined(__arm__)
+ 	if(writeflag &&
+-		 (pt->pt_pt[pde][pte] & ARCH_VM_PTE_RO)) {
++		 (PT_PTE(pt, pde, pte) & ARCH_VM_PTE_RO)) {
+ 		printf("addr not ok: pde %d / pte %d present but unwritable\n",
+ 			pde, pte);
+ #endif
+@@ -490,7 +519,11 @@
+ /* Allocate a page table and write its address into the page directory. */
+ 	int i;
+ 	phys_bytes pt_phys;
++#if defined(__i386__)
++	u64_t *p;
++#else
+ 	u32_t *p;
++#endif
+ 
+ 	/* Argument must make sense. */
+ 	assert(pde >= 0 && pde < ARCH_VM_DIR_ENTRIES);
+@@ -499,7 +532,7 @@
+ 	/* We don't expect to overwrite page directory entry, nor
+ 	 * storage for the page table.
+ 	 */
+-	assert(!(pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT));
++	assert(!(PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT));
+ 	assert(!pt->pt_pt[pde]);
+ 
+ 	/* Get storage for the page table. The allocation call may in fact
+@@ -523,11 +556,11 @@
+ 	 * relying on the PTE for protection.
+ 	 */
+ #if defined(__i386__)
+-	pt->pt_dir[pde] = (pt_phys & ARCH_VM_ADDR_MASK) | flags
+-		| ARCH_VM_PDE_PRESENT | ARCH_VM_PTE_USER | ARCH_VM_PTE_RW;
+-#elif defined(__arm__)
+-	pt->pt_dir[pde] = (pt_phys & ARCH_VM_PDE_MASK)
+-		| ARCH_VM_PDE_PRESENT | ARM_VM_PDE_DOMAIN; //LSC FIXME
++	PT_PDE_SET(pt, pde, (pt_phys & ARCH_VM_ADDR_MASK) | flags
++		| ARCH_VM_PDE_PRESENT | ARCH_VM_PTE_USER | ARCH_VM_PTE_RW);
++#elif defined(__arm__)
++	PT_PDE_SET(pt, pde, (pt_phys & ARCH_VM_PDE_MASK)
++		| ARCH_VM_PDE_PRESENT | ARM_VM_PDE_DOMAIN); //LSC FIXME
+ #endif
+ 
+ 	return OK;
+@@ -550,14 +583,14 @@
+ 
+ 	/* Scan all page-directory entries in the range. */
+ 	for(pde = first_pde; pde <= last_pde; pde++) {
+-		assert(!(pt->pt_dir[pde] & ARCH_VM_BIGPAGE));
+-		if(!(pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT)) {
++		assert(!(PT_PDE(pt, pde) & ARCH_VM_BIGPAGE));
++		if(!(PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT)) {
+ 			int r;
+ 			if(verify) {
+ 				printf("pt_ptalloc_in_range: no pde %d\n", pde);
+ 				return EFAULT;
+ 			}
+-			assert(!pt->pt_dir[pde]);
++			assert(!PT_PDE(pt, pde));
+ 			if((r=pt_ptalloc(pt, pde, flags)) != OK) {
+ 				/* Couldn't do (complete) mapping.
+ 				 * Don't bother freeing any previously
+@@ -571,14 +604,14 @@
+ 			assert(pt->pt_pt[pde]);
+ 		}
+ 		assert(pt->pt_pt[pde]);
+-		assert(pt->pt_dir[pde]);
+-		assert(pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT);
++		assert(PT_PDE(pt, pde));
++		assert(PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT);
+ 	}
+ 
+ 	return OK;
+ }
+ 
+-static const char *ptestr(u32_t pte)
++static const char *ptestr(arch_vm_entry_t pte)
+ {
+ #define FLAG(constant, name) {						\
+ 	if(pte & (constant)) { strcat(str, name); strcat(str, " "); }	\
+@@ -653,18 +686,18 @@
+ 	/* Scan all page-table entries in the range. */
+ 	for(viraddr = start; viraddr <= end; viraddr += VM_PAGE_SIZE) {
+ 		pde = ARCH_VM_PDE(viraddr);
+-		if(!(pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT)) {
++		if(!(PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT)) {
+ 			if(viraddr == VM_DATATOP) break;
+ 			continue;
+ 		}
+ 		pte = ARCH_VM_PTE(viraddr);
+-		if(!(pt->pt_pt[pde][pte] & ARCH_VM_PTE_PRESENT)) {
++		if(!(PT_PTE(pt, pde, pte) & ARCH_VM_PTE_PRESENT)) {
+ 			if(viraddr == VM_DATATOP) break;
+ 			continue;
+ 		}
+ 
+ 		/* Transfer the mapping. */
+-		dst_pt->pt_pt[pde][pte] = pt->pt_pt[pde][pte];
++		PT_PTE_SET(dst_pt, pde, pte, PT_PTE(pt, pde, pte));
+ 
+                 if(viraddr == VM_DATATOP) break;
+ 	}
+@@ -695,11 +728,13 @@
+ 
+ 	/* Transfer mapping to the page directory. */
+ 	viraddr = (vir_bytes) pt->pt_dir;
+-	physaddr = pt->pt_dir_phys & ARCH_VM_ADDR_MASK;
+-#if defined(__i386__)
+-	if((r=pt_writemap(dst_vmp, &dst_vmp->vm_pt, viraddr, physaddr, VM_PAGE_SIZE,
++#if defined(__i386__)
++	physaddr = pt->pt_dir_phys + VM_PAGE_SIZE;
++	if((r=pt_writemap(dst_vmp, &dst_vmp->vm_pt, viraddr, physaddr,
++		I386_PAE_PDPT_ENTRIES*VM_PAGE_SIZE,
+ 		ARCH_VM_PTE_PRESENT | ARCH_VM_PTE_USER | ARCH_VM_PTE_RW,
+ #elif defined(__arm__)
++	physaddr = pt->pt_dir_phys;
+ 	if((r=pt_writemap(dst_vmp, &dst_vmp->vm_pt, viraddr, physaddr, ARCH_PAGEDIR_SIZE,
+ 		ARCH_VM_PTE_PRESENT | ARCH_VM_PTE_USER |
+ 		ARM_VM_PTE_CACHED ,
+@@ -714,16 +749,16 @@
+ 
+ 	/* Scan all non-reserved page-directory entries. */
+ 	for(pde=0; pde < ARCH_VM_DIR_ENTRIES; pde++) {
+-		if(!(pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT)) {
++		if(!(PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT)) {
+ 			continue;
+ 		}
+ 
+ 		/* Transfer mapping to the page table. */
+ 		viraddr = (vir_bytes) pt->pt_pt[pde];
+ #if defined(__i386__)
+-		physaddr = pt->pt_dir[pde] & ARCH_VM_ADDR_MASK;
+-#elif defined(__arm__)
+-		physaddr = pt->pt_dir[pde] & ARCH_VM_PDE_MASK;
++		physaddr = PT_PDE(pt, pde) & ARCH_VM_ADDR_MASK;
++#elif defined(__arm__)
++		physaddr = PT_PDE(pt, pde) & ARCH_VM_PDE_MASK;
+ #endif
+ 		if((r=pt_writemap(dst_vmp, &dst_vmp->vm_pt, viraddr, physaddr, VM_PAGE_SIZE,
+ 			ARCH_VM_PTE_PRESENT | ARCH_VM_PTE_USER | ARCH_VM_PTE_RW
+@@ -751,16 +786,16 @@
+ 
+ int pt_writable(struct vmproc *vmp, vir_bytes v)
+ {
+-	u32_t entry;
++	arch_vm_entry_t entry;
+ 	pt_t *pt = &vmp->vm_pt;
+ 	assert(!(v % VM_PAGE_SIZE));
+ 	int pde = ARCH_VM_PDE(v);
+ 	int pte = ARCH_VM_PTE(v);
+ 
+-	assert(pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT);
++	assert(PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT);
+ 	assert(pt->pt_pt[pde]);
+ 
+-	entry = pt->pt_pt[pde][pte];
++	entry = PT_PTE(pt, pde, pte);
+ 
+ #if defined(__i386__)
+ 	return((entry & PTF_WRITE) ? 1 : 0);
+@@ -827,7 +862,7 @@
+ 
+ 	/* Now write in them. */
+ 	for(p = 0; p < pages; p++) {
+-		u32_t entry;
++		arch_vm_entry_t entry;
+ 		int pde = ARCH_VM_PDE(v);
+ 		int pte = ARCH_VM_PTE(v);
+ 
+@@ -836,10 +871,10 @@
+ 		assert(pde >= 0 && pde < ARCH_VM_DIR_ENTRIES);
+ 
+ 		/* Page table has to be there. */
+-		assert(pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT);
++		assert(PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT);
+ 
+ 		/* We do not expect it to be a bigpage. */
+-		assert(!(pt->pt_dir[pde] & ARCH_VM_BIGPAGE));
++		assert(!(PT_PDE(pt, pde) & ARCH_VM_BIGPAGE));
+ 
+ 		/* Make sure page directory entry for this page table
+ 		 * is marked present and page table entry is available.
+@@ -849,13 +884,13 @@
+ #if SANITYCHECKS
+ 		/* We don't expect to overwrite a page. */
+ 		if(!(writemapflags & (WMF_OVERWRITE|WMF_VERIFY)))
+-			assert(!(pt->pt_pt[pde][pte] & ARCH_VM_PTE_PRESENT));
++			assert(!(PT_PTE(pt, pde, pte) & ARCH_VM_PTE_PRESENT));
+ #endif
+ 		if(writemapflags & (WMF_WRITEFLAGSONLY|WMF_FREE)) {
+ #if defined(__i386__)
+-			physaddr = pt->pt_pt[pde][pte] & ARCH_VM_ADDR_MASK;
+-#elif defined(__arm__)
+-			physaddr = pt->pt_pt[pde][pte] & ARM_VM_PTE_MASK;
++			physaddr = PT_PTE(pt, pde, pte) & ARCH_VM_ADDR_MASK;
++#elif defined(__arm__)
++			physaddr = PT_PTE(pt, pde, pte) & ARM_VM_PTE_MASK;
+ #endif
+ 		}
+ 
+@@ -871,8 +906,8 @@
+ #endif
+ 
+ 		if(verify) {
+-			u32_t maskedentry;
+-			maskedentry = pt->pt_pt[pde][pte];
++			arch_vm_entry_t maskedentry;
++			maskedentry = PT_PTE(pt, pde, pte);
+ #if defined(__i386__)
+ 			maskedentry &= ~(I386_VM_ACC|I386_VM_DIRTY);
+ #endif
+@@ -898,22 +933,24 @@
+ 				if((entry & ARM_VM_PTE_MASK) !=
+ 					(maskedentry & ARM_VM_PTE_MASK)) {
+ #endif
+-					printf("pt_writemap: physaddr mismatch (0x%lx, 0x%lx); ",
+-						(long)entry, (long)maskedentry);
++					printf("pt_writemap: physaddr mismatch (0x%llx, 0x%llx); ",
++						(unsigned long long)entry,
++						(unsigned long long)maskedentry);
+ 				} else printf("phys ok; ");
+ 				printf(" flags: found %s; ",
+-					ptestr(pt->pt_pt[pde][pte]));
++					ptestr(PT_PTE(pt, pde, pte)));
+ 				printf(" masked %s; ",
+ 					ptestr(maskedentry));
+ 				printf(" expected %s\n", ptestr(entry));
+-				printf("found 0x%x, wanted 0x%x\n", 
+-					pt->pt_pt[pde][pte], entry);
++				printf("found 0x%llx, wanted 0x%llx\n",
++					(unsigned long long)PT_PTE(pt, pde, pte),
++					(unsigned long long)entry);
+ 				ret = EFAULT;
+ 				goto resume_exit;
+ 			}
+ 		} else {
+ 			/* Write pagetable entry. */
+-			pt->pt_pt[pde][pte] = entry;
++			PT_PTE_SET(pt, pde, pte, entry);
+ 		}
+ 
+ 		physaddr += VM_PAGE_SIZE;
+@@ -954,22 +991,22 @@
+ 		assert(pde >= 0 && pde < ARCH_VM_DIR_ENTRIES);
+ 
+ 		/* Page table has to be there. */
+-		if(!(pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT))
++		if(!(PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT))
+ 			return EFAULT;
+ 
+ 		/* Make sure page directory entry for this page table
+ 		 * is marked present and page table entry is available.
+ 		 */
+-		assert((pt->pt_dir[pde] & ARCH_VM_PDE_PRESENT) && pt->pt_pt[pde]);
+-
+-		if(!(pt->pt_pt[pde][pte] & ARCH_VM_PTE_PRESENT)) {
++		assert((PT_PDE(pt, pde) & ARCH_VM_PDE_PRESENT) && pt->pt_pt[pde]);
++
++		if(!(PT_PTE(pt, pde, pte) & ARCH_VM_PTE_PRESENT)) {
+ 			return EFAULT;
+ 		}
+ 
+ #if defined(__i386__)
+-		if(write && !(pt->pt_pt[pde][pte] & ARCH_VM_PTE_RW)) {
+-#elif defined(__arm__)
+-		if(write && (pt->pt_pt[pde][pte] & ARCH_VM_PTE_RO)) {
++		if(write && !(PT_PTE(pt, pde, pte) & ARCH_VM_PTE_RW)) {
++#elif defined(__arm__)
++		if(write && (PT_PTE(pt, pde, pte) & ARCH_VM_PTE_RO)) {
+ #endif
+ 			return EFAULT;
+ 		}
+@@ -985,12 +1022,11 @@
+  *===========================================================================*/
+ int pt_new(pt_t *pt)
+ {
+-/* Allocate a pagetable root. Allocate a page-aligned page directory
+- * and set them to 0 (indicating no page tables are allocated). Lookup
+- * its physical address as we'll need that in the future. Verify it's
+- * page-aligned.
+- */
++/* Allocate the PAE root and four page directories as one low-memory block. */
+ 	int i, r;
++#if defined(__i386__)
++	void *pagedir_mem;
++#endif
+ 
+ 	/* Don't ever re-allocate/re-move a certain process slot's
+ 	 * page directory once it's been created. This is a fraction
+@@ -998,13 +1034,31 @@
+ 	 * mappings from in-kernel page tables pointing to
+ 	 * the page directories (the page_directories data).
+ 	 */
+-        if(!pt->pt_dir &&
+-          !(pt->pt_dir = vm_allocpages((phys_bytes *)&pt->pt_dir_phys,
+-	  	VMP_PAGEDIR, ARCH_PAGEDIR_SIZE/VM_PAGE_SIZE))) {
++#if defined(__i386__)
++	if(!pt->pt_dir) {
++		pagedir_mem = vm_allocpages(&pt->pt_dir_phys, VMP_PAGEDIR,
++			ARCH_PAGEDIR_SIZE/VM_PAGE_SIZE);
++		if(!pagedir_mem)
++			return ENOMEM;
++		pt->pt_dir = (u64_t *)((char *)pagedir_mem + VM_PAGE_SIZE);
++	}
++
++	assert(!(pt->pt_dir_phys % VM_PAGE_SIZE));
++	assert(pt->pt_dir_phys <= UINT32_MAX);
++	{
++		u64_t *pdpt = (u64_t *)((char *)pt->pt_dir - VM_PAGE_SIZE);
++
++		memset(pdpt, 0, VM_PAGE_SIZE);
++		for(i = 0; i < I386_PAE_PDPT_ENTRIES; i++)
++			pdpt[i] = (pt->pt_dir_phys + VM_PAGE_SIZE +
++				i * VM_PAGE_SIZE) | I386_VM_PRESENT;
++	}
++#else
++	if(!pt->pt_dir &&
++	   !(pt->pt_dir = vm_allocpages(&pt->pt_dir_phys, VMP_PAGEDIR,
++		ARCH_PAGEDIR_SIZE/VM_PAGE_SIZE)))
+ 		return ENOMEM;
+-	}
+-
+-	assert(!((u32_t)pt->pt_dir_phys % ARCH_PAGEDIR_SIZE));
++#endif
+ 
+ 	for(i = 0; i < ARCH_VM_DIR_ENTRIES; i++) {
+ 		pt->pt_dir[i] = 0; /* invalid entry (PRESENT bit = 0) */
+@@ -1036,14 +1090,15 @@
+         pt_t *newpt;
+         int s, r, p;
+ 	vir_bytes sparepages_mem;
+-#if defined(__arm__)
++#if defined(__arm__) || defined(__i386__)
+ 	vir_bytes sparepagedirs_mem;
+ #endif
+-	static u32_t currentpagedir[ARCH_VM_DIR_ENTRIES];
++	static arch_vm_entry_t currentpagedir[ARCH_VM_DIR_ENTRIES];
+ 	int m = kernel_boot_info.kern_mod;
+ #if defined(__i386__)
+ 	int global_bit_ok = 0;
+ 	u32_t mypdbr; /* Page Directory Base Register (cr3) value */
++	static u64_t currentpdpt[I386_PAGE_SIZE/sizeof(u64_t)];
+ #elif defined(__arm__)
+ 	u32_t myttbr;
+ #endif
+@@ -1062,10 +1117,14 @@
+         sparepages_mem = (vir_bytes) static_sparepages;
+ 	assert(!(sparepages_mem % VM_PAGE_SIZE));
+ 
+-#if defined(__arm__)
++#if defined(__arm__) || defined(__i386__)
+         /* Get ourselves spare pagedirs. */
+ 	sparepagedirs_mem = (vir_bytes) static_sparepagedirs;
++#if defined(__arm__)
+ 	assert(!(sparepagedirs_mem % ARCH_PAGEDIR_SIZE));
++#else
++	assert(!(sparepagedirs_mem % VM_PAGE_SIZE));
++#endif
+ #endif
+ 
+ 	/* Spare pages are used to allocate memory before VM has its own page
+@@ -1091,6 +1150,31 @@
+         	sparepagedirs[s].pagedir = (void *) v;
+         	sparepagedirs[s].phys = ph;
+         }
++#elif defined(__i386__)
++	missing_sparedirs = 0;
++	assert(STATIC_SPAREPAGEDIRS <= SPAREPAGEDIRS);
++	for(s = 0; s < SPAREPAGEDIRS; s++) {
++		vir_bytes v = sparepagedirs_mem + s*ARCH_PAGEDIR_SIZE;
++		phys_bytes base = 0, ph;
++		int page;
++
++		for(page = 0; page < ARCH_PAGEDIR_SIZE/VM_PAGE_SIZE; page++) {
++			if((r=sys_umap(SELF, VM_D, v + page*VM_PAGE_SIZE,
++				VM_PAGE_SIZE, &ph)) != OK)
++				panic("pt_init: spare PAE page umap failed: %d", r);
++			if(page == 0)
++				base = ph;
++			else if(ph != base + page*VM_PAGE_SIZE)
++				panic("pt_init: spare PAE block is not contiguous");
++		}
++		if(s >= STATIC_SPAREPAGEDIRS) {
++			sparepagedirs[s].pagedir = NULL;
++			missing_sparedirs++;
++			continue;
++		}
++		sparepagedirs[s].pagedir = (void *)v;
++		sparepagedirs[s].phys = base;
++	}
+ #endif
+ 
+ 	if(!(spare_pagequeue = reservedqueue_new(SPAREPAGES, 1, 1, 0)))
+@@ -1166,9 +1250,11 @@
+ #endif
+ 
+ 			if(addr % VM_PAGE_SIZE)
+-                		panic("VM: addr unaligned: %lu", addr);
++                		panic("VM: addr unaligned: %llu",
++					(unsigned long long)addr);
+ 			if(len % VM_PAGE_SIZE)
+-                		panic("VM: len unaligned: %lu", len);
++                		panic("VM: len unaligned: %llu",
++					(unsigned long long)len);
+ 			vir = offset;
+ 			if(sys_vmctl_reply_mapping(pindex, vir) != OK)
+                 		panic("VM: reply failed");
+@@ -1237,19 +1323,34 @@
+ 		panic("VM: sys_vmctl_get_pdbr failed");
+ #if defined(__i386__)
+ 	if(sys_vircopy(NONE, mypdbr, SELF,
+-		(vir_bytes) currentpagedir, VM_PAGE_SIZE, 0) != OK)
++		(vir_bytes) currentpdpt, VM_PAGE_SIZE, 0) != OK)
+ #elif defined(__arm__)
+ 	if(sys_vircopy(NONE, myttbr, SELF,
+ 		(vir_bytes) currentpagedir, ARCH_PAGEDIR_SIZE, 0) != OK)
+ #endif
+ 		panic("VM: sys_vircopy failed");
++
++#if defined(__i386__)
++		for(s = 0; s < I386_PAE_PDPT_ENTRIES; s++) {
++			phys_bytes pd_phys;
++
++			if(!(currentpdpt[s] & I386_VM_PRESENT))
++				panic("VM: bootstrap PAE PDPT entry %d is absent", s);
++			pd_phys = currentpdpt[s] & I386_VM_ADDR_MASK;
++			if(pd_phys > UINT32_MAX ||
++			   sys_vircopy(NONE, (vir_bytes)pd_phys, SELF,
++				(vir_bytes)&currentpagedir[s*I386_PAE_DIR_ENTRIES],
++				VM_PAGE_SIZE, 0) != OK)
++				panic("VM: failed to copy bootstrap PAE directory %d", s);
++		}
++#endif
+ 
+ 	/* We have mapped in kernel ourselves; now copy mappings for VM
+ 	 * that kernel made, including allocations for BSS. Skip identity
+ 	 * mapping bits; just map in VM.
+ 	 */
+ 	for(p = 0; p < ARCH_VM_DIR_ENTRIES; p++) {
+-		u32_t entry = currentpagedir[p];
++		arch_vm_entry_t entry = currentpagedir[p];
+ 		phys_bytes ptaddr_kern, ptaddr_us;
+ 
+ 		/* BIGPAGEs are kernel mapping (do ourselves) or boot
+@@ -1260,14 +1361,14 @@
+ 
+ 		if(pt_ptalloc(newpt, p, 0) != OK)
+ 			panic("pt_ptalloc failed");
+-		assert(newpt->pt_dir[p] & ARCH_VM_PDE_PRESENT);
++		assert(PT_PDE(newpt, p) & ARCH_VM_PDE_PRESENT);
+ 
+ #if defined(__i386__)
+ 		ptaddr_kern = entry & ARCH_VM_ADDR_MASK;
+-		ptaddr_us = newpt->pt_dir[p] & ARCH_VM_ADDR_MASK;
++		ptaddr_us = PT_PDE(newpt, p) & ARCH_VM_ADDR_MASK;
+ #elif defined(__arm__)
+ 		ptaddr_kern = entry & ARCH_VM_PDE_MASK;
+-		ptaddr_us = newpt->pt_dir[p] & ARCH_VM_PDE_MASK;
++		ptaddr_us = PT_PDE(newpt, p) & ARCH_VM_PDE_MASK;
+ #endif
+ 
+ 		/* Copy kernel-initialized pagetable contents into our
+@@ -1293,7 +1394,7 @@
+ int pt_bind(pt_t *pt, struct vmproc *who)
+ {
+ 	int procslot, pdeslot;
+-	u32_t phys;
++	phys_bytes phys;
+ 	void *pdes;
+ 	int pagedir_pde;
+ 	int slots_per_pde;
+@@ -1322,12 +1423,22 @@
+ 	phys = pt->pt_dir_phys & ARM_VM_PTE_MASK;
+ #endif
+ 	assert(pt->pt_dir_phys == phys);
+-	assert(!(pt->pt_dir_phys % ARCH_PAGEDIR_SIZE));
++	assert(!(pt->pt_dir_phys % VM_PAGE_SIZE));
++	assert(pt->pt_dir_phys <= UINT32_MAX);
+ 
+ 	/* Update "page directory pagetable." */
+ #if defined(__i386__)
+-	pdm->page_directories[pdeslot] =
+-		phys | ARCH_VM_PDE_PRESENT|ARCH_VM_PTE_RW;
++{
++	int i;
++	for (i = 0; i < pages_per_pagedir; i++) {
++		i386_pae_write(
++			&pdm->page_directories[pdeslot*pages_per_pagedir+i],
++			(phys+i*VM_PAGE_SIZE)
++			| ARCH_VM_PTE_PRESENT
++			| ARCH_VM_PTE_RW
++			| ARCH_VM_PTE_USER);
++	}
++}
+ #elif defined(__arm__)
+ {
+ 	int i;
+@@ -1347,7 +1458,7 @@
+ 	 */
+ 	pdes = (void *) (pagedir_pde*ARCH_BIG_PAGE_SIZE + 
+ #if defined(__i386__)
+-			pdeslot * VM_PAGE_SIZE);
++			pdeslot * ARCH_PAGEDIR_SIZE + VM_PAGE_SIZE);
+ #elif defined(__arm__)
+ 			pdeslot * ARCH_PAGEDIR_SIZE);
+ #endif
+--- a/minix/servers/vm/alloc.c
++++ b/minix/servers/vm/alloc.c
+@@ -29,8 +29,8 @@
+ #include "sanitycheck.h"
+ #include "memlist.h"
+ 
+-/* Number of physical pages in a 32-bit address space */
+-#define NUMBER_PHYSICAL_PAGES (int)(0x100000000ULL/VM_PAGE_SIZE)
++/* i386 PAE exposes 36 physical address bits. */
++#define NUMBER_PHYSICAL_PAGES (int)(0x1000000000ULL/VM_PAGE_SIZE)
+ #define PAGE_BITMAP_CHUNKS BITMAP_CHUNKS(NUMBER_PHYSICAL_PAGES)
+ static bitchunk_t free_pages_bitmap[PAGE_BITMAP_CHUNKS];
+ #define PAGE_CACHE_MAX 10000
+@@ -414,6 +414,8 @@
+ 		maxpage = boundary16 - 1;
+ 	else if(memflags & PAF_LOWER1MB)
+ 		maxpage = boundary1 - 1;
++	else if(memflags & PAF_LOWER4GB)
++		maxpage = (int)(0x100000000ULL / VM_PAGE_SIZE) - 1;
+ 	else {
+ 		/* no position restrictions: check page cache */
+ 		if(pages == 1) {
+@@ -451,8 +453,8 @@
+ 
+ 	if(memflags & PAF_CLEAR) {
+ 		int s;
+-		if ((s= sys_memset(NONE, 0, CLICK_SIZE*mem,
+-			VM_PAGE_SIZE*pages)) != OK) 
++		if ((s= sys_memset(NONE, 0, CLICK2ABS(mem),
++			(phys_bytes)VM_PAGE_SIZE*pages)) != OK)
+ 			panic("alloc_mem: sys_memset failed: %d", s);
+ 	}
+ 
+@@ -467,8 +469,8 @@
+ 	int i, lim = pageno + npages - 1;
+ 
+ #if JUNKFREE
+-       if(sys_memset(NONE, 0xa5a5a5a5, VM_PAGE_SIZE * pageno,
+-               VM_PAGE_SIZE * npages) != OK)
++       if(sys_memset(NONE, 0xa5a5a5a5, CLICK2ABS(pageno),
++               (phys_bytes)VM_PAGE_SIZE*npages) != OK)
+                        panic("free_pages: sys_memset failed");
+ #endif
+ 
+@@ -529,8 +531,9 @@
+ 		if(pagemap[pagestart].used) {
+ 			static int warnings = 0;
+ 			if(warnings++ < 100)
+-				printf("%s:%d: usedpages_add: addr 0x%lx reused, first %s:%d\n",
+-					file, line, thisaddr, pagemap[pagestart].file, pagemap[pagestart].line);
++				printf("%s:%d: usedpages_add: addr 0x%llx reused, first %s:%d\n",
++					file, line, (unsigned long long)thisaddr,
++					pagemap[pagestart].file, pagemap[pagestart].line);
+ 			util_stacktrace();
+ 			return EFAULT;
+ 		}
+--- a/minix/kernel/arch/i386/pg_utils.c
++++ b/minix/kernel/arch/i386/pg_utils.c
+@@ -11,12 +11,13 @@
+ extern char _kern_vir_base, _kern_phys_base, _kern_size;
+ 
+ /* Retrieve the absolute values to something we can use. */
+-static phys_bytes kern_vir_start = (phys_bytes) &_kern_vir_base;
+-static phys_bytes kern_phys_start = (phys_bytes) &_kern_phys_base;
+-static phys_bytes kern_kernlen = (phys_bytes) &_kern_size;
+-
+-/* page directory we can use to map things */
+-static u32_t pagedir[1024]  __aligned(4096);
++static vir_bytes kern_vir_start = (vir_bytes) &_kern_vir_base;
++static vir_bytes kern_phys_start = (vir_bytes) &_kern_phys_base;
++static vir_bytes kern_kernlen = (vir_bytes) &_kern_size;
++
++/* PAE root and flat array of four 512-entry page directories. */
++static u64_t pdpt[I386_PAGE_SIZE/sizeof(u64_t)] __aligned(I386_PAGE_SIZE);
++static u64_t pagedir[I386_VM_DIR_ENTRIES] __aligned(I386_PAGE_SIZE);
+ 
+ void print_memmap(kinfo_t *cbi)
+ {
+@@ -24,9 +25,10 @@
+         assert(cbi->mmap_size < MAXMEMMAP);
+         for(m = 0; m < cbi->mmap_size; m++) {
+ 		phys_bytes addr = cbi->memmap[m].mm_base_addr, endit = cbi->memmap[m].mm_base_addr + cbi->memmap[m].mm_length;
+-                printf("%08lx-%08lx ",addr, endit);
++                printf("%08llx-%08llx ",
++			(unsigned long long)addr, (unsigned long long)endit);
+         }
+-        printf("\nsize %08lx\n", cbi->mmap_size);
++        printf("\nsize %u\n", cbi->mmap_size);
+ }
+ 
+ void cut_memmap(kinfo_t *cbi, phys_bytes start, phys_bytes end)
+@@ -66,7 +68,7 @@
+ {
+ 	/* Allocate the lowest physical page we have. */
+ 	int m;
+-#define EMPTY 0xffffffff
++#define EMPTY ((phys_bytes)-1)
+ 	phys_bytes lowest = EMPTY;
+ 	assert(len > 0);
+ 	len = roundup(len, I386_PAGE_SIZE);
+@@ -78,7 +80,7 @@
+ 		if(cbi->memmap[m].mm_base_addr < lowest) lowest = cbi->memmap[m].mm_base_addr;
+ 	}
+ 	assert(lowest != EMPTY);
+-	cut_memmap(cbi, lowest, len);
++	cut_memmap(cbi, lowest, lowest + len);
+ 	cbi->kernel_allocated_bytes_dynamic += len;
+ 	return lowest;
+ }
+@@ -86,14 +88,10 @@
+ void add_memmap(kinfo_t *cbi, u64_t addr, u64_t len)
+ {
+         int m;
+-#define LIMIT 0xFFFFF000
+-        /* Truncate available memory at 4GB as the rest of minix
+-         * currently can't deal with any bigger.
+-         */
+-        if(addr > LIMIT) return;
+-        if(addr + len > LIMIT) {
+-                len -= (addr + len - LIMIT);
+-        }
++#define LIMIT I386_PAE_MAX_PHYS_ADDR
++        if(addr >= LIMIT) return;
++        if(len > LIMIT - addr)
++                len = LIMIT - addr;
+         assert(cbi->mmap_size < MAXMEMMAP);
+         if(len == 0) return;
+ 	addr = roundup(addr, I386_PAGE_SIZE);
+@@ -120,11 +118,12 @@
+         panic("no available memmap slot");
+ }
+ 
+-u32_t *alloc_pagetable(phys_bytes *ph)
+-{
+-	u32_t *ret;
+-#define PG_PAGETABLES 6
+-	static u32_t pagetables[PG_PAGETABLES][1024]  __aligned(4096);
++u64_t *alloc_pagetable(phys_bytes *ph)
++{
++	u64_t *ret;
++#define PG_PAGETABLES 32
++	static u64_t pagetables[PG_PAGETABLES][I386_PAE_PT_ENTRIES]
++		__aligned(I386_PAGE_SIZE);
+ 	static int pt_inuse = 0;
+ 	if(pt_inuse >= PG_PAGETABLES) panic("no more pagetables");
+ 	assert(sizeof(pagetables[pt_inuse]) == I386_PAGE_SIZE);
+@@ -169,14 +168,14 @@
+ 	 */
+ 	assert(cbi->mem_high_phys);
+ 
+-        /* Set up an identity mapping page directory */
++        /* Identity-map the 32-bit virtual range with 2 MiB PAE pages. */
+         for(i = 0; i < I386_VM_DIR_ENTRIES; i++) {
+-		u32_t flags = I386_VM_PRESENT | I386_VM_BIGPAGE
++		u64_t flags = I386_VM_PRESENT | I386_VM_BIGPAGE
+ 			| I386_VM_USER
+ 			| I386_VM_WRITE;
+                 phys = i * I386_BIG_PAGE_SIZE;
+-		if((cbi->mem_high_phys & I386_VM_ADDR_MASK_4MB)
+-			<= (phys & I386_VM_ADDR_MASK_4MB)) {
++		if((cbi->mem_high_phys & I386_VM_ADDR_MASK_2MB)
++			<= (phys & I386_VM_ADDR_MASK_2MB)) {
+ 			flags |= I386_VM_PWT | I386_VM_PCD;
+ 		}
+                 pagedir[i] =  phys | flags;
+@@ -186,13 +185,13 @@
+ int pg_mapkernel(void)
+ {
+ 	int pde;
+-	u32_t mapped = 0, kern_phys = kern_phys_start;
++	phys_bytes mapped = 0, kern_phys = kern_phys_start;
+ 
+         assert(!(kern_vir_start % I386_BIG_PAGE_SIZE));
+         assert(!(kern_phys % I386_BIG_PAGE_SIZE));
+         pde = kern_vir_start / I386_BIG_PAGE_SIZE; /* start pde */
+ 	while(mapped < kern_kernlen) {
+-	        pagedir[pde] = kern_phys | I386_VM_PRESENT | 
++	        pagedir[pde] = kern_phys | I386_VM_PRESENT |
+ 			I386_VM_BIGPAGE | I386_VM_WRITE;
+ 		mapped += I386_BIG_PAGE_SIZE;
+ 		kern_phys += I386_BIG_PAGE_SIZE;
+@@ -206,6 +205,10 @@
+         u32_t cr0, cr4;
+         int pgeok;
+ 
++	if(!_cpufeature(_CPUF_I386_PAE))
++		panic("CPU does not support PAE");
++	if(!_cpufeature(_CPUF_I386_PSE))
++		panic("CPU does not support PAE 2 MiB pages");
+         pgeok = _cpufeature(_CPUF_I386_PGE);
+ 
+         cr0= read_cr0();
+@@ -216,15 +219,16 @@
+ 
+         /* First clear PG and PGE flag, as PGE must be enabled after PG. */
+         write_cr0(cr0 & ~I386_CR0_PG);
+-        write_cr4(cr4 & ~(I386_CR4_PGE | I386_CR4_PSE));
++        write_cr4(cr4 & ~(I386_CR4_PGE | I386_CR4_PSE | I386_CR4_PAE));
+ 
+         cr0= read_cr0();
+         cr4= read_cr4();
+ 
+-        /* Our page table contains 4MB entries. */
+-        cr4 |= I386_CR4_PSE;
++        /* Enable PAE before loading the PDPT and enabling paging. */
++        cr4 |= I386_CR4_PAE | I386_CR4_PSE;
+ 
+         write_cr4(cr4);
++	write_cr3(vir2phys(pdpt));
+ 
+         /* First enable paging, then enable global page flag. */
+         cr0 |= I386_CR0_PG;
+@@ -239,9 +243,14 @@
+         write_cr4(cr4);
+ }
+ 
+-phys_bytes pg_load()
+-{
+-	phys_bytes phpagedir = vir2phys(pagedir);
++phys_bytes pg_load(void)
++{
++	phys_bytes phpagedir = vir2phys(pdpt);
++	int i;
++
++	for(i = 0; i < I386_PAE_PDPT_ENTRIES; i++)
++		pdpt[i] = (vir2phys(&pagedir[i*I386_PAE_DIR_ENTRIES]) &
++			I386_VM_ADDR_MASK) | I386_VM_PRESENT;
+         write_cr3(phpagedir);
+ 	return phpagedir;
+ }
+@@ -249,6 +258,7 @@
+ void pg_clear(void)
+ {
+ 	memset(pagedir, 0, sizeof(pagedir));
++	memset(pdpt, 0, sizeof(pdpt));
+ }
+ 
+ phys_bytes pg_rounddown(phys_bytes b)
+@@ -263,7 +273,7 @@
+ 	kinfo_t *cbi)
+ {
+ 	static int mapped_pde = -1;
+-	static u32_t *pt = NULL;
++	static u64_t *pt = NULL;
+ 	int pde, pte;
+ 
+ 	assert(kernel_may_alloc);
+@@ -304,9 +314,9 @@
+ 	}
+ }
+ 
+-void pg_info(reg_t *pagedir_ph, u32_t **pagedir_v)
+-{
+-	*pagedir_ph = vir2phys(pagedir);
++void pg_info(reg_t *pagedir_ph, u64_t **pagedir_v)
++{
++	*pagedir_ph = vir2phys(pdpt);
+ 	*pagedir_v = pagedir;
+ }
+ 
+--- a/minix/kernel/arch/i386/memory.c
++++ b/minix/kernel/arch/i386/memory.c
+@@ -31,7 +31,7 @@
+ #define MAXFREEPDES	2
+ static int freepdes[MAXFREEPDES];
+ 
+-static u32_t phys_get32(phys_bytes v);
++static u64_t phys_get64(phys_bytes v);
+ 
+ void mem_clear_mapcache(void)
+ {
+@@ -39,19 +39,19 @@
+ 	for(i = 0; i < nfreepdes; i++) {
+ 		struct proc *ptproc = get_cpulocal_var(ptproc);
+ 		int pde = freepdes[i];
+-		u32_t *ptv;
++		u64_t *ptv;
+ 		assert(ptproc);
+ 		ptv = ptproc->p_seg.p_cr3_v;
+ 		assert(ptv);
+-		ptv[pde] = 0;
++		i386_pae_write(&ptv[pde], 0);
+ 	}
+ }
+ 
+ /* This function sets up a mapping from within the kernel's address
+  * space to any other area of memory, either straight physical
+- * memory (pr == NULL) or a process view of memory, in 4MB windows.
+- * I.e., it maps in 4MB chunks of virtual (or physical) address space
+- * to 4MB chunks of kernel virtual address space.
++ * memory (pr == NULL) or a process view of memory, in 2MB windows.
++ * I.e., it maps in 2MB chunks of virtual (or physical) address space
++ * to 2MB chunks of kernel virtual address space.
+  *
+  * It recognizes pr already being in memory as a special case (no
+  * mapping required).
+@@ -67,21 +67,21 @@
+  * pde number to be used, and a pointer to it (linear address) is returned
+  * for actual use by phys_copy or memset.
+  */
+-static phys_bytes createpde(
++static vir_bytes createpde(
+ 	const struct proc *pr,	/* Requested process, NULL for physical. */
+ 	const phys_bytes linaddr,/* Address after segment translation. */
+-	phys_bytes *bytes,	/* Size of chunk, function may truncate it. */
++	vir_bytes *bytes,	/* Size of chunk, function may truncate it. */
+ 	int free_pde_idx,	/* index of the free slot to use */
+ 	int *changed		/* If mapping is made, this is set to 1. */
+ 	)
+ {
+-	u32_t pdeval;
++	u64_t pdeval;
+ 	phys_bytes offset;
+ 	int pde;
+ 
+ 	assert(free_pde_idx >= 0 && free_pde_idx < nfreepdes);
+ 	pde = freepdes[free_pde_idx];
+-	assert(pde >= 0 && pde < 1024);
++	assert(pde >= 0 && pde < I386_VM_DIR_ENTRIES);
+ 
+ 	if(pr && ((pr == get_cpulocal_var(ptproc)) || iskernelp(pr))) {
+ 		/* Process memory is requested, and
+@@ -99,10 +99,14 @@
+ 		 * page table that corresponds to the requested address.
+ 		 */
+ 		assert(pr->p_seg.p_cr3_v);
+-		pdeval = pr->p_seg.p_cr3_v[I386_VM_PDE(linaddr)];
++		pdeval = i386_pae_read(
++			&pr->p_seg.p_cr3_v[I386_VM_PDE(linaddr)]);
+ 	} else {
+ 		/* Requested address is physical. Make up the PDE entry. */
+-		pdeval = (linaddr & I386_VM_ADDR_MASK_4MB) | 
++		if(linaddr >= I386_PAE_MAX_PHYS_ADDR ||
++		   *bytes > I386_PAE_MAX_PHYS_ADDR - linaddr)
++			return 0;
++		pdeval = (linaddr & I386_VM_ADDR_MASK_2MB) |
+ 			I386_VM_BIGPAGE | I386_VM_PRESENT | 
+ 			I386_VM_WRITE | I386_VM_USER;
+ 	}
+@@ -112,17 +116,19 @@
+ 	 * visible.
+ 	 */
+ 	assert(get_cpulocal_var(ptproc)->p_seg.p_cr3_v);
+-	if(get_cpulocal_var(ptproc)->p_seg.p_cr3_v[pde] != pdeval) {
+-		get_cpulocal_var(ptproc)->p_seg.p_cr3_v[pde] = pdeval;
++	if(i386_pae_read(
++		&get_cpulocal_var(ptproc)->p_seg.p_cr3_v[pde]) != pdeval) {
++		i386_pae_write(
++			&get_cpulocal_var(ptproc)->p_seg.p_cr3_v[pde], pdeval);
+ 		*changed = 1;
+ 	}
+ 
+-	/* Memory is now available, but only the 4MB window of virtual
++	/* Memory is now available, but only the 2MB window of virtual
+ 	 * address space that we have mapped; calculate how much of
+ 	 * the requested range is visible and return that in *bytes,
+ 	 * if that is less than the requested range.
+ 	 */
+-	offset = linaddr & I386_VM_OFFSET_MASK_4MB; /* Offset in 4MB window. */
++	offset = linaddr & I386_VM_OFFSET_MASK_2MB; /* Offset in 2MB window. */
+ 	*bytes = MIN(*bytes, I386_BIG_PAGE_SIZE - offset); 
+ 
+ 	/* Return the linear address of the start of the new mapping. */
+@@ -147,8 +153,8 @@
+ /*===========================================================================*
+  *				lin_lin_copy				     *
+  *===========================================================================*/
+-static int lin_lin_copy(struct proc *srcproc, vir_bytes srclinaddr, 
+-	struct proc *dstproc, vir_bytes dstlinaddr, vir_bytes bytes)
++static int lin_lin_copy(struct proc *srcproc, phys_bytes srclinaddr,
++	struct proc *dstproc, phys_bytes dstlinaddr, vir_bytes bytes)
+ {
+ 	u32_t addr;
+ 	proc_nr_t procslot;
+@@ -156,6 +162,9 @@
+ 	assert(get_cpulocal_var(ptproc));
+ 	assert(get_cpulocal_var(proc_ptr));
+ 	assert(read_cr3() == get_cpulocal_var(ptproc)->p_seg.p_cr3);
++	if((srcproc && srclinaddr > UINT32_MAX) ||
++	   (dstproc && dstlinaddr > UINT32_MAX))
++		return EFAULT;
+ 
+ 	procslot = get_cpulocal_var(ptproc)->p_nr;
+ 
+@@ -169,7 +178,7 @@
+ 	if(dstproc) assert(!RTS_ISSET(dstproc, RTS_VMINHIBIT));
+ 
+ 	while(bytes > 0) {
+-		phys_bytes srcptr, dstptr;
++		vir_bytes srcptr, dstptr;
+ 		vir_bytes chunk = bytes;
+ 		int changed = 0;
+ 
+@@ -186,9 +195,11 @@
+ 		}
+ #endif
+ 
+-		/* Set up 4MB ranges. */
++		/* Set up 2MB ranges. */
+ 		srcptr = createpde(srcproc, srclinaddr, &chunk, 0, &changed);
+ 		dstptr = createpde(dstproc, dstlinaddr, &chunk, 1, &changed);
++		if(!srcptr || !dstptr)
++			return EFAULT;
+ 		if(changed)
+ 			reload_cr3(); 
+ 
+@@ -226,17 +237,21 @@
+ }
+ 
+ 
+-static u32_t phys_get32(phys_bytes addr)
+-{
+-	u32_t v;
+-	int r;
+-
+-	if((r=lin_lin_copy(NULL, addr, 
+-		proc_addr(SYSTEM), (phys_bytes) &v, sizeof(v))) != OK) {
+-		panic("lin_lin_copy for phys_get32 failed: %d",  r);
+-	}
+-
+-	return v;
++static u64_t phys_get64(phys_bytes addr)
++{
++	vir_bytes chunk = sizeof(u64_t), mapped;
++	int changed = 0;
++
++	if(addr % sizeof(u64_t))
++		panic("unaligned PAE entry address");
++	mapped = createpde(NULL, addr, &chunk, 0, &changed);
++	if(!mapped || chunk < sizeof(u64_t))
++		panic("cannot map PAE entry at 0x%llx",
++			(unsigned long long)addr);
++	if(changed)
++		reload_cr3();
++
++	return i386_pae_read((volatile u64_t *)(vir_bytes)mapped);
+ }
+ 
+ #if 0
+@@ -289,7 +304,8 @@
+ 		phys = 0;
+ 	} else {
+ 		if(phys == 0)
+-			panic("vm_lookup returned phys: 0x%lx",  phys);
++			panic("vm_lookup returned phys: 0x%llx",
++				(unsigned long long)phys);
+ 	}
+ 
+ 	if(phys == 0) {
+@@ -319,11 +335,11 @@
+  *                              vm_lookup                                    *
+  *===========================================================================*/
+ int vm_lookup(const struct proc *proc, const vir_bytes virtual,
+- phys_bytes *physical, u32_t *ptent)
+-{
+-	u32_t *root, *pt;
+-	int pde, pte;
+-	u32_t pde_v, pte_v;
++ phys_bytes *physical, u64_t *ptent)
++{
++	phys_bytes root, pd_phys, pt_phys;
++	int pdpt, pde, pte;
++	u64_t pdpte, pde_v, pte_v;
+ 
+ 	assert(proc);
+ 	assert(physical);
+@@ -331,11 +347,16 @@
+ 	assert(HASPT(proc));
+ 
+ 	/* Retrieve page directory entry. */
+-	root = (u32_t *) proc->p_seg.p_cr3;
+-	assert(!((u32_t) root % I386_PAGE_SIZE));
+-	pde = I386_VM_PDE(virtual);
++	root = proc->p_seg.p_cr3;
++	assert(!(root % I386_PAGE_SIZE));
++	pdpt = I386_VM_PDPT(virtual);
++	pde = I386_VM_PDE_IN_DIR(virtual);
+ 	assert(pde >= 0 && pde < I386_VM_DIR_ENTRIES);
+-	pde_v = phys_get32((u32_t) (root + pde));
++	pdpte = phys_get64(root + pdpt*sizeof(u64_t));
++	if(!(pdpte & I386_VM_PRESENT))
++		return EFAULT;
++	pd_phys = pdpte & I386_VM_ADDR_MASK;
++	pde_v = phys_get64(pd_phys + pde*sizeof(u64_t));
+ 
+ 	if(!(pde_v & I386_VM_PRESENT)) {
+ 		return EFAULT;
+@@ -343,16 +364,15 @@
+ 
+ 	/* We don't expect to ever see this. */
+ 	if(pde_v & I386_VM_BIGPAGE) {
+-		*physical = pde_v & I386_VM_ADDR_MASK_4MB;
++		*physical = pde_v & I386_VM_ADDR_MASK_2MB;
+ 		if(ptent) *ptent = pde_v;
+-		*physical += virtual & I386_VM_OFFSET_MASK_4MB;
++		*physical += virtual & I386_VM_OFFSET_MASK_2MB;
+ 	} else {
+ 		/* Retrieve page table entry. */
+-		pt = (u32_t *) I386_VM_PFA(pde_v);
+-		assert(!((u32_t) pt % I386_PAGE_SIZE));
++		pt_phys = I386_VM_PFA(pde_v);
+ 		pte = I386_VM_PTE(virtual);
+ 		assert(pte >= 0 && pte < I386_VM_PT_ENTRIES);
+-		pte_v = phys_get32((u32_t) (pt + pte));
++		pte_v = phys_get64(pt_phys + pte*sizeof(u64_t));
+ 		if(!(pte_v & I386_VM_PRESENT)) {
+ 			return EFAULT;
+ 		}
+@@ -587,7 +607,7 @@
+ 	struct proc *whoptr = NULL;
+ 	phys_bytes cur_ph = ph;
+ 	phys_bytes left = count;
+-	phys_bytes ptr, chunk, pfa = 0;
++	vir_bytes ptr, chunk, pfa = 0;
+ 	int new_cr3, r = OK;
+ 
+ 	if ((r = check_resumed_caller(caller)) != OK)
+@@ -611,12 +631,17 @@
+ 		new_cr3 = 0;
+ 		chunk = left;
+ 		ptr = createpde(whoptr, cur_ph, &chunk, 0, &new_cr3);
++		if(!ptr) {
++			catch_pagefaults = 0;
++			return EFAULT;
++		}
+ 
+ 		if (new_cr3)
+ 			reload_cr3();
+ 
+ 		/* If a page fault happens, pfa is non-null */
+-		if ((pfa = phys_memset(ptr, pattern, chunk))) {
++		if ((pfa = phys_memset((vir_bytes)ptr, pattern,
++			(size_t)chunk))) {
+ 
+ 			/* If a process pagefaults, VM may help out */
+ 			if (whoptr) {
+@@ -700,7 +725,7 @@
+   	}
+ 
+   	if(r == EFAULT_SRC) {
+-  		lin = vir_addr[_SRC_]->offset;
++  			lin = vir_addr[_SRC_]->offset;
+   		target = procs[_SRC_];
+ 		writeflag = 0;
+   	} else if(r == EFAULT_DST) {
+@@ -711,10 +736,12 @@
+   		panic("r strange: %d",  r);
+   	}
+ 
++	if(!target || lin > UINT32_MAX)
++		return EFAULT;
+ 	assert(caller);
+-	assert(target);
+-
+-	vm_suspend(caller, target, lin, bytes, VMSTYPE_KERNELCALL, writeflag);
++
++	vm_suspend(caller, target, (vir_bytes)lin, bytes,
++		VMSTYPE_KERNELCALL, writeflag);
+ 	return VMSUSPEND;
+   }
+ 
+@@ -995,7 +1022,7 @@
+ 	/* load caller's page table */
+ 	switch_address_space(caller);
+ 
+-	video_mem = (char *) video_mem_vaddr;
++	video_mem = (char *)(vir_bytes)video_mem_vaddr;
+ 
+ #ifdef USE_APIC
+ 	/* start using the virtual addresses */
+@@ -1060,7 +1087,7 @@
+ 	phys_bytes addr;
+ 
+ 	for (addr = start; addr < end; addr += increment) {
+-		phys_copy (addr, (phys_bytes) buff, size);
++		phys_copy((vir_bytes)addr, (vir_bytes)buff, size);
+ 		if (cmp_f(buff)) {
+ 			if (phys_addr)
+ 				*phys_addr = addr;
+--- a/minix/kernel/arch/i386/trampoline.S
++++ b/minix/kernel/arch/i386/trampoline.S
+@@ -21,9 +21,10 @@
+ 	orb	$1, %al
+ 	mov	%eax, %cr0
+ 
+-	/* set page table feature flags: cr4.PSE on, cr4.PGE off */
++	/* Enable PAE before loading the PDPT; PGE stays off until paging. */
+ 	movl	%cr4, %eax
+ 	orl	$I386_CR4_PSE, %eax	/* Turn on PSE */
++	orl	$I386_CR4_PAE, %eax	/* Turn on PAE */
+ 	andl	$~I386_CR4_PGE, %eax	/* Turn off PGE */
+ 	movl	%eax, %cr4
+ 
+--- a/minix/kernel/system/do_copy.c
++++ b/minix/kernel/system/do_copy.c
+@@ -54,6 +54,22 @@
+ 
+   vir_addr[_SRC_].offset = m_ptr->m_lsys_krn_sys_copy.src_addr;
+   vir_addr[_DST_].offset = m_ptr->m_lsys_krn_sys_copy.dst_addr;
++#if defined(__i386__)
++  if(vir_addr[_SRC_].proc_nr_e == NONE)
++	vir_addr[_SRC_].offset |=
++		(phys_bytes)m_ptr->m_lsys_krn_sys_copy.src_addr_high << 32;
++  else if(m_ptr->m_lsys_krn_sys_copy.src_addr_high)
++	return EINVAL;
++  if(vir_addr[_DST_].proc_nr_e == NONE)
++	vir_addr[_DST_].offset |=
++		(phys_bytes)m_ptr->m_lsys_krn_sys_copy.dst_addr_high << 32;
++  else if(m_ptr->m_lsys_krn_sys_copy.dst_addr_high)
++	return EINVAL;
++#else
++  if(m_ptr->m_lsys_krn_sys_copy.src_addr_high ||
++     m_ptr->m_lsys_krn_sys_copy.dst_addr_high)
++	return EINVAL;
++#endif
+   bytes = m_ptr->m_lsys_krn_sys_copy.nr_bytes;
+ 
+   /* Now do some checks for both the source and destination virtual address.
+--- a/minix/lib/libsys/sys_physcopy.c
++++ b/minix/lib/libsys/sys_physcopy.c
+@@ -1,10 +1,12 @@
+ #include "syslib.h"
++#include <errno.h>
++#include <stdint.h>
+ 
+ int sys_physcopy(src_proc, src_vir, dst_proc, dst_vir, bytes, flags)
+ endpoint_t src_proc;		/* source process */
+-vir_bytes src_vir;		/* source virtual address */
++phys_bytes src_vir;		/* source address (physical if NONE) */
+ endpoint_t dst_proc;		/* destination process */
+-vir_bytes dst_vir;		/* destination virtual address */
++phys_bytes dst_vir;		/* destination address (physical if NONE) */
+ phys_bytes bytes;		/* how many bytes */
+ int flags;			/* copy flags */
+ {
+@@ -18,11 +20,23 @@
+ 
+   if (bytes == 0L) return(OK);
+   copy_mess.m_lsys_krn_sys_copy.src_endpt = src_proc;
+-  copy_mess.m_lsys_krn_sys_copy.src_addr = src_vir;
++#if defined(__i386__)
++  if ((src_proc != NONE && src_vir > UINT32_MAX) ||
++      (dst_proc != NONE && dst_vir > UINT32_MAX))
++	return EINVAL;
++#endif
++  copy_mess.m_lsys_krn_sys_copy.src_addr = (vir_bytes) src_vir;
+   copy_mess.m_lsys_krn_sys_copy.dst_endpt = dst_proc;
+-  copy_mess.m_lsys_krn_sys_copy.dst_addr = dst_vir;
++  copy_mess.m_lsys_krn_sys_copy.dst_addr = (vir_bytes) dst_vir;
+   copy_mess.m_lsys_krn_sys_copy.nr_bytes = bytes;
+   copy_mess.m_lsys_krn_sys_copy.flags = flags;
++#if defined(__i386__)
++  copy_mess.m_lsys_krn_sys_copy.src_addr_high = src_vir >> 32;
++  copy_mess.m_lsys_krn_sys_copy.dst_addr_high = dst_vir >> 32;
++#else
++  copy_mess.m_lsys_krn_sys_copy.src_addr_high = 0;
++  copy_mess.m_lsys_krn_sys_copy.dst_addr_high = 0;
++#endif
+ 
+   return(_kernel_call(SYS_PHYSCOPY, &copy_mess));
+ }
+--- a/minix/include/minix/cpufeature.h
++++ b/minix/include/minix/cpufeature.h
+@@ -5,6 +5,7 @@
+ #define _CPUF_I386_FPU		0	/* FPU-x87 FPU on Chip */
+ #define _CPUF_I386_PSE 		1	/* Page Size Extension */
+ #define _CPUF_I386_PGE 		2	/* Page Global Enable */
++#define _CPUF_I386_PAE		18	/* Physical Address Extension */
+ #define _CPUF_I386_APIC_ON_CHIP	3	/* APIC is present on the chip */
+ #define _CPUF_I386_TSC		4	/* Timestamp counter present */
+ #define _CPUF_I386_SSE1234_12	5	/* Support for SSE/SSE2/SSE3/SSSE3/SSE4
+--- a/minix/lib/libc/arch/i386/_cpufeature.c
++++ b/minix/lib/libc/arch/i386/_cpufeature.c
+@@ -51,6 +51,8 @@
+ 	switch(cpufeature) {
+ 		case _CPUF_I386_PSE:
+ 			return edx & CPUID1_EDX_PSE;
++		case _CPUF_I386_PAE:
++			return edx & CPUID1_EDX_PAE;
+ 		case _CPUF_I386_PGE:
+ 			return edx & CPUID1_EDX_PGE;
+ 		case _CPUF_I386_APIC_ON_CHIP:
+--- a/minix/kernel/vm.h
++++ b/minix/kernel/vm.h
+@@ -7,11 +7,19 @@
+ #define EFAULT_SRC	(-995)
+ #define EFAULT_DST	(-994)
+ 
++#if defined(__i386__)
++#define PHYS_COPY_CATCH(src, dst, size, a) {	\
++	catch_pagefaults++;			\
++	a = phys_copy((vir_bytes)(src), (vir_bytes)(dst), (size_t)(size)); \
++	catch_pagefaults--;			\
++	}
++#else
+ #define PHYS_COPY_CATCH(src, dst, size, a) {	\
+ 	catch_pagefaults++;			\
+ 	a = phys_copy(src, dst, size);		\
+ 	catch_pagefaults--;			\
+ 	}
++#endif
+ 
+ #endif
+ 
+--- a/minix/kernel/arch/i386/do_sdevio.c
++++ b/minix/kernel/arch/i386/do_sdevio.c
+@@ -29,7 +29,7 @@
+   endpoint_t proc_nr_e = m_ptr->m_lsys_krn_sys_sdevio.vec_endpt;
+   vir_bytes count = m_ptr->m_lsys_krn_sys_sdevio.vec_size;
+   long port = m_ptr->m_lsys_krn_sys_sdevio.port;
+-  phys_bytes vir_buf;
++  vir_bytes vir_buf;
+   int i, req_type, req_dir, size, nr_io_range;
+   struct priv *privp;
+   struct io_range *iorp;
+--- a/minix/kernel/arch/i386/apic.c
++++ b/minix/kernel/arch/i386/apic.c
+@@ -973,7 +973,7 @@
+ 		/* no need of sending an IPI */
+ 		return;
+ 
+-	while (lapic_read_icr1() & APIC_ICR_DELIVERY_PENDING) 
++	while (lapic_read_icr1() & APIC_ICR_DELIVERY_PENDING)
+ 		arch_pause();
+ 
+ 	icr1 = lapic_read_icr1() & 0xFFF0F800;
+@@ -1057,9 +1057,9 @@
+ 
+ 	/* set the warm reset vector */
+ 	ptr = (u32_t)(trampoline & 0xF);
+-	phys_copy(0x467, vir2phys(&ptr), sizeof(u16_t));
++	phys_copy(0x467, (vir_bytes)vir2phys(&ptr), sizeof(u16_t));
+ 	ptr = (u32_t)(trampoline >> 4);
+-	phys_copy(0x469, vir2phys(&ptr), sizeof(u16_t));
++	phys_copy(0x469, (vir_bytes)vir2phys(&ptr), sizeof(u16_t));
+ 
+ 	/* set shutdown code */
+ 	outb(RTC_INDEX, 0xF);
+--- a/minix/kernel/arch/i386/acpi.c
++++ b/minix/kernel/arch/i386/acpi.c
+@@ -69,7 +69,7 @@
+ static int acpi_phys_copy(phys_bytes phys, void *target, size_t len)
+ {
+ 	if(!vm_running) {
+-		memcpy(target, (void *) phys, len);
++		memcpy(target, (void *)(vir_bytes)phys, len);
+ 		return 0;
+ 	}
+ 	panic("can't acpi_phys_copy with vm");
+@@ -130,7 +130,7 @@
+ 			return (phys_bytes) rsdt.data[i];
+ 	}
+ 
+-	return (phys_bytes) NULL;
++	return 0;
+ }
+ 
+ size_t acpi_get_table_length(const char * name)
+--- a/minix/servers/vm/mmap.c
++++ b/minix/servers/vm/mmap.c
+@@ -666,7 +666,7 @@
+ 
+ 	r = map_get_phys(vmp, addr, &ret);
+ 
+-	m->m_lc_vm_getphys.ret_addr = (void *) ret;
++	m->m_lc_vm_getphys.ret_addr = ret;
+ 	return r;
+ }
+ 
+--- a/minix/lib/libc/sys/mmap.c
++++ b/minix/lib/libc/sys/mmap.c
+@@ -140,7 +140,7 @@
+ 	return _syscall(VM_PROC_NR, VM_SHM_UNMAP, &m);
+ }
+ 
+-unsigned long vm_getphys(endpoint_t endpt, void *addr)
++phys_bytes vm_getphys(endpoint_t endpt, void *addr)
+ {
+ 	message m;
+ 	int r;
+@@ -152,7 +152,7 @@
+ 	r = _syscall(VM_PROC_NR, VM_GETPHYS, &m);
+ 	if (r != OK)
+ 		return 0;
+-	return (unsigned long) m.m_lc_vm_getphys.ret_addr;
++	return m.m_lc_vm_getphys.ret_addr;
+ }
+ 
+ u8_t vm_getrefcount(endpoint_t endpt, void *addr)
+--- a/sys/sys/mman.h
++++ b/sys/sys/mman.h
+@@ -203,7 +203,11 @@
+ void *         vm_remap(endpoint_t d, endpoint_t s, void *da, void *sa, size_t si);
+ void *         vm_remap_ro(endpoint_t d, endpoint_t s, void *da, void *sa, size_t si);
+ int            vm_unmap(endpoint_t endpt, void *addr);
++#if defined(__i386__)
++uint64_t       vm_getphys(endpoint_t endpt, void *addr);
++#else
+ unsigned long  vm_getphys(endpoint_t endpt, void *addr);
++#endif
+ u8_t           vm_getrefcount(endpoint_t endpt, void *addr);
+ #endif /* defined(__minix) && defined(_MINIX_SYSTEM) */
+ 
+--- a/minix/servers/ipc/shm.c
++++ b/minix/servers/ipc/shm.c
+@@ -7,7 +7,7 @@
+ 	int id;
+ 	struct shmid_ds shmid_ds;
+ 	vir_bytes page;
+-	int vm_id;
++	phys_bytes vm_id;
+ };
+ static struct shm_struct shm_list[MAX_SHM_NR];
+ static int shm_list_nr = 0;
+--- a/minix/include/minix/ipc.h
++++ b/minix/include/minix/ipc.h
+@@ -322,7 +322,11 @@
+ typedef struct {
+ 	phys_bytes dst_addr;
+ 
+-	uint8_t padding[52];
++#if defined(__i386__)
++	uint8_t padding[48];
++#else
++	uint8_t padding[52];
++#endif
+ } mess_krn_lsys_sys_umap;
+ _ASSERT_MSG_SIZE(mess_krn_lsys_sys_umap);
+ 
+@@ -850,8 +854,12 @@
+ typedef struct {
+ 	endpoint_t	endpt;
+ 	void		*addr;
+-	void		*ret_addr;
++	phys_bytes	ret_addr;
++#if defined(__i386__)
++	uint8_t		padding[40];
++#else
+ 	uint8_t		padding[44];
++#endif
+ } mess_lc_vm_getphys;
+ _ASSERT_MSG_SIZE(mess_lc_vm_getphys);
+ 
+@@ -958,7 +966,11 @@
+ 	phys_bytes addr;
+ 	vir_bytes buf;
+ 
++#if defined(__i386__)
++	uint8_t padding[40];
++#else
+ 	uint8_t padding[44];
++#endif
+ } mess_lsys_krn_readbios;
+ _ASSERT_MSG_SIZE(mess_lsys_krn_readbios);
+ 
+@@ -1030,7 +1042,13 @@
+ 	phys_bytes nr_bytes;
+ 	int flags;
+ 
+-	uint8_t padding[32];
++	uint32_t src_addr_high;
++	uint32_t dst_addr_high;
++#if defined(__i386__)
++	uint8_t padding[20];
++#else
++	uint8_t padding[24];
++#endif
+ } mess_lsys_krn_sys_copy;
+ _ASSERT_MSG_SIZE(mess_lsys_krn_sys_copy);
+ 
+@@ -1127,7 +1145,11 @@
+ 	unsigned long pattern;
+ 	endpoint_t process;
+ 
++#if defined(__i386__)
++	uint8_t padding[32];
++#else
+ 	uint8_t padding[40];
++#endif
+ } mess_lsys_krn_sys_memset;
+ _ASSERT_MSG_SIZE(mess_lsys_krn_sys_memset);
+ 
+@@ -1138,7 +1160,11 @@
+ 	phys_bytes phys_start;
+ 	phys_bytes phys_len;
+ 
++#if defined(__i386__)
++	uint8_t padding[28];
++#else
+ 	uint8_t padding[36];
++#endif
+ } mess_lsys_krn_sys_privctl;
+ _ASSERT_MSG_SIZE(mess_lsys_krn_sys_privctl);
+ 
+@@ -1158,7 +1184,11 @@
+ 	vir_bytes vec_size;
+ 	vir_bytes offset;
+ 
++#if defined(__i386__)
++	uint8_t padding[28];
++#else
+ 	uint8_t padding[32];
++#endif
+ } mess_lsys_krn_sys_sdevio;
+ _ASSERT_MSG_SIZE(mess_lsys_krn_sys_sdevio);
+ 
+@@ -1396,7 +1426,11 @@
+ 	phys_bytes	phaddr;
+ 	size_t		len;
+ 	void		*reply;
++#if defined(__i386__)
++	uint8_t		padding[36];
++#else
+ 	uint8_t		padding[40];
++#endif
+ } mess_lsys_vm_map_phys;
+ _ASSERT_MSG_SIZE(mess_lsys_vm_map_phys);
+ 
+--- a/minix/include/minix/syslib.h
++++ b/minix/include/minix/syslib.h
+@@ -134,8 +134,8 @@
+ 
+ #define sys_abscopy(src_phys, dst_phys, bytes) \
+ 	sys_physcopy(NONE, src_phys, NONE, dst_phys, bytes, 0)
+-int sys_physcopy(endpoint_t src_proc, vir_bytes src_vir,
+-	endpoint_t dst_proc, vir_bytes dst_vir, phys_bytes bytes, int flags);
++int sys_physcopy(endpoint_t src_proc, phys_bytes src_vir,
++	endpoint_t dst_proc, phys_bytes dst_vir, phys_bytes bytes, int flags);
+ 
+ 
+ /* Grant-based copy functions. */
+--- a/minix/kernel/arch/i386/arch_smp.c
++++ b/minix/kernel/arch/i386/arch_smp.c
+@@ -97,7 +97,7 @@
+ 	__ap_idt.base = ap_lin_addr(&__ap_idt_tab);
+ 	__ap_idt.limit = sizeof(idt)-1;
+ 
+-	phys_copy((phys_bytes) trampoline, trampoline_base, tramp_size);
++	phys_copy((vir_bytes)trampoline, (vir_bytes)trampoline_base, tramp_size);
+ }
+ 
+ extern int booting_cpu;	/* tell protect.c what to do */
+@@ -111,7 +111,7 @@
+ 
+ 	/* TODO hack around the alignment problem */
+ 
+-	phys_copy(0x467, (phys_bytes) &biosresetvector, sizeof(u32_t));
++	phys_copy(0x467, (vir_bytes)&biosresetvector, sizeof(u32_t));
+ 
+ 	/* set the bios shutdown code to 0xA */
+ 	outb(RTC_INDEX, 0xF);
+@@ -126,10 +126,11 @@
+ 
+ 	/* New locations for cpu id, pagetable root */
+ 	__ap_id_phys = trampoline_base +
+-		(phys_bytes) &__ap_id - (phys_bytes)&trampoline;
++		(phys_bytes)(vir_bytes)&__ap_id -
++		(phys_bytes)(vir_bytes)&trampoline;
+ 
+ 	/* setup the warm reset vector */
+-	phys_copy((phys_bytes) &trampoline_base, 0x467, sizeof(u32_t));
++	phys_copy((vir_bytes)&trampoline_base, 0x467, sizeof(u32_t));
+ 
+ 	/* okay, we're ready to go.  boot all of the ap's now.  we loop through
+ 	 * using the processor's apic id values.
+@@ -143,7 +144,8 @@
+ 		}
+ 
+ 		__ap_id = booting_cpu = cpu;
+-		phys_copy((phys_bytes) &__ap_id, __ap_id_phys, sizeof(__ap_id));
++		phys_copy((vir_bytes)&__ap_id, (vir_bytes)__ap_id_phys,
++			sizeof(__ap_id));
+ 		mfence();
+ 		if (apic_send_init_ipi(cpu, trampoline_base) ||
+ 				apic_send_startup_ipi(cpu, trampoline_base)) {
+@@ -190,5 +192,5 @@
+ 	}
+ 
+-	phys_copy((phys_bytes) &biosresetvector, 0x467, sizeof(u32_t));
++	phys_copy((vir_bytes)&biosresetvector, 0x467, sizeof(u32_t));
+ 
+ 	outb(RTC_INDEX, 0xF);
+--- a/minix/kernel/arch/i386/protect.c
++++ b/minix/kernel/arch/i386/protect.c
+@@ -37,7 +37,7 @@
+ 	extern char _kern_vir_base, _kern_phys_base;	/* in kernel.lds */
+ 	u32_t offset = (vir_bytes) &_kern_vir_base -
+ 		(vir_bytes) &_kern_phys_base;
+-	return (phys_bytes)vir - offset;
++	return (phys_bytes)(vir_bytes)vir - offset;
+ }
+ 
+ /*===========================================================================*
+@@ -193,7 +193,7 @@
+ 
+ 	tssgdt = &gdt[index];
+   
+-	init_param_dataseg(tssgdt, (phys_bytes) t,
++	init_param_dataseg(tssgdt, (phys_bytes)(vir_bytes)t,
+ 			sizeof(struct tss_s), INTR_PRIVILEGE);
+ 	tssgdt->access = PRESENT | (INTR_PRIVILEGE << DPL_SHIFT) | TSS_TYPE;
+ 
+@@ -225,9 +225,9 @@
+ {
+ 	struct desctableptr_s *dtp = (struct desctableptr_s *) &gdt[gdt_index];
+ 	dtp->limit = size - 1;
+-	dtp->base = (phys_bytes) base;
+-
+-	return (phys_bytes) dtp;
++	dtp->base = (phys_bytes)(vir_bytes)base;
++
++	return (phys_bytes)(vir_bytes)dtp;
+ }
+ 
+ void int_gate(struct gatedesc_s *tab,
+--- a/minix/kernel/system/do_ai.c
++++ b/minix/kernel/system/do_ai.c
+@@ -3,6 +3,8 @@
+ #ifdef CONFIG_SMP
+ #include "kernel/smp.h"
+ #endif
++
++extern kinfo_t kinfo;
+ 
+ int do_ai(struct proc *caller, message *m_ptr)
+ {
+@@ -27,6 +29,16 @@
+ 		m_ptr->m_lsys_krn_ai.apic_id = 0;
+ #endif
+-		m_ptr->m_lsys_krn_ai.pae = 0;
++#if defined(__i386__)
++		m_ptr->m_lsys_krn_ai.pae =
++		    (read_cr4() & I386_CR4_PAE) != 0;
++#else
++		m_ptr->m_lsys_krn_ai.pae = 0;
++#endif
+ 		m_ptr->m_lsys_krn_ai.avx = 0;
+-		m_ptr->m_lsys_krn_ai.phys_high = 0;
++#if defined(__i386__)
++		m_ptr->m_lsys_krn_ai.phys_high =
++		    m_ptr->m_lsys_krn_ai.pae ? kinfo.mem_high_phys : 0;
++#else
++		m_ptr->m_lsys_krn_ai.phys_high = 0;
++#endif
+ 		return OK;
+ 
+--- a/minix/include/minix/vm.h
++++ b/minix/include/minix/vm.h
+@@ -13,6 +13,7 @@
+ int vm_deldma(endpoint_t proc_e, phys_bytes start, phys_bytes size);
+ int vm_getdma(endpoint_t *procp, phys_bytes *basep, phys_bytes *sizep);
+ void *vm_map_phys(endpoint_t who, void *physaddr, size_t len);
++void *vm_map_phys64(endpoint_t who, phys_bytes physaddr, size_t len);
+ int vm_unmap_phys(endpoint_t who, void *vaddr, size_t len);
+ 
+ int vm_notify_sig(endpoint_t ep, endpoint_t ipc_ep);
+--- a/minix/lib/libsys/vm_map_phys.c
++++ b/minix/lib/libsys/vm_map_phys.c
+@@ -6,7 +6,7 @@
+ #include <string.h>
+ 
+ void *
+-vm_map_phys(endpoint_t who, void *phaddr, size_t len)
++vm_map_phys64(endpoint_t who, phys_bytes phaddr, size_t len)
+ {
+ 	message m;
+ 	int r;
+@@ -23,6 +23,12 @@
+ 	return m.m_lsys_vm_map_phys.reply;
+ }
+ 
++void *
++vm_map_phys(endpoint_t who, void *phaddr, size_t len)
++{
++	return vm_map_phys64(who, (phys_bytes) phaddr, len);
++}
++
+ int
+ vm_unmap_phys(endpoint_t who, void *vaddr, size_t len)
+ {

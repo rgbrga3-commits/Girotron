@@ -1,0 +1,25 @@
+﻿=== ficheiros na RAM-root da imagem ===
+etc/girotron-netinit              20690  fd4a725602351eb864cabd4f5f8c75d3e4fdeaeb0681dfb2aee731d060faf1c8
+usr/etc/rc.local                 108945  59a01fedc684f697d2783a07421936d7221c1998b0369ffe3c67d3952723f30d
+usr/bin/girotron                 770788  c4b03f24dc8af2892845db9d31e63edf4cd8c658d8682d0a96a5c7f80fc65a2c
+service/e1000                     62300  c9fd8c15a87deaa5471434a8a05538e94eed6395ab6424bc3642415b7ffede40
+service/rtl8169                   67468  034bc940bce3726700bd3f286295b06e5d74bb96f3e30f01a7d086f405070758
+service/rtl8139                   68412  a47e6f352f3affe8456a50ed551240f1bc695f2501d96cc5810b539dfb8f4be5
+service/virtio_net                66826  d01f767d9f1f4aa9c1f86360682b7b41428dd06a076a759ffd698396ecfba76f
+service/inet                     463765  65bce6e0cdf92e9f9e2372dacf3cb40cf18fa8669abe98fe3234fb34bc76edd4
+service/dhcpd                  AUSENTE/ERRO: nao encontrado: service/dhcpd
+service/pci                      249994  2839e5d397b85785554b6fde82bbf89d152501aa558118ebc23ceb41ce226dcf
+bin/service                      321170  adb34f1c5f276a163c9071070e64505e08cbd171e04e8d90efa3e47baf87f689
+bin/ifconfig                   AUSENTE/ERRO: nao encontrado: bin/ifconfig
+usr/bin/dhcpd                    388792  ec48404b958096f57167c2d912607e865a7e22b398ef17832e6ea204551535e9
+etc/inet.conf                        20  56fa4e99fffd618766a5e3b6034a5d469024a84254a76c8996369fe923476e2d
+etc/girotron-net-pci                619  de3f7d4f2357587c5d94967045111ca8e4cc1f7dcac14395279dbfc21365c774
+etc/girotron-net-enable               0  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+etc/system.conf.d/inet         AUSENTE/ERRO: nao encontrado: etc/system.conf.d/inet
+etc/system.conf.d/e1000             532  e0372041b5e7e9ef8aa98becd89aba73fd78253148539df471e0f544961dc1bc
+etc/system.conf.d/rtl8169           678  ba13b1627f02027184cb227c09eeb7e7cc68abd371846bf07cf98f05b7a2ab0e
+usr/bin/netstat                AUSENTE/ERRO: nao encontrado: usr/bin/netstat
+bin/netstat                    AUSENTE/ERRO: nao encontrado: bin/netstat
+=== ficheiros do projeto (referencia) ===
+girotron-netinit.sh               20690  fd4a725602351eb864cabd4f5f8c75d3e4fdeaeb0681dfb2aee731d060faf1c8
+girotron-15b-rc.local            108945  59a01fedc684f697d2783a07421936d7221c1998b0369ffe3c67d3952723f30d

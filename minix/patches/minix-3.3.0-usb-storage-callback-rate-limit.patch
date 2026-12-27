@@ -1,0 +1,19 @@
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.c b/minix/drivers/usb/usb_storage/usb_storage.c
+--- a/minix/drivers/usb/usb_storage/usb_storage.c
++++ b/minix/drivers/usb/usb_storage/usb_storage.c
+@@ -1273,7 +1273,14 @@ mass_storage_transfer(devminor_t minor,
+ 
+ 	MASS_DEBUG_DUMP;
+ 
+-	MASS_TRACE("block transfer callback entered");
++	{
++		static unsigned int callback_trace_count;
++
++		if (callback_trace_count < 8) {
++			MASS_TRACE("block transfer callback entered");
++			callback_trace_count++;
++		}
++	}
+ 	/* Decode minor into drive device information */
+ 	if (NULL == (mass_storage_part(minor)))
+ 		return ENXIO;

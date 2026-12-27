@@ -1,0 +1,109 @@
+GiroTron: iniciando input: ativo
+GiroTron: entrada kbdmux=presente mousemux=presente (o desktop exige os dois)
+GiroTron: iniciando at_wini: ativo
+GiroTron: ahci ativo (SATA)
+GiroTron: drivers de disco ativos; girotron_hdc nao arranca no boot
+GiroTron: blindagem USB: usbd aguardou o disco 0s (HDC=indisponivel (worker exit 239))
+GiroTron: processos: devmand.pid=62 usbd=presente
+GiroTron: devmand log (arranque do usbd; ultimas 40 linhas)
+USBD: USBD: ohci active (2 device(s))
+USBD-TRACE: USBD: forced host controller(s) ready
+USBD-TRACE: after HCD initialization
+USBD-TRACE: before devman initialization
+USBD-TRACE: after devman initialization
+USBD-TRACE: before USB server loop
+USBD-TRACE: USBD_ACTIVE: HCD, devman, USB server and URB scheduler initialized
+USBD-TRACE: DDEKit USB callbacks registered
+USBD: OHCI: root port 1 connected (status 0x00000101)
+USBD-TRACE: OHCI: root port connected
+USBD: Started USB device thread dev0
+USBD: OHCI: root port 2 connected (status 0x00000101)
+USBD-TRACE: OHCI: root port connected
+USBD: Started USB device thread dev1
+USBD: Starting USB device enumeration
+USBD: Resetting USB device
+USBD-TRACE: OHCI: reset port 1/0
+USBD-TRACE: OHCI: reset status 257/0
+USBD: OHCI: resetting device on root port 1
+USBD: Starting USB device enumeration
+USBD-TRACE: OHCI: reset wait status 1048835/0
+USBD: OHCI: root port 1 reset, status 0x00100103
+USBD: USB device reset completed
+USBD-TRACE: HCD: requesting device descriptor
+USBD-TRACE: OHCI: setup device/endpoint 0/0
+USBD-TRACE: OHCI: control request/length 6/18
+USBD: OHCI: control request 6 type 0x80 length 18
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: device descriptor complete
+USBD-TRACE: HCD: setting device address
+USBD-TRACE: HCD: SET_ADDRESS URB event received
+USBD-TRACE: OHCI: control request/length 5/0
+USBD: OHCI: control request 5 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: SET_ADDRESS URB handled
+USBD-TRACE: HCD: set address urb status ok
+USBD-TRACE: HCD: set address size ok
+USBD-TRACE: HCD: control urb has no data
+USBD-TRACE: HCD: control len zero
+USBD-TRACE: HCD: device address set
+USBD-TRACE: HCD: requesting configuration descriptors
+USBD-TRACE: OHCI: setup device/endpoint 1/0
+USBD-TRACE: OHCI: control request/length 6/9
+USBD: OHCI: control request 6 type 0x80 length 9
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: control request/length 6/34
+USBD: OHCI: control request 6 type 0x80 length 34
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: configuration descriptors complete
+USBD-TRACE: HCD: setting configuration
+USBD-TRACE: OHCI: control request/length 9/0
+USBD: OHCI: control request 9 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: enumeration complete
+USBD: Resetting USB device
+USBD-TRACE: OHCI: reset port 2/0
+USBD-TRACE: OHCI: reset status 257/0
+USBD: OHCI: resetting device on root port 2
+USBD: USB device enumeration completed
+USBD-TRACE: OHCI: reset wait status 1048835/0
+USBD: OHCI: root port 2 reset, status 0x00100103
+USBD: USB device reset completed
+USBD-TRACE: HCD: requesting device descriptor
+USBD-TRACE: OHCI: control request/length 6/18
+USBD: OHCI: control request 6 type 0x80 length 18
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: device descriptor complete
+USBD-TRACE: HCD: setting device address
+USBD-TRACE: HCD: SET_ADDRESS URB event received
+USBD-TRACE: OHCI: control request/length 5/0
+USBD: OHCI: control request 5 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: SET_ADDRESS URB handled
+USBD-TRACE: HCD: set address urb status ok
+USBD-TRACE: HCD: set address size ok
+USBD-TRACE: HCD: control urb has no data
+USBD-TRACE: HCD: control len zero
+USBD-TRACE: HCD: device address set
+USBD-TRACE: HCD: requesting configuration descriptors
+USBD-TRACE: OHCI: setup device/endpoint 2/0
+USBD-TRACE: OHCI: control request/length 6/9
+USBD: OHCI: control request 6 type 0x80 length 9
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: control request/length 6/34
+USBD: OHCI: control request 6 type 0x80 length 34
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: configuration descriptors complete
+USBD-TRACE: HCD: setting configuration
+USBD-TRACE: OHCI: control request/length 9/0
+USBD: OHCI: control request 9 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: enumeration complete
+USBD: USB device enumeration completed
+USBD-TRACE: OHCI: control request/length 6/1024
+USBD: OHCI: control request 6 type 0x80 length 1024
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: control request/length 11/0
+USBD: OHCI: control request 11 type 0x21 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: setup device/endpoint 1/1
+GiroTron: usb_hid log linhas=      22 teclado=1 rato=1 configurados=2

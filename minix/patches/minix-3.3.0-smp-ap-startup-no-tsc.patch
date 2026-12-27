@@ -1,0 +1,25 @@
+diff --git a/minix/kernel/arch/i386/arch_smp.c b/minix/kernel/arch/i386/arch_smp.c
+--- a/minix/kernel/arch/i386/arch_smp.c
++++ b/minix/kernel/arch/i386/arch_smp.c
+@@ -111,2 +111 @@
+-	u64_t start_tsc, current_tsc, timeout_tsc;
+ 	unsigned long startup_polls;
+@@ -161,14 +160,4 @@
+-		if (cpu_hz[cpuid] == 0) {
+-			printf("WARNING: TSC frequency unavailable for CPU %d startup timeout\n",
+-				cpu);
+-		} else {
+-			read_tsc_64(&start_tsc);
+-			timeout_tsc = cpu_hz[cpuid] * 5;
+-			startup_polls = 0;
+-			do {
+-				if (ap_cpu_ready == cpu)
+-					break;
+-				read_tsc_64(&current_tsc);
+-			} while (current_tsc - start_tsc < timeout_tsc &&
+-			    ++startup_polls < 50000000UL);
+-		}
++		startup_polls = 0;
++		while (ap_cpu_ready != cpu &&
++		    ++startup_polls < 50000000UL)
++			arch_pause();

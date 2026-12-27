@@ -1,0 +1,23 @@
+diff --git a/minix/kernel/proc.c b/minix/kernel/proc.c
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -420,6 +420,7 @@
+   int src_dst_p;				/* Process slot number */
+   char *callname;
+   static int girotron_init_ipc_reported;
++  static int girotron_init_ipc_completed;
+ 
+   if (caller_ptr->p_nr == INIT_PROC_NR && !girotron_init_ipc_reported) {
+       girotron_init_ipc_reported = 1;
+@@ -535,5 +536,11 @@
+   }
+ 
+   /* Now, return the result of the system call to the caller. */
++  if (caller_ptr->p_nr == INIT_PROC_NR && girotron_init_ipc_reported &&
++      !girotron_init_ipc_completed) {
++      girotron_init_ipc_completed = 1;
++      printf("GIROTRON: init IPC completed call=%d result=%d\n",
++          call_nr, result);
++  }
+   return(result);
+ }

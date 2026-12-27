@@ -1,0 +1,20 @@
+imagem: _tools\tmp-s57\final-s57.img
+  BOOT                    101740 B
+  BOOT.CFG                  1785 B
+  KERNEL                  215320 B  ELF classe=1 maquina=3
+  MOD01_DS                 76373 B  ELF classe=1 maquina=3
+  MOD02_RS                104743 B  ELF classe=1 maquina=3
+  MOD03_PM                 86664 B  ELF classe=1 maquina=3
+  MOD04_SCHED              43985 B  ELF classe=1 maquina=3
+  MOD05_VFS               190895 B  ELF classe=1 maquina=3
+  MOD06_MEMORY          85056328 B  ELF classe=1 maquina=3
+    MOD06: RAM-root comprimida (zlib) la dentro; o conteudo e' o do scan64.py
+  MOD07_TTY                90818 B  ELF classe=1 maquina=3
+  MOD08_MFS               124357 B  ELF classe=1 maquina=3
+  MOD09_VM                125200 B  ELF classe=1 maquina=3
+  MOD10_PFS               315553 B  ELF classe=1 maquina=3
+  MOD11_INIT              395473 B  ELF classe=1 maquina=3
+
+modulos ELF 32 bits i386: 12
+modulos ELF 64 bits     : 0
+VEREDICTO: OK: o ISO nao tem ELF 64 bits

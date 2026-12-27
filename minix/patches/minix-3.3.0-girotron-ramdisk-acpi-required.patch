@@ -1,0 +1,8 @@
+diff --git a/minix/drivers/storage/ramdisk/rc b/minix/drivers/storage/ramdisk/rc
+--- a/minix/drivers/storage/ramdisk/rc
++++ b/minix/drivers/storage/ramdisk/rc
+@@ -13,3 +13,3 @@
+-	if [ -e $ACPI -a -n "`sysenv acpi`" ]
++	if [ -e $ACPI ]
+ 	then
+ 		/bin/service -c up $ACPI

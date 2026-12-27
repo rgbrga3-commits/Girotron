@@ -1,0 +1,221 @@
+##### eolite_click 4549-4675
+static void eolite_click(struct app_window *window, int slot, int local_x,
+    int y, int content_y)
+{
+    int local_y = y - content_y;
+    int goto_top = eolite_goto_top(window);
+    eolite_item_t *item = eolite_selected_item(window, slot);
+
+    dirty = 1;
+    /*
+     * Barra de ferramentas: as zonas de clique saem da MESMA tabela que o
+     * desenho (eolite_toolbar_buttons) -- antes eram numeros escritos a mao e
+     * os rotulos com palavra inteira deixavam o rato a bater no vizinho.
+     */
+    if (local_y >= EOLITE_TOOLBAR_Y && local_y <= EOLITE_TOOLBAR_Y + 20) {
+        eolite_tbtn_t buttons[EOLITE_TBTN_MAX];
+        int count = eolite_toolbar_buttons(window, buttons, EOLITE_TBTN_MAX);
+        int index;
+
+        for (index = 0; index < count; index++) {
+            if (local_x < buttons[index].x ||
+                local_x > buttons[index].x + buttons[index].width)
+                continue;
+            switch (buttons[index].action) {
+            case EOLITE_TBTN_BACK:
+                eolite_go_up(window, slot);
+                break;
+            case EOLITE_TBTN_FORWARD:
+                window->eolite_needs_refresh = 1;
+                break;
+            case EOLITE_TBTN_UP:
+                eolite_go_up(window, slot);
+                break;
+            case EOLITE_TBTN_CUT:
+                if (item != NULL && strcmp(item->name, "..") != 0) {
+                    window->eolite_clipboard_cut = 1;
+                    eolite_copy_selected(window, item);
+                }
+                break;
+            case EOLITE_TBTN_COPY:
+                if (item != NULL && strcmp(item->name, "..") != 0) {
+                    window->eolite_clipboard_cut = 0;
+                    eolite_copy_selected(window, item);
+                }
+                break;
+            case EOLITE_TBTN_PASTE:
+                eolite_paste_run(window, slot);
+                break;
+            case EOLITE_TBTN_MKDIR:
+                eolite_begin_name(window, 3, "novo.txt");
+                break;
+            case EOLITE_TBTN_VIEW:
+                if (item != NULL && !eolite_item_is_directory(item) &&
+                    eolite_read_text(window, slot, item) >= 0) {
+                    snprintf(window->eolite_input,
+                        sizeof(window->eolite_input), "%s", item->name);
+                    window->eolite_input_length =
+                        (int)strlen(window->eolite_input);
+                    window->eolite_mode = EOLITE_MODE_PREVIEW;
+                }
+                break;
+            case EOLITE_TBTN_FIX:
+                /* CORRIGIR: scandisk/corrigir da unidade aberta. */
+                eolite_corrigir(window, slot);
+                break;
+            case EOLITE_TBTN_NAME:
+                eolite_begin_name(window, 4, window->eolite_dir);
+                break;
+            default:
+                break;
+            }
+            return;
+        }
+        return;
+    }
+    if (local_y >= goto_top - 3 &&
+        local_y < goto_top + 12 &&
+        local_x >= 98 && local_x < 148) {
+        int rows = eolite_goto_rows(window);
+        int max_scroll = eolite_source_count - rows;
+
+        if (max_scroll < 0)
+            max_scroll = 0;
+        if (local_x < 122 && window->eolite_source_scroll > 0)
+            window->eolite_source_scroll--;
+        else if (local_x >= 124 &&
+            window->eolite_source_scroll < max_scroll)
+            window->eolite_source_scroll++;
+        return;
+    }
+    if (local_y >= goto_top + 14 &&
+        local_y < goto_top + 14 + eolite_goto_rows(window) * 13) {
+        int row = (local_y - (goto_top + 14)) / 13;
+        int index = window->eolite_source_scroll + row;
+
+        if (index >= 0 && index < eolite_source_count) {
+            window->eolite_source = index;
+            window->eolite_focus = EOLITE_FOCUS_SOURCES;
+            eolite_depth[slot] = 0;
+            eolite_open_source(window, slot);
+            window->eolite_selected = 0;
+            window->eolite_scroll = 0;
+            window->eolite_needs_refresh = 1;
+        }
+        return;
+    }
+    if (local_x >= EOLITE_LIST_X && local_y >= goto_top + 14) {
+        int index = window->eolite_scroll +
+            (local_y - goto_top - 14) / 15;
+
+        if (index >= 0 && index < window->eolite_count) {
+            window->eolite_focus = EOLITE_FOCUS_LIST;
+            file_drag_open = index == window->eolite_selected;
+            window->eolite_selected = index;
+            file_drag_slot = slot;
+            file_drag_x = cursor_x;
+            file_drag_y = cursor_y;
+            file_drag_moved = 0;
+            eolite_keep_selection_visible(window);
+        }
+    }
+}
+
+static int eolite_minix_backend(const struct app_window *window)
+{
+    return eolite_sources[window->eolite_source].backend ==
+        EOLITE_BACKEND_MINIX;
+}
+##### eolite_edit_key 6869-6960
+static void eolite_edit_key(struct app_window *window, int slot, int code,
+    char ch)
+{
+    if (code == INPUT_KEY_F4) {
+        int result = eolite_write_text(window, slot, window->eolite_input,
+            window->eolite_text, window->eolite_text_length);
+
+        eolite_flush_volume(window, slot);
+        snprintf(window->eolite_message, sizeof(window->eolite_message),
+            "gravar %s: %d (%s)", window->eolite_input, result,
+            result < 0 ? eolite_error_text(result) : "gravado no disco");
+        window->eolite_mode = EOLITE_MODE_LIST;
+        window->eolite_needs_refresh = 1;
+        return;
+    }
+    if (code == INPUT_KEY_ENTER) {
+        if (window->eolite_text_length < EOLITE_TEXT_MAX - 1) {
+            window->eolite_text[window->eolite_text_length++] = '\n';
+            window->eolite_text[window->eolite_text_length] = '\0';
+        }
+        return;
+    }
+    if (code == INPUT_KEY_BACKSPACE) {
+        if (window->eolite_text_length > 0) {
+            window->eolite_text_length--;
+            window->eolite_text[window->eolite_text_length] = '\0';
+        }
+        return;
+    }
+    if (code == INPUT_KEY_SPACEBAR) {
+        if (window->eolite_text_length < EOLITE_TEXT_MAX - 1) {
+            window->eolite_text[window->eolite_text_length++] = ' ';
+            window->eolite_text[window->eolite_text_length] = '\0';
+        }
+        return;
+    }
+    if (code == INPUT_KEY_F11) {
+        /*
+         * Colar o clipboard (texto do console/sonda, ou o que F12 copiou de
+         * outro ficheiro) no ficheiro que esta a ser editado. No modo EDIT o
+         * F11 nao fazia nada -- era por isso que "colar dentro do ficheiro"
+         * falhava.
+         */
+        int fd = open(CONSOLE_CLIPBOARD_PATH, O_RDONLY);
+        char clip[EOLITE_COPY_BUFFER];
+        ssize_t got;
+
+        if (fd < 0) {
+            snprintf(window->eolite_message,
+                sizeof(window->eolite_message), "sem clipboard para colar");
+            return;
+        }
+        got = read(fd, clip, sizeof(clip));
+        close(fd);
+        if (got <= 0) {
+            snprintf(window->eolite_message,
+                sizeof(window->eolite_message),
+                got < 0 ? "erro ao ler o clipboard" : "clipboard vazio");
+            return;
+        }
+        {
+            int room = EOLITE_TEXT_MAX - 1 - window->eolite_text_length;
+            int copy = (int)got;
+
+            if (copy > room)
+                copy = room;
+            if (copy > 0) {
+                memcpy(window->eolite_text + window->eolite_text_length,
+                    clip, (size_t)copy);
+                window->eolite_text_length += copy;
+                window->eolite_text[window->eolite_text_length] = '\0';
+            }
+            snprintf(window->eolite_message,
+                sizeof(window->eolite_message), "colado %d bytes", copy);
+        }
+        return;
+    }
+    if (ch != '\0' && window->eolite_text_length < EOLITE_TEXT_MAX - 1) {
+        window->eolite_text[window->eolite_text_length++] = ch;
+        window->eolite_text[window->eolite_text_length] = '\0';
+    }
+}
+
+/* --------------------- Volumes, listagem e ficheiros --------------------- */
+
+/* ------------------- Teclado (modo lista e encaminhamento) --------------- */
+
+static void eolite_list_key(struct app_window *window, int slot, int code,
+    char ch)
+{
+    eolite_item_t *item = eolite_selected_item(window, slot);
+

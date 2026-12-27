@@ -1,0 +1,182 @@
+== 0) normalizar CR dos fontes editados ==
+== 1) reconstruir o desktop, o girotron_llm e o monitor de boot ==
+#   compile  girotron/girotron.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC -I/root/minix-src/minix/commands/girotron/../../servers/pm  --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/minix/commands/girotron/girotron.c
+#   compile  girotron/girotron_ipc_client.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC -I/root/minix-src/minix/commands/girotron/../../servers/pm  --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/minix/commands/girotron/girotron_ipc_client.c
+#   compile  girotron/girotron_desktop.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC -I/root/minix-src/minix/commands/girotron/../../servers/pm  --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/minix/commands/girotron/girotron_desktop.c
+#   compile  girotron/girotron_fat.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC -I/root/minix-src/minix/commands/girotron/../../servers/pm  --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/minix/commands/girotron/girotron_fat.c
+#   compile  girotron/girotron_ntfs.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC -I/root/minix-src/minix/commands/girotron/../../servers/pm  --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/minix/commands/girotron/girotron_ntfs.c
+#   compile  girotron/girotron_http.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC -I/root/minix-src/minix/commands/girotron/../../servers/pm  --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/minix/commands/girotron/girotron_http.c
+#   compile  girotron/girotron_inflate.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC -I/root/minix-src/minix/commands/girotron/../../servers/pm  --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/minix/commands/girotron/girotron_inflate.c
+#   compile  girotron/girotron_tar.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC -I/root/minix-src/minix/commands/girotron/../../servers/pm  --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/minix/commands/girotron/girotron_tar.c
+#   compile  girotron/girotron_pkg.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC -I/root/minix-src/minix/commands/girotron/../../servers/pm  --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/minix/commands/girotron/girotron_pkg.c
+#   compile  girotron/girotron_assoc.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC -I/root/minix-src/minix/commands/girotron/../../servers/pm  --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/minix/commands/girotron/girotron_assoc.c
+#      link  girotron/girotron
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc    --sysroot=/root/obj.i386/destdir.i386 -L /root/obj.i386/destdir.i386/usr/lib   -static  -o girotron  girotron.o girotron_ipc_client.o girotron_desktop.o girotron_fat.o girotron_ntfs.o girotron_http.o girotron_inflate.o girotron_tar.o girotron_pkg.o girotron_assoc.o  -lsys -lasyn -lterminfo    
+#   install  /root/obj.i386/destdir.i386/usr/bin/girotron
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-install -U -M /root/obj.i386/destdir.i386/METALOG -D /root/obj.i386/destdir.i386 -h sha256 -N /root/minix-src/etc -c -p -r -o root -g operator -m 755   girotron /root/obj.i386/destdir.i386/usr/bin/girotron
+-rwxr-xr-x 1 root root 770788 Dec 22 14:09 /root/obj.i386/destdir.i386/usr/bin/girotron
+c4b03f24dc8af2892845db9d31e63edf4cd8c658d8682d0a96a5c7f80fc65a2c  /root/obj.i386/destdir.i386/usr/bin/girotron
+#   compile  girotron_llm/girotron_llm_main.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -I. -DGIROTRON_LLM_FAT  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_llm_main.c
+#   compile  girotron_llm/girotron_llm_client.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -I. -DGIROTRON_LLM_FAT  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_llm_client.c
+#   compile  girotron_llm/girotron_fat.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -I. -DGIROTRON_LLM_FAT  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_fat.c
+#      link  girotron_llm/girotron_llm
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc    --sysroot=/root/obj.i386/destdir.i386 -L /root/obj.i386/destdir.i386/usr/lib   -static  -o girotron_llm  girotron_llm_main.o girotron_llm_client.o girotron_fat.o  -lm -lasyn -lterminfo    
+#   install  /root/obj.i386/destdir.i386/usr/bin/girotron_llm
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-install -U -M /root/obj.i386/destdir.i386/METALOG -D /root/obj.i386/destdir.i386 -h sha256 -N /root/minix-src/etc -c -p -r -o root -g operator -m 755   girotron_llm /root/obj.i386/destdir.i386/usr/bin/girotron_llm
+== binario ==
+-rwxr-xr-x 1 root root 277067 Dec 22 14:09 /root/obj.i386/destdir.i386/usr/bin/girotron_llm
+1bc8a5323c2224856c57f5f3e060cdc657967a7c2ae315ff53c1c9a1ef7cf252  /root/obj.i386/destdir.i386/usr/bin/girotron_llm
+== normalizar CR e sincronizar fontes do monitor ==
+== compilar stand (mbr boot bootxx cdboot) ==
+`libsa.a' is up to date.
+#      link  bootxx_ffsv1/bootxx_ffsv1
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -o bootxx_ffsv1.sym  --sysroot=/root/obj.i386/destdir.i386 -nostdlib -Wl,-N -Wl,-e,start -L /root/obj.i386/destdir.i386/usr/lib -Wl,--section-start=.text=0x1000  -T /root/minix-src/sys/arch/i386/stand/bootxx/bootxx_ffsv1/../../../../../arch/i386/conf/stand.ldscript -Wl,-Map,bootxx_ffsv1.map -Wl,-cref pbr.o label.o bootxx.o boot1.o /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_ffsv1/lib/i386/libi386.a /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_ffsv1/lib/sa/libsa.a /root/obj.i386/destdir.i386/usr/lib/libminc.a /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_ffsv1/lib/i386/libi386.a /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_ffsv1/lib/sa/libsa.a
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-objcopy -O binary bootxx_ffsv1.sym bootxx_ffsv1
+bootxx_ffsv1 size 6488, 1192 free
+all ===> bootxx/bootxx_minixfs3
+making sure the i386 library is up to date...
+#   compile  lib/vbe.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -Wall -Wmissing-prototypes -Wstrict-prototypes -Os -ffreestanding -fomit-frame-pointer -fno-unwind-tables -std=gnu99 -Werror  -march=i386 -mtune=i386 -I/root/minix-src/sys/arch/i386/stand/lib/../../../../lib/libsa -DBOOT_FROM_MINIXFS3 -DTERSE_ERROR -DMINIX3_FIRST_SUBP_OFFSET=32 --sysroot=/root/obj.i386/destdir.i386 -DBOOTXX -I /root/minix-src/sys/arch/i386/stand/bootxx/bootxx_minixfs3/../../lib -I /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_minixfs3 -DBOOTXX_SECTORS=15 -DPRIMARY_LOAD_ADDRESS=0x1000 -DSECONDARY_LOAD_ADDRESS=0x10000 -DXXfs_open=minixfs3_open -DXXfs_close=minixfs3_close -DXXfs_read=minixfs3_read -DXXfs_stat=minixfs3_stat -DFS=minixfs3 -DNO_LBA_CHECK -DEPIA_HACK -nostdinc -D_STANDALONE -I/root/minix-src/sys/arch/i386/stand/bootxx/bootxx_minixfs3/../../../../.. -DLIBSA_SINGLE_FILESYSTEM=xxfs -DLIBSA_NO_TWIDDLE -DLIBSA_NO_FD_CHECKING -DLIBSA_NO_RAW_ACCESS -DLIBSA_NO_FS_WRITE -DLIBSA_NO_FS_SEEK -DLIBSA_SINGLE_DEVICE=blkdev -DLIBKERN_OPTIMISE_SPACE -D"blkdevioctl(x,y,z)=EINVAL" -D"blkdevclose(f)=0" -D"devopen(f,n,fl)=(*(fl)=(void *)n,0)" -DLIBSA_NO_DISKLABEL_MSGS   --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/sys/arch/i386/stand/lib/vbe.c -o vbe.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-objcopy -x vbe.o
+#   compile  lib/biosnextboot.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -march=i386 -mtune=i386  -I/root/minix-src/sys/arch/i386/stand/lib/../../../../lib/libsa -DBOOT_FROM_MINIXFS3 -DTERSE_ERROR -DMINIX3_FIRST_SUBP_OFFSET=32 --sysroot=/root/obj.i386/destdir.i386 -DBOOTXX -I /root/minix-src/sys/arch/i386/stand/bootxx/bootxx_minixfs3/../../lib -I /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_minixfs3 -DBOOTXX_SECTORS=15 -DPRIMARY_LOAD_ADDRESS=0x1000 -DSECONDARY_LOAD_ADDRESS=0x10000 -DXXfs_open=minixfs3_open -DXXfs_close=minixfs3_close -DXXfs_read=minixfs3_read -DXXfs_stat=minixfs3_stat -DFS=minixfs3 -DNO_LBA_CHECK -DEPIA_HACK -nostdinc -D_STANDALONE -I/root/minix-src/sys/arch/i386/stand/bootxx/bootxx_minixfs3/../../../../.. -DLIBSA_SINGLE_FILESYSTEM=xxfs -DLIBSA_NO_TWIDDLE -DLIBSA_NO_FD_CHECKING -DLIBSA_NO_RAW_ACCESS -DLIBSA_NO_FS_WRITE -DLIBSA_NO_FS_SEEK -DLIBSA_SINGLE_DEVICE=blkdev -DLIBKERN_OPTIMISE_SPACE -D"blkdevioctl(x,y,z)=EINVAL" -D"blkdevclose(f)=0" -D"devopen(f,n,fl)=(*(fl)=(void *)n,0)" -DLIBSA_NO_DISKLABEL_MSGS   --sysroot=/root/obj.i386/destdir.i386   -c    /root/minix-src/sys/arch/i386/stand/lib/biosnextboot.S -o biosnextboot.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-objcopy -x biosnextboot.o
+#     build  lib/libi386.a
+rm -f libi386.a
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-ar crsD libi386.a `NM=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-nm NM=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-nm MKTEMP=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nbmktemp /root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nblorder pcio.o conio.o comio.o comio_direct.o biosvideomode.o getsecs.o biosgetrtc.o biosdelay.o biosreboot.o gatea20.o biosmem.o getextmemx.o biosmemx.o printmemlist.o pread.o menuutils.o parseutils.o bootinfo.o bootinfo_biosgeom.o bootinfo_memmap.o startprog.o multiboot.o biosgetsystime.o cpufunc.o bootmenu.o realprot.o message.o message32.o dump_eax.o pvcopy.o putstr.o putstr32.o rasops.o vbe.o biosvbe.o girotron_keysim.o biosnextboot.o biosdisk.o biosdisk_ll.o bios_disk.o diskbuf.o biosmca.o biosmemps2.o | /root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nbtsort -q`
+making sure the sa library is up to date...
+`libsa.a' is up to date.
+#      link  bootxx_minixfs3/bootxx_minixfs3
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -o bootxx_minixfs3.sym  --sysroot=/root/obj.i386/destdir.i386 -nostdlib -Wl,-N -Wl,-e,start -L /root/obj.i386/destdir.i386/usr/lib -Wl,--section-start=.text=0x1000  -T /root/minix-src/sys/arch/i386/stand/bootxx/bootxx_minixfs3/../../../../../arch/i386/conf/stand.ldscript -Wl,-Map,bootxx_minixfs3.map -Wl,-cref pbr.o label.o bootxx.o boot1.o /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_minixfs3/lib/i386/libi386.a /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_minixfs3/lib/sa/libsa.a /root/obj.i386/destdir.i386/usr/lib/libminc.a /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_minixfs3/lib/i386/libi386.a /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_minixfs3/lib/sa/libsa.a
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-objcopy -O binary bootxx_minixfs3.sym bootxx_minixfs3
+bootxx_minixfs3 size 6780, 900 free
+all ===> bootxx/bootxx_ext2fs
+making sure the i386 library is up to date...
+#   compile  lib/vbe.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -Wall -Wmissing-prototypes -Wstrict-prototypes -Os -ffreestanding -fomit-frame-pointer -fno-unwind-tables -std=gnu99 -Werror  -march=i386 -mtune=i386 -I/root/minix-src/sys/arch/i386/stand/lib/../../../../lib/libsa --sysroot=/root/obj.i386/destdir.i386 -DBOOTXX -I /root/minix-src/sys/arch/i386/stand/bootxx/bootxx_ext2fs/../../lib -I /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_ext2fs -DBOOTXX_SECTORS=15 -DPRIMARY_LOAD_ADDRESS=0x1000 -DSECONDARY_LOAD_ADDRESS=0x10000 -DXXfs_open=ext2fs_open -DXXfs_close=ext2fs_close -DXXfs_read=ext2fs_read -DXXfs_stat=ext2fs_stat -DFS=ext2fs -DNO_LBA_CHECK -DEPIA_HACK -nostdinc -D_STANDALONE -I/root/minix-src/sys/arch/i386/stand/bootxx/bootxx_ext2fs/../../../../.. -DLIBSA_SINGLE_FILESYSTEM=xxfs -DLIBSA_NO_TWIDDLE -DLIBSA_NO_FD_CHECKING -DLIBSA_NO_RAW_ACCESS -DLIBSA_NO_FS_WRITE -DLIBSA_NO_FS_SEEK -DLIBSA_SINGLE_DEVICE=blkdev -DLIBKERN_OPTIMISE_SPACE -D"blkdevioctl(x,y,z)=EINVAL" -D"blkdevclose(f)=0" -D"devopen(f,n,fl)=(*(fl)=(void *)n,0)" -DLIBSA_NO_DISKLABEL_MSGS   --sysroot=/root/obj.i386/destdir.i386  -c    /root/minix-src/sys/arch/i386/stand/lib/vbe.c -o vbe.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-objcopy -x vbe.o
+#   compile  lib/biosnextboot.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -march=i386 -mtune=i386  -I/root/minix-src/sys/arch/i386/stand/lib/../../../../lib/libsa --sysroot=/root/obj.i386/destdir.i386 -DBOOTXX -I /root/minix-src/sys/arch/i386/stand/bootxx/bootxx_ext2fs/../../lib -I /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_ext2fs -DBOOTXX_SECTORS=15 -DPRIMARY_LOAD_ADDRESS=0x1000 -DSECONDARY_LOAD_ADDRESS=0x10000 -DXXfs_open=ext2fs_open -DXXfs_close=ext2fs_close -DXXfs_read=ext2fs_read -DXXfs_stat=ext2fs_stat -DFS=ext2fs -DNO_LBA_CHECK -DEPIA_HACK -nostdinc -D_STANDALONE -I/root/minix-src/sys/arch/i386/stand/bootxx/bootxx_ext2fs/../../../../.. -DLIBSA_SINGLE_FILESYSTEM=xxfs -DLIBSA_NO_TWIDDLE -DLIBSA_NO_FD_CHECKING -DLIBSA_NO_RAW_ACCESS -DLIBSA_NO_FS_WRITE -DLIBSA_NO_FS_SEEK -DLIBSA_SINGLE_DEVICE=blkdev -DLIBKERN_OPTIMISE_SPACE -D"blkdevioctl(x,y,z)=EINVAL" -D"blkdevclose(f)=0" -D"devopen(f,n,fl)=(*(fl)=(void *)n,0)" -DLIBSA_NO_DISKLABEL_MSGS   --sysroot=/root/obj.i386/destdir.i386   -c    /root/minix-src/sys/arch/i386/stand/lib/biosnextboot.S -o biosnextboot.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-objcopy -x biosnextboot.o
+#     build  lib/libi386.a
+rm -f libi386.a
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-ar crsD libi386.a `NM=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-nm NM=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-nm MKTEMP=/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nbmktemp /root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nblorder pcio.o conio.o comio.o comio_direct.o biosvideomode.o getsecs.o biosgetrtc.o biosdelay.o biosreboot.o gatea20.o biosmem.o getextmemx.o biosmemx.o printmemlist.o pread.o menuutils.o parseutils.o bootinfo.o bootinfo_biosgeom.o bootinfo_memmap.o startprog.o multiboot.o biosgetsystime.o cpufunc.o bootmenu.o realprot.o message.o message32.o dump_eax.o pvcopy.o putstr.o putstr32.o rasops.o vbe.o biosvbe.o girotron_keysim.o biosnextboot.o biosdisk.o biosdisk_ll.o bios_disk.o diskbuf.o biosmca.o biosmemps2.o | /root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/nbtsort -q`
+making sure the sa library is up to date...
+`libsa.a' is up to date.
+#      link  bootxx_ext2fs/bootxx_ext2fs
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -o bootxx_ext2fs.sym  --sysroot=/root/obj.i386/destdir.i386 -nostdlib -Wl,-N -Wl,-e,start -L /root/obj.i386/destdir.i386/usr/lib -Wl,--section-start=.text=0x1000  -T /root/minix-src/sys/arch/i386/stand/bootxx/bootxx_ext2fs/../../../../../arch/i386/conf/stand.ldscript -Wl,-Map,bootxx_ext2fs.map -Wl,-cref pbr.o label.o bootxx.o boot1.o /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_ext2fs/lib/i386/libi386.a /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_ext2fs/lib/sa/libsa.a /root/obj.i386/destdir.i386/usr/lib/libminc.a /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_ext2fs/lib/i386/libi386.a /root/obj.i386/sys/arch/i386/stand/bootxx/bootxx_ext2fs/lib/sa/libsa.a
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-objcopy -O binary bootxx_ext2fs.sym bootxx_ext2fs
+bootxx_ext2fs size 6912, 768 free
+all ===> cdboot
+== localizar o monitor (biosboot) ==
+ls: cannot access '/root/obj.i386/sys/arch/i386/stand/boot/biosboot/biosboot': No such file or directory
+total 484
+-rw-r--r-- 1 root root    319 Nov  8 14:40 biosboot.d
+-rw-r--r-- 1 root root   1240 Nov  8 14:41 biosboot.o
+-rw-r--r-- 1 root root   3410 Nov  8 14:40 boot2.d
+-rw-r--r-- 1 root root  13636 Dec 22 14:09 boot2.o
+-rwxr-xr-x 1 root root 101740 Dec 22 14:09 boot_monitor
+-rw-r--r-- 1 root root 201418 Dec 22 14:09 boot_monitor.map
+-rwxr-xr-x 1 root root 114541 Dec 22 14:09 boot_monitor.syms
+-rw-r--r-- 1 root root   2644 Nov  8 14:40 conf.d
+-rw-r--r-- 1 root root   3480 Nov  8 14:41 conf.o
+/root/obj.i386/sys/arch/i386/stand/boot/biosboot/biosboot.d
+/root/obj.i386/sys/arch/i386/stand/boot/biosboot/biosboot.o
+== 2) camada llama2 sobre a base que arranca ==
+== extrair ramroot da imagem base ==
+== substituir usr/bin/girotron (Eolita novo) ==
+usr/bin/girotron: inode 891 tamanho 678000 -> novo 770788
+verificado: 770788 bytes iguais no ramroot de saida
+escrito: /tmp/llama-root-e.mfs
+== adicionar /usr/bin/girotron_llm ==
+adicionado: usr/bin/girotron_llm (inode novo, 277067 bytes, modo 755)
+escrito: /tmp/llama-root-llm.mfs
+== adicionar /usr/bin/sonda ==
+adicionado: usr/bin/sonda (inode novo, 204750 bytes, modo 755)
+escrito: /tmp/llama-root-sonda.mfs
+== adicionar /usr/bin/girotron_pkgin ==
+adicionado: usr/bin/girotron_pkgin (inode novo, 379345 bytes, modo 755)
+escrito: /tmp/llama-root-pkgin.mfs
+== adicionar /usr/bin/pkgin (alias) ==
+adicionado: usr/bin/pkgin (inode novo, 379345 bytes, modo 755)
+escrito: /tmp/llama-root-pkgin2.mfs
+== embutir tokenizer.bin (/usr/bin/tokenizer.bin) ==
+adicionado: usr/bin/tokenizer.bin (inode novo, 433869 bytes, modo 644)
+escrito: /tmp/llama-root-tok.mfs
+== actualizar usr/etc/rc.local (sem hdaudio no boot, sem net_auto) ==
+usr/etc/rc.local: inode 1122 tamanho 109963 -> novo 108945
+verificado: 108945 bytes iguais no ramroot de saida
+escrito: /tmp/llama-root-rc.mfs
+== actualizar etc/girotron-netinit (rede a pedido) ==
+etc/girotron-netinit: inode 663 tamanho 12069 -> novo 20690
+verificado: 20690 bytes iguais no ramroot de saida
+escrito: /tmp/llama-root-net.mfs
+== actualizar etc/girotron-devmand-run (estado por tmp+rename) ==
+etc/girotron-devmand-run: inode 665 tamanho 698 -> novo 2821
+verificado: 2821 bytes iguais no ramroot de saida
+escrito: /tmp/llama-root-devrun.mfs
+== actualizar service/hdaudio (HDA/AMD, a pedido) ==
+service/hdaudio: inode 697 tamanho 76383 -> novo 78738
+verificado: 78738 bytes iguais no ramroot de saida
+escrito: /tmp/llama-root-hda.mfs
+== actualizar service/usbd (rasto por transferencia so' uma vez) ==
+service/usbd: inode 747 tamanho 197350 -> novo 197418
+verificado: 197418 bytes iguais no ramroot de saida
+escrito: /tmp/llama-root-usbd.mfs
+== actualizar service/e1000 (libsys GET_CPUINFO corrigido) ==
+service/e1000: inode 702 tamanho 62300 -> novo 62330
+verificado: 62330 bytes iguais no ramroot de saida
+escrito: /tmp/llama-root-e1000.mfs
+== actualizar service/rtl8169 (libsys GET_CPUINFO corrigido) ==
+service/rtl8169: inode 738 tamanho 67564 -> novo 67564
+verificado: 67564 bytes iguais no ramroot de saida
+escrito: /tmp/llama-root-rtl8169.mfs
+== substituir o modulo de memoria e gravar a imagem ==
+RAM-root atual: 335544320 bytes descomprimidos, 77490616 comprimidos, espaco 84976720 bytes
+  nivel 9: cabeca+fluxo = 78354554 bytes (cabe)
+verificado: 335544320 bytes descomprimidos iguais (sha256 c8f58dd44bfc5f06)
+escrito: /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/downloads/girotron-15b-llama2-final.img
+imagem: /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/downloads/girotron-15b-llama2-final.img
+9fde8ad361ca4c2c304c85b6a03f3c38743bd6ebd28cc78b22f6129779b92fae  /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/downloads/girotron-15b-llama2-final.img
+== 3) menu 1..7 ==
+novo BOOT.CFG: 1785 bytes (era 2044)
+saida: downloads/girotron-15b-llama2-final-menu7.img
+== 3b) monitor de boot com nextboot (modulo BOOT) ==
+replace_girotron_ramroot: mod06_memory preserved
+replace_girotron_ramroot: BIOS boot monitor replaced at ISO LBA 107198 (101740 bytes)
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+Preserved mod06_memory at ISO LBA 53670 (85056328 bytes)
+HDC partition LBAs 430080-561151; boot-log partition LBAs 561152-577535
+Boot menu Build ID: 20261202-5cab9c81
+Output: downloads/girotron-15b-llama2-final-menu7-BOOT.img
+SHA-256: 4298428237cd6ccae61bdab091b41af1e75a110a096f3cddcc84fd118ad7db2c
+== 4) modelo na FAT dentro da imagem ==
+== construir FAT32 (96 MiB) com o modelo ==
+ Volume in drive : is GIROLLM    
+ Volume Serial Number is FCF0-94A1
+Directory for ::/
+
+TINYCH~1 BIN  60816028 2026-12-22  14:13  TinyChat15M.bin
+TOKENI~1 BIN    433869 2026-12-22  14:13  tokenizer.bin
+        2 files          61 249 897 bytes
+                         37 846 528 bytes free
+
+== anexar a FAT32 ao fim da imagem e marcar o MBR ==
+FAT32 (0x0C) na entrada 3 do MBR: start_lba=577536 sectors=196608 (96 MiB)
+== imagem final ==
+-rwxrwxrwx 1 root root 396361728 Dec 22 14:13 /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/downloads/girotron-15b-llama2-final-menu7-model.img
+665c4bfe539eb905e913e7a8694bcc1d06d4db59a4e60b62a35f3bcf5ad1dcd9  /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/downloads/girotron-15b-llama2-final-menu7-model.img
+== FIM ==

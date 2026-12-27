@@ -1,0 +1,22 @@
+diff --git a/minix/fs/mfs/read.c b/minix/fs/mfs/read.c
+--- a/minix/fs/mfs/read.c
++++ b/minix/fs/mfs/read.c
+@@ -165,6 +165,20 @@ fs_breadwrite(void)
+   /* Get the values from the request message */ 
+   rw_flag = (fs_m_in.m_type == REQ_BREAD ? READING : WRITING);
+   gid = fs_m_in.m_vfs_fs_breadwrite.grant;
+   position = fs_m_in.m_vfs_fs_breadwrite.seek_pos;
+   nrbytes = fs_m_in.m_vfs_fs_breadwrite.nbytes;
++  if (access("/etc/girotron-usb-io-test", F_OK) == 0) {
++	static const char read_message[] = "MFS: block read request\n";
++	static const char write_message[] = "MFS: block write request\n";
++	const char *message = rw_flag == READING ?
++		read_message : write_message;
++	int fd = open("/dev/tty00", O_WRONLY);
++	if (fd >= 0) {
++		(void) write(fd, message, strlen(message));
++		close(fd);
++	}
++  }
+   
+   block_size = get_block_size(target_dev);

@@ -1,0 +1,50 @@
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -52,6 +52,7 @@
+ #define XHCI_STS_EVENT_INTERRUPT	(1u << 3)
+ #define XHCI_STS_PORT_CHANGE		(1u << 4)
+ #define XHCI_STS_CONTROLLER_NOT_READY	(1u << 11)
++#define XHCI_STS_HOST_CONTROLLER_ERROR	(1u << 12)
+ 
+ #define XHCI_PORT_CCS			(1u << 0)
+ #define XHCI_PORT_PED			(1u << 1)
+@@ -253,8 +254,8 @@
+ xhci_write64(struct xhci_controller *controller, unsigned int offset,
+ 	uint64_t value)
+ {
+-	xhci_write(controller, offset + 4, (uint32_t)(value >> 32));
+ 	xhci_write(controller, offset, (uint32_t)value);
++	xhci_write(controller, offset + 4, (uint32_t)(value >> 32));
+ }
+ 
+ static void *
+@@ -386,6 +387,7 @@
+ 	clock_t start_tick;
+ 	clock_t current_tick;
+ 	uint64_t timeout_ticks;
++	uint32_t controller_status;
+ 	int success;
+ 	int tick_error;
+ 
+@@ -441,12 +443,17 @@
+ 	if (!success) {
+ 		USB_MSG("xHCI: command timed out (type %u)",
+ 			(control >> 10) & 0x3fu);
++		controller_status = xhci_read(controller, controller->operational +
++			XHCI_OP_USBSTS);
++		if (controller_status & XHCI_STS_HOST_CONTROLLER_ERROR)
++			USB_MSG("xHCI: host controller error (HCE) is set");
++		if (controller_status & XHCI_STS_CONTROLLER_NOT_READY)
++			USB_MSG("xHCI: controller-not-ready (CNR) is set");
+ 		USB_MSG("xHCI: CRCR=%08x:%08x USBSTS=%08x ERDP=%08x:%08x",
+ 			xhci_read(controller, controller->operational +
+ 			XHCI_OP_CRCR + 4),
+ 			xhci_read(controller, controller->operational +
+ 			XHCI_OP_CRCR),
+-			xhci_read(controller, controller->operational +
+-			XHCI_OP_USBSTS),
++			controller_status,
+ 			xhci_read(controller, controller->runtime +
+ 			XHCI_RT_IR0 + XHCI_RT_ERDP + 4),
+ 			xhci_read(controller, controller->runtime +

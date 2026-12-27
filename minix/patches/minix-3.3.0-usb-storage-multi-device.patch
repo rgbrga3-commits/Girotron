@@ -1,0 +1,199 @@
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.h b/minix/drivers/usb/usb_storage/usb_storage.h
+--- a/minix/drivers/usb/usb_storage/usb_storage.h
++++ b/minix/drivers/usb/usb_storage/usb_storage.h
+@@ -12,7 +12,7 @@
+ /* Number of handled peripherals (USB devices) */
+-#define MAX_PERIPHS			(1)
++#define MAX_PERIPHS			(2)
+ /* Number of handled disks per driver */
+ #define MAX_DRIVES			(4)
+ /* 4 partitions per disk */
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.c b/minix/drivers/usb/usb_storage/usb_storage.c
+--- a/minix/drivers/usb/usb_storage/usb_storage.c
++++ b/minix/drivers/usb/usb_storage/usb_storage.c
+@@ -125,7 +125,7 @@ static struct ddekit_usb_driver mass_storage_driver = {
+ };
+ 
+ /* Instance of global driver information */
+-mass_storage_state driver_state;
++static mass_storage_state driver_state;
+ 
+ /* Tags used to pair CBW and CSW for bulk communication
+  * With this we can check if SCSI reply was meant for SCSI request */
+@@ -1425,6 +1425,8 @@ mass_storage_part(devminor_t minor)
+ {
+ 	unsigned long sel_drive;
+ 	unsigned long sel_device;
++	unsigned long periph_index;
++	unsigned long drive_index;
+ 
+ 	MASS_DEBUG_DUMP;
+ 
+@@ -1442,27 +1444,26 @@ mass_storage_part(devminor_t minor)
+ 		sel_drive = minor / DEV_PER_DRIVE;
+ 		sel_device = minor % DEV_PER_DRIVE;
+ 
+ 		/* Only valid minors */
+-		if (sel_drive < MAX_DRIVES) {
+-			/* Associate minor (device/partition)
+-			 * with peripheral number */
+-			/* TODO:PERIPH
+-			 * Proper peripheral selection based
+-			 * on minor should be here: */
+-			driver_state.cur_periph = &driver_state.periph[0];
+-
+-			/* Select drive entry for opening count etc. */
+-			driver_state.cur_drive =
+-				&(driver_state.cur_periph->drives[sel_drive]);
+-
+-			/* Select device entry for given device file */
+-			/* Device 0 means entire drive.
+-			 * Devices 1,2,3,4 mean partitions 0,1,2,3 */
+-			if (0 == sel_device)
+-				driver_state.cur_device =
+-					&(driver_state.cur_drive->disk);
+-			else
+-				driver_state.cur_device =
+-					&(driver_state.cur_drive->part
+-								[sel_device-1]);
++		if (sel_drive < MAX_PERIPHS * MAX_DRIVES) {
++			periph_index = sel_drive / MAX_DRIVES;
++			drive_index = sel_drive % MAX_DRIVES;
++			driver_state.cur_periph =
++				&driver_state.periph[periph_index];
++			if (driver_state.cur_periph->dev != NULL) {
++				driver_state.cur_drive =
++					&driver_state.cur_periph->drives[drive_index];
++
++				/* Device 0 is the whole drive; 1..4 are partitions. */
++				if (sel_device == 0)
++					driver_state.cur_device =
++						&driver_state.cur_drive->disk;
++				else if (sel_device <= PART_PER_DISK)
++					driver_state.cur_device =
++						&driver_state.cur_drive->part[sel_device - 1];
++			}
+ 		}
+ 
+ 	} else {
+@@ -1477,25 +1478,19 @@ mass_storage_part(devminor_t minor)
+ 		sel_device = minor % SUBPART_PER_DISK;
+ 
+ 		/* Only valid minors */
+-		if (sel_drive < MAX_DRIVES) {
+-			/* Leave in case of ridiculously high number */
+-			if (minor < SUBPART_PER_DISK) {
+-				/* Associate minor (device/partition)
+-				 * with peripheral number */
+-				/* TODO:PERIPH
+-				 * Proper peripheral selection based
+-				 * on minor should be here: */
+-				driver_state.cur_periph =
+-						&driver_state.periph[0];
+-
+-				/* Select drive entry for opening count etc. */
+-				driver_state.cur_drive =
+-					&(driver_state.cur_periph->drives
+-								[sel_drive]);
+-				/* Select device entry for given
+-				 * sub-partition device file */
+-				driver_state.cur_device =
+-					&(driver_state.cur_drive->subpart
+-								[sel_device]);
++		if (sel_drive < MAX_PERIPHS * MAX_DRIVES) {
++			periph_index = sel_drive / MAX_DRIVES;
++			drive_index = sel_drive % MAX_DRIVES;
++			driver_state.cur_periph =
++				&driver_state.periph[periph_index];
++			if (driver_state.cur_periph->dev != NULL) {
++				driver_state.cur_drive =
++					&driver_state.cur_periph->drives[drive_index];
++				driver_state.cur_device =
++					&driver_state.cur_drive->subpart[sel_device];
+ 			}
+ 		}
+ 	}
+@@ -1580,40 +1575,53 @@ usb_driver_connect(struct ddekit_usb_dev * dev,
+ 		unsigned int interfaces)
+ {
++	mass_storage_periph *periph;
++	unsigned int i;
++
+ 	MASS_DEBUG_DUMP;
+ 
+-	/* TODO:PERIPH
+-	 * Some sort of more complex peripheral assignment should be here */
+-	driver_state.cur_periph = &driver_state.periph[0];
+-
+-	if (NULL != driver_state.cur_periph->dev)
+-		panic("Only one peripheral can be connected!");
+-
+-	/* Hold host information for future use */
+-	driver_state.cur_periph->dev = dev;
+-	driver_state.cur_periph->interfaces = interfaces;
+-	driver_state.cur_periph->ep_in.ep_num = URB_INVALID_EP;
+-	driver_state.cur_periph->ep_out.ep_num = URB_INVALID_EP;
++	for (i = 0; i < MAX_PERIPHS; i++) {
++		periph = &driver_state.periph[i];
++		if (periph->dev == dev) {
++			periph->interfaces |= interfaces;
++			return;
++		}
++	}
++
++	for (i = 0; i < MAX_PERIPHS; i++) {
++		periph = &driver_state.periph[i];
++		if (periph->dev != NULL)
++			continue;
++
++		memset(periph->drives, 0, sizeof(periph->drives));
++		periph->dev = dev;
++		periph->interfaces = interfaces;
++		periph->ep_in.ep_num = URB_INVALID_EP;
++		periph->ep_out.ep_num = URB_INVALID_EP;
++		MASS_MSG("USB storage peripheral slot %u connected", i);
++		return;
++	}
++
++	MASS_MSG("No free USB storage peripheral slot");
+ }
+ 
+ 
+ /*===========================================================================*
+  *    usb_driver_disconnect                                                  *
+  *===========================================================================*/
+ static void
+-usb_driver_disconnect(struct ddekit_usb_dev * UNUSED(dev))
++usb_driver_disconnect(struct ddekit_usb_dev * dev)
+ {
++	mass_storage_periph *periph;
++	unsigned int i;
++
+ 	MASS_DEBUG_DUMP;
+ 
+-	/* TODO:PERIPH
+-	 * Some sort of peripheral discard should be here */
+-	driver_state.cur_periph = &driver_state.periph[0];
+-
+-	assert(NULL != driver_state.cur_periph->dev);
+-
+-	/* Clear */
+-	driver_state.cur_periph->dev = NULL;
+-	driver_state.cur_periph->interfaces = 0;
+-	driver_state.cur_periph->ep_in.ep_num = URB_INVALID_EP;
+-	driver_state.cur_periph->ep_out.ep_num = URB_INVALID_EP;
++	for (i = 0; i < MAX_PERIPHS; i++) {
++		periph = &driver_state.periph[i];
++		if (periph->dev != dev)
++			continue;
++
++		periph->dev = NULL;
++		periph->interfaces = 0;
++		periph->ep_in.ep_num = URB_INVALID_EP;
++		periph->ep_out.ep_num = URB_INVALID_EP;
++		MASS_MSG("USB storage peripheral slot %u disconnected", i);
++		return;
++	}
++
++	MASS_MSG("Disconnect for unknown USB storage peripheral");
+ }

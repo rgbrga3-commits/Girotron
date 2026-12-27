@@ -1,0 +1,31 @@
+diff --git a/minix/fs/mfs/main.c b/minix/fs/mfs/main.c
+--- a/minix/fs/mfs/main.c
++++ b/minix/fs/mfs/main.c
+@@ -32,5 +32,6 @@ int main(int argc, char *argv[])
+   int error = OK, ind, transid;
+   static unsigned int girotron_eperm_reports;
++  static unsigned int girotron_vfs_reports;
+ 
+   /* SEF local startup. */
+   env_setargs(argc, argv);
+@@ -53,6 +54,9 @@ int main(int argc, char *argv[])
+ 		req_nr = fs_m_in.m_type;
+ 	}
+ 	ind = req_nr - FS_BASE;
++	if (src == VFS_PROC_NR && girotron_vfs_reports < 1024)
++		printf("MFS_VFS_BEGIN: seq=%u type=%d\n",
++			girotron_vfs_reports, req_nr);
+ 
+ 	if (ind < 0 || ind >= NREQS) {
+ 		printf("MFS: bad request %d from %d\n", req_nr, src);
+@@ -78,5 +82,10 @@ int main(int argc, char *argv[])
+ 	}
+ 
+ 	fs_m_out.m_type = error; 
++	if (src == VFS_PROC_NR && girotron_vfs_reports < 1024) {
++		printf("MFS_VFS_END: seq=%u type=%d error=%d\n",
++			girotron_vfs_reports, req_nr, error);
++		girotron_vfs_reports++;
++	}
+ 	if (IS_VFS_FS_TRANSID(transid)) {
+ 		/* If a transaction ID was set, reset it */

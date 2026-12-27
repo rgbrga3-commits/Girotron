@@ -1,0 +1,12 @@
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.conf b/minix/drivers/usb/usb_storage/usb_storage.conf
+--- a/minix/drivers/usb/usb_storage/usb_storage.conf
++++ b/minix/drivers/usb/usb_storage/usb_storage.conf
+@@ -9,7 +9,7 @@ service usb_storage
+ 		;
+ 	ipc
+ 		SYSTEM pm rs log tty ds vfs vm amddev devman
+-		pci usbd
++		pci usbd mfs
+ 		;
+ 	uid     0;
+ };

@@ -1,0 +1,8 @@
+diff --git a/minix/drivers/video/fb/fb.c b/minix/drivers/video/fb/fb.c
+--- a/minix/drivers/video/fb/fb.c
++++ b/minix/drivers/video/fb/fb.c
+@@ -86,3 +86 @@
+-			} else {
+-				paint_bootlogo(minor);
+-			}
++			}

@@ -1,0 +1,39 @@
+diff --git a/minix/drivers/usb/usbd/hcd/hcd_schedule.c b/minix/drivers/usb/usbd/hcd/hcd_schedule.c
+--- a/minix/drivers/usb/usbd/hcd/hcd_schedule.c
++++ b/minix/drivers/usb/usbd/hcd/hcd_schedule.c
+@@ -67,25 +67,25 @@ usbd_init_scheduler(void)
+ 	/* Reset everything */
+ 	num_stored_urbs = 0;
+ 	memset(stored_urb, 0, sizeof(stored_urb));
+ 
+-	urb_thread = ddekit_thread_create(hcd_urb_scheduler_task, NULL,
+-					"scheduler");
+-	if (NULL == urb_thread)
++	urb_lock = ddekit_sem_init(0);
++	if (NULL == urb_lock)
+ 		goto ERR1;
+ 
+-	urb_lock = ddekit_sem_init(0);
+-	if (NULL == urb_lock)
++	handled_lock = ddekit_sem_init(0);
++	if (NULL == handled_lock)
+ 		goto ERR2;
+ 
+-	handled_lock = ddekit_sem_init(0);
+-	if (NULL == handled_lock)
++	urb_thread = ddekit_thread_create(hcd_urb_scheduler_task, NULL,
++					"scheduler");
++	if (NULL == urb_thread)
+ 		goto ERR3;
+ 
+ 	return EXIT_SUCCESS;
+ 
+ 	ERR3:
+-	ddekit_sem_deinit(urb_lock);
++	ddekit_sem_deinit(handled_lock);
+ 	ERR2:
+-	ddekit_thread_terminate(urb_thread);
++	ddekit_sem_deinit(urb_lock);
+ 	ERR1:
+ 	return EXIT_FAILURE;
+ }

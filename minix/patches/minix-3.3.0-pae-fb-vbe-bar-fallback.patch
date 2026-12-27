@@ -1,0 +1,134 @@
+diff --git a/minix/drivers/video/fb/arch/i386/fb_arch.c b/minix/drivers/video/fb/arch/i386/fb_arch.c
+--- a/minix/drivers/video/fb/arch/i386/fb_arch.c
++++ b/minix/drivers/video/fb/arch/i386/fb_arch.c
+@@ -10,6 +10,7 @@
+ #include <dev/videomode/videomode.h>
+ #include <dev/videomode/edidvar.h>
+ #include <machine/framebuffer.h>
++#include <machine/pci.h>
+ #include <machine/vmparam.h>
+ #include <sys/mman.h>
+ #include <sys/param.h>
+@@ -24,8 +25,62 @@
+ static struct fb_var_screeninfo variable_info;
+ static vir_bytes framebuffer_base;
+ static size_t framebuffer_size;
++static uint64_t framebuffer_physaddr;
+ static int initialized;
+ 
++static int
++framebuffer_find_pci_bar(uint64_t physaddr, uint64_t size,
++	uint64_t *bar_physaddr)
++{
++	int devind, result, bar, ioflag;
++	u16_t vid, did;
++	u32_t base, bar_size;
++	uint32_t class_code;
++	uint64_t framebuffer_end, bar_end, largest_base;
++	u32_t largest_size;
++
++	if (size == 0 || size > (uint64_t)-1 - physaddr)
++		return 0;
++
++	framebuffer_end = physaddr + size;
++	largest_base = 0;
++	largest_size = 0;
++	pci_init();
++	result = pci_first_dev(&devind, &vid, &did);
++	while (result > 0) {
++		class_code = ((uint32_t)pci_attr_r8(devind, PCI_BCR) << 16) |
++		    ((uint32_t)pci_attr_r8(devind, PCI_SCR) << 8) |
++		    pci_attr_r8(devind, PCI_PIFR);
++		if (class_code == PCI_T3_VGA || class_code == PCI_T3_VGA_OLD) {
++			for (bar = 0; bar < 6; bar++) {
++				if (pci_get_bar(devind, PCI_BAR + bar * 4, &base,
++				    &bar_size, &ioflag) != OK || ioflag ||
++				    bar_size == 0)
++					continue;
++
++				bar_end = (uint64_t)base + bar_size;
++				if (physaddr >= base && framebuffer_end <= bar_end) {
++					*bar_physaddr = physaddr;
++					return 1;
++				}
++
++				if ((uint64_t)bar_size >= size &&
++				    bar_size > largest_size) {
++					largest_base = base;
++					largest_size = bar_size;
++				}
++			}
++		}
++		result = pci_next_dev(&devind, &vid, &did);
++	}
++
++	if (largest_size == 0)
++		return 0;
++
++	*bar_physaddr = largest_base;
++	return 2;
++}
++
+ static int
+ framebuffer_info_valid(const struct minix_framebuffer_info *info)
+ {
+@@ -94,11 +147,29 @@
+ 		return ENODEV;
+ 	}
+ 
+ 	framebuffer_size = (size_t)((uint64_t)framebuffer_info.mfi_stride *
+ 	    framebuffer_info.mfi_height);
+-	map_start = framebuffer_info.mfi_physaddr &
++	framebuffer_physaddr = framebuffer_info.mfi_physaddr;
++	{
++		uint64_t bar_physaddr;
++		int bar_status;
++
++		bar_status = framebuffer_find_pci_bar(framebuffer_physaddr,
++		    framebuffer_size, &bar_physaddr);
++		if (bar_status == 2) {
++			printf("fb: VBE PhysBasePtr 0x%llx is outside the VGA BAR; "
++			    "using 0x%llx\n",
++			    (unsigned long long)framebuffer_physaddr,
++			    (unsigned long long)bar_physaddr);
++			framebuffer_physaddr = bar_physaddr;
++		} else if (bar_status == 0) {
++			printf("fb: VBE PhysBasePtr 0x%llx has no matching VGA BAR\n",
++			    (unsigned long long)framebuffer_physaddr);
++		}
++	}
++	map_start = framebuffer_physaddr &
+ 	    ~((uint64_t)PAGE_SIZE - 1);
+-	fb_end = framebuffer_info.mfi_physaddr + framebuffer_size;
++	fb_end = framebuffer_physaddr + framebuffer_size;
+ 	map_end = (fb_end + PAGE_SIZE - 1) & ~((uint64_t)PAGE_SIZE - 1);
+ 	if (map_end <= map_start || map_end > 0xffffffffULL)
+ 		return EINVAL;
+@@ -111,13 +178,13 @@
+ 		return r;
+ 	}
+ 
+-	mapping = vm_map_phys(SELF, (void *)(uintptr_t)map_start,
++	mapping = vm_map_phys64(SELF, (phys_bytes)map_start,
+ 	    (size_t)(map_end - map_start));
+ 	if (mapping == MAP_FAILED) {
+ 		printf("fb: unable to map VBE framebuffer\n");
+ 		return ENOMEM;
+ 	}
+ 	framebuffer_base = (vir_bytes)mapping +
+-	    (vir_bytes)(framebuffer_info.mfi_physaddr - map_start);
++	    (vir_bytes)(framebuffer_physaddr - map_start);
+ 
+ 	memset(&fixed_info, 0, sizeof(fixed_info));
+@@ -142,8 +209,9 @@
+ 	variable_info.blue.length = framebuffer_info.mfi_bnum;
+ 	initialized = 1;
+ 
+-	printf("fb: VBE %ux%u, %u bpp, stride %u\n",
++	printf("fb: VBE %ux%u, %u bpp, stride %u, phys 0x%llx\n",
+ 	    framebuffer_info.mfi_width, framebuffer_info.mfi_height,
+-	    framebuffer_info.mfi_depth, framebuffer_info.mfi_stride);
++	    framebuffer_info.mfi_depth, framebuffer_info.mfi_stride,
++	    (unsigned long long)framebuffer_physaddr);
+ 	return OK;
+ }

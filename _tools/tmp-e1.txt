@@ -1,0 +1,290 @@
+##### eolite_enter 3279-3420
+static void eolite_enter(struct app_window *window, int slot)
+{
+    eolite_item_t *item = eolite_selected_item(window, slot);
+    char ext[ASSOC_EXT_MAX];
+    char prog[ASSOC_PROG_MAX];
+    char full[EOLITE_PATH_MAX * 2];
+    assoc_entry_t entries[ASSOC_MAX];
+    int nassoc;
+
+    if (item == NULL)
+        return;
+    if ((item->attr & GFAT_ATTR_DIRECTORY) != 0) {
+        eolite_descend(window, slot, item->name, item->cluster);
+        return;
+    }
+    if (!eolite_full_path(window, item->name, full, sizeof(full)))
+        snprintf(full, sizeof(full), "%s", item->name);
+
+    /* 1) Binario compativel: executa directo na interface (filho, sem
+     *    bloquear o ciclo) com o proprio caminho como argv[0]. */
+    if (eolite_is_executable(window, item->name)) {
+        pid_t child = fork();
+        if (child == 0) {
+            execl(full, full, (char *)NULL);
+            _exit(127);
+        }
+        snprintf(window->eolite_message, sizeof(window->eolite_message),
+            "a executar %s", item->name);
+        return;
+    }
+
+    /* 2) Programa associado a extensao: lanca-o com o ficheiro como
+     *    parametro (ex.: wav -> /usr/bin/player <ficheiro>). */
+    nassoc = assoc_load_file(ASSOC_PATH_RAM, entries, ASSOC_MAX);
+    if (nassoc > 0 && assoc_ext_of(item->name, ext, sizeof(ext)) &&
+        assoc_find(entries, nassoc, ext, prog, sizeof(prog))) {
+        pid_t child = fork();
+        if (child == 0) {
+            execl(prog, prog, full, (char *)NULL);
+            _exit(127);
+        }
+        snprintf(window->eolite_message, sizeof(window->eolite_message),
+            "%s -> %s", ext, prog);
+        return;
+    }
+
+    /* 3) Sem programa: abre a SHELL com a linha ja escrita
+     *    ("prog ficheiro" pronto a executar com ENTER) -- o mesmo para o
+     *    console, que recebe a linha unica. So texto legivel cai na
+     *    previa quando nao ha forma de o executar. */
+    {
+        int is_text = 0;
+        size_t i;
+        for (i = 0; item->name[i] != '\0'; i++) {
+            const char *txt_exts[] = { ".txt", ".log", ".md", ".c", ".h", NULL };
+            int k;
+            for (k = 0; txt_exts[k] != NULL; k++) {
+                size_t nl = strlen(item->name), el = strlen(txt_exts[k]);
+                if (nl >= el && strcmp(item->name + nl - el, txt_exts[k]) == 0)
+                    is_text = 1;
+            }
+            break;
+        }
+        if (!is_text) {
+            int sslot = open_window(APP_SHELL);
+            if (sslot >= 0) {
+                char line[CONSOLE_INPUT_MAX + 1];
+                snprintf(line, sizeof(line), "%s %s", item->name, full);
+                shell_prefill_line(&windows[sslot], line);
+                snprintf(window->eolite_message,
+                    sizeof(window->eolite_message),
+                    "shell: %s", item->name);
+                return;
+            }
+        }
+    }
+    if (eolite_read_text(window, slot, item) < 0) {
+        snprintf(window->eolite_message, sizeof(window->eolite_message),
+            "nao foi possivel ler %s", item->name);
+        return;
+    }
+    snprintf(window->eolite_input, sizeof(window->eolite_input), "%s",
+        item->name);
+    window->eolite_input_length = (int)strlen(window->eolite_input);
+    window->eolite_mode = EOLITE_MODE_PREVIEW;
+}
+
+/* Barra de caminho: aceita uma unidade ("usb0", "c0d0p0"), ".." ou caminho. */
+static void eolite_goto(struct app_window *window, int slot, const char *target)
+{
+    int index;
+
+    if (target[0] == '\0')
+        return;
+    for (index = 0; index < eolite_source_count; index++) {
+        if (strstr(eolite_sources[index].label, target) != NULL ||
+            strstr(eolite_sources[index].device, target) != NULL) {
+            window->eolite_source = index;
+            if (index < window->eolite_source_scroll)
+                window->eolite_source_scroll = index;
+            if (index >=
+                window->eolite_source_scroll + eolite_goto_rows(window))
+                window->eolite_source_scroll =
+                    index - eolite_goto_rows(window) + 1;
+            eolite_depth[slot] = 0;
+            eolite_open_source(window, slot);
+            window->eolite_selected = 0;
+            window->eolite_scroll = 0;
+            window->eolite_needs_refresh = 1;
+            return;
+        }
+    }
+    if (strcmp(target, "..") == 0) {
+        eolite_go_up(window, slot);
+        return;
+    }
+    if (eolite_minix_backend(window)) {
+        char path[EOLITE_PATH_MAX];
+
+        if (target[0] == '/')
+            snprintf(path, sizeof(path), "%s", target);
+        else
+            eolite_path_join(window->eolite_dir, target, path, sizeof(path));
+        snprintf(window->eolite_dir, sizeof(window->eolite_dir), "%s", path);
+        window->eolite_selected = 0;
+        window->eolite_scroll = 0;
+        window->eolite_needs_refresh = 1;
+        return;
+    }
+    {
+        char path[EOLITE_PATH_MAX];
+        uint32_t child_cluster = 0;
+
+        if (!eolite_volume_open[slot])
+            return;
+        if (eolite_ntfs_backend(slot)) {
+            gntfs_dirent_t ntfs_entry;
+            if (gntfs_dir_find(&eolite_ntfs_volumes[slot],
+                    (uint64_t)window->eolite_cluster, target,
+                    &ntfs_entry) != 1 || !ntfs_entry.is_dir) {
+                snprintf(window->eolite_message, sizeof(window->eolite_message),
+                    "caminho NTFS invalido: %s", target);
+##### eolite_enter 3420,3565
+                    "caminho NTFS invalido: %s", target);
+                return;
+            }
+            child_cluster = (uint32_t)ntfs_entry.mft_ref;
+        } else {
+            gfat_dirent_t entry;
+            if (gfat_lookup(&eolite_volumes[slot], window->eolite_cluster,
+                    target, &entry) != 0 ||
+                (entry.attr & GFAT_ATTR_DIRECTORY) == 0) {
+                snprintf(window->eolite_message, sizeof(window->eolite_message),
+                    "caminho FAT invalido: %s", target);
+                return;
+            }
+            child_cluster = entry.first_cluster;
+        }
+        if (target[0] == '/')
+            snprintf(path, sizeof(path), "%s", target);
+        else
+            eolite_path_join(window->eolite_dir, target, path, sizeof(path));
+        snprintf(window->eolite_dir, sizeof(window->eolite_dir), "%s", path);
+        if (eolite_depth[slot] < 16)
+            eolite_stack[slot][eolite_depth[slot]++] = window->eolite_cluster;
+        window->eolite_cluster = child_cluster;
+        window->eolite_selected = 0;
+        window->eolite_scroll = 0;
+        window->eolite_needs_refresh = 1;
+    }
+}
+
+static void eolite_add_source(const char *label, const char *device,
+    int backend)
+{
+    eolite_source_t *source;
+    int index;
+
+    for (index = 0; index < eolite_source_count; index++) {
+        source = &eolite_sources[index];
+        if (source->backend == backend &&
+            strcmp(source->device, device) == 0)
+            return;
+    }
+    if (eolite_source_count >= EOLITE_SOURCES_MAX)
+        return;
+    source = &eolite_sources[eolite_source_count];
+    snprintf(source->label, sizeof(source->label), "%s", label);
+    snprintf(source->device, sizeof(source->device), "%s", device);
+    source->backend = backend;
+    eolite_source_count++;
+}
+
+/* ---------------- Sonda de volumes (instrumentacao, filho) --------------- */
+/*
+ * Instrumentacao da pagina inicial (2026-12-11): para cada fonte do Eolita,
+ * diz o que o no faz -- tipo de entrada em /dev, errno do open, se o FAT
+ * monta, se o NTFS monta.
+ *
+ * A sonda NAO decide a lista de fontes: essa e a de eolite_scan_sources (a
+ * forma da primeira implementacao, nomes fixos /dev/c0d%dp%d e
+ * /dev/usb_disk%dp%d). Aqui so se MEDE o que existe.
+ *
+ * Corre SEMPRE num processo filho com `alarm()`: um `open` de um no sem driver
+ * (ou de um ponto de montagem do devman) pode ficar a espera do servidor, e no
+ * processo do desktop isso significava perder teclado e rato (2026-12-10).
+ * O filho escreve uma linha de texto por fonte em EOLITE_DIAG_PATH (ficheiro
+ * da RAM, nunca um dispositivo) e o pai so o le (eolite_verify_volumes) para o
+ * desenhar. Como cada linha vai com fflush, um relatorio cortado pelo alarm
+ * continua a valer: a marca "fim" e que diz que esta completo.
+ */
+#define EOLITE_DIAG_PATH "/tmp/girotron-sonda-volumes.txt"
+#define EOLITE_DIAG_SECONDS 20
+#define EOLITE_DIAG_LINES 24
+#define EOLITE_DIAG_TEXT 128
+/* Linhas de detalhe que a pagina inicial desenha. */
+#define EOLITE_DIAG_SHOWN 3
+/*
+ * Segunda oportunidade: os drivers do disco (at_wini/ahci) e o proprio
+ * `usb_storage` sao servicos do `rc` e podem ficar prontos DEPOIS de a primeira
+ * sonda medir (no ensaio do pendrive, 2026-12-11: o `usb_disk6` so apareceu
+ * depois de a sonda ter dito "0 USB"). Se nenhuma fonte montou, volta-se a
+ * varrer /dev e a medir a cada EOLITE_DIAG_RETRY segundos, no maximo
+ * EOLITE_DIAG_RETRIES vezes -- o pendrive entra no painel Goto sozinho, sem
+ * precisar de reiniciar o GiroTron.
+ */
+#define EOLITE_DIAG_RETRY 20
+/*
+ * Repeticoes automaticas da sonda (2026-12-17): eram 45 x 20 s = 15 MINUTOS a
+ * varrer /dev e a abrir particoes quando nada montava. No PC real isso era a
+ * "sonda que nunca termina": cada ronda faz open()/mount FAT/NTFS em cada
+ * `cNdMpK` e enche a fila do VFS/devman -- o teclado e o rato voltam a falhar
+ * enquanto ela dura. Tres repeticoes (1 min) chegam para o driver do disco
+ * aparecer depois da primeira medicao; passado isso, a lista e' refeita a
+ * pedido (F5/Eolita), que e' uma accao explicita do utilizador.
+ */
+#define EOLITE_DIAG_RETRIES 3
+/*
+ * Prazo de seguranca (segundos) da sonda de volumes do ARRANQUE. A sonda so'
+ * pode correr depois de a entrada estar publicada (ver eolite_diag_autorun);
+ * este prazo e' a ultima rede, para a lista de unidades nunca ficar vazia
+ * quando o utilizador nao toca em nada: nessa altura o rc ja' terminou o
+ * start_keyboard_services() (os `service up` do input/pckbd tem 20 s de tecto).
+ */
+#define EOLITE_BOOT_SCAN_DELAY 90
+/*
+ * Tecto (segundos) a' espera do veredicto do disco do rc (ver
+ * eolite_rc_disk_verdict). Se o rc nunca escrever o veredicto final, a sonda
+ * arranca mesmo assim ao fim deste prazo -- a lista de unidades nao pode ficar
+ * vazia para sempre por causa de um ficheiro de estado que nao aparece. 180 s
+ * cobre a fase toda do rc (PCI/HDAudio + at_wini/ahci) com folga; medido em
+ * QEMU: o veredicto chega ~40 s depois do primeiro frame.
+ */
+#define EOLITE_BOOT_SCAN_WAIT_MAX 180
+
+enum {
+    EOLITE_DIAG_IDLE = 0, /* ainda nao lancada */
+    EOLITE_DIAG_RUNNING,  /* filho a sondar */
+    EOLITE_DIAG_DONE,     /* relatorio com "fim" aplicado */
+    EOLITE_DIAG_PARTIAL   /* filho morto pelo alarm: relatorio incompleto */
+};
+
+static pid_t eolite_diag_pid;
+static time_t eolite_diag_started;
+static time_t eolite_diag_next;   /* quando repetir a sonda (0 = nao repetir) */
+static int eolite_diag_attempts;
+static int eolite_diag_scan_usb;  /* 1 = o pedido (F5) inclui o varrimento USB */
+/*
+ * AUTORUN da sonda de volumes -- 0 no arranque da interface (2026-12-16).
+ *
+ * O filho da sonda percorre /dev e abre nos de bloco (`cNdMpK`, `usb_disk*`):
+ * cada `access()`/`opendir()`/`open()` desses e' IPC para o devman, o MESMO
+ * servidor que publica /dev/kbdmux e /dev/mousemux em start_keyboard_services()
+ * do rc. Com a sonda a correr no primeiro instante, esses pedidos ficavam em
+ * fila a' frente da publicacao desses nos e o desktop abria SEM teclado e SEM
+ * rato no PC real -- exactamente o que o Eolita ja' tinha medido quando o
+ * `usb_storage`/devman estava ocupado (ver eolite_scan_hd_disks).
+ *
+ * Ordem fixa e nao negociavel:
+ *     1. frame/interface       (draw_desktop + flush_framebuffer)
+ *     2. ENTRADA publicada     (rc: start_keyboard_services)
+ *     3. so' agora a sonda     (filho, com alarm)
+ * Quem liga o autorun e' eolite_boot_scan_poll(), chamado no ciclo: no primeiro
+ * evento de teclado/rato (prova de que a entrada responde) ou, em ultimo caso,
+ * aos EOLITE_BOOT_SCAN_DELAY segundos. Abrir a janela do Eolita tambem liga o
+ * autorun -- e' um pedido explicito do utilizador.
+ */
+static int eolite_diag_autorun;
+static int eolite_boot_scan_done;

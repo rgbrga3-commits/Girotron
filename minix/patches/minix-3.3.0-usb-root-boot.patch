@@ -1,0 +1,39 @@
+diff --git a/minix/drivers/storage/ramdisk/rc b/minix/drivers/storage/ramdisk/rc
+--- a/minix/drivers/storage/ramdisk/rc
++++ b/minix/drivers/storage/ramdisk/rc
+@@ -14,6 +14,13 @@
+ 		/bin/service -c up $ACPI
+ 	fi
+ 	/bin/service -c up /service/pci
++
++	if [ X`/bin/sysenv usbroot` = Xyes ]
++	then	/bin/service -c up /service/usbd || {
++			echo "USB root requested, but the USB host service failed to start"
++			exit 1
++		}
++	fi
+ 
+ 	/bin/service -c up /service/input -dev /dev/kbdmux
+ 	/bin/service -c up /service/pckbd
+@@ -58,6 +65,21 @@
+ 	exit 1
+ fi
+ 
++if [ X`/bin/sysenv usbroot` = Xyes ]
++then
++	echo "Waiting for USB root device $rootdevname"
++	usb_root_wait=60
++	while [ ! -e "$rootdevname" ]
++	do
++		if [ "$usb_root_wait" -le 0 ]
++		then	echo "Timed out waiting for USB root device $rootdevname"
++			exit 1
++		fi
++		sleep 1
++		usb_root_wait=$((usb_root_wait - 1))
++	done
++fi
++
+ if [ "`sysenv bin_img`" = 1 ]
+ then
+     bin_img="-i "

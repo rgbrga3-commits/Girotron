@@ -1,0 +1,42 @@
+10676-            last_error = errno;
+10677-            close_framebuffer();
+10678-            if (attempt % 10 == 0) {
+10679-                fprintf(stderr, "GiroTron Desktop: aguardando "
+10680-                    "framebuffer (tentativa %d/300, errno %d: %s)\n",
+10681-                    attempt + 1, last_error, strerror(last_error));
+10682:                desktop_boot_log("aguardando framebuffer: tentativa "
+10683-                    "%d/300, errno %d: %s", attempt + 1, last_error,
+10684-                    strerror(last_error));
+10685-            }
+10686-            sleep(1);
+10687-            continue;
+10688-        }
+10689-        if (screen_width < 480 || screen_height < 320) {
+10690-            fprintf(stderr, "GiroTron Desktop: resolucao minima 480x320.\n");
+10691-            close_framebuffer();
+10692-            errno = EINVAL;
+10693-            return -1;
+10694-        }
+10695-        /*
+10696-         * Framebuffer pronto. A ENTRADA NAO E ABERTA AQUI (2026-11-29): o
+10697-         * open() de /dev/kbdmux ou /dev/mousemux pode ficar preso a espera
+10698-         * do servidor de entrada enquanto o usbd toma as portas ao BIOS, e
+10699-         * se isso acontecer neste ponto o modo VBE ja esta posto -- o ecra
+10700-         * fica preto e nao aparece interface nenhuma (era o sintoma "so
+10701-         * arranca quando teclo"). Quem pinta o primeiro frame e
+10702-         * girotron_desktop(), e a entrada e aberta logo a seguir, uma vez
+10703-         * (besta esforco) e outra vez no ciclo a cada 5 s.
+10704-         */
+== fb device ==
+1190: * Caixa do icone "֍" na barra superior, ao lado do texto "VBE WxH". E a
+1201:    snprintf(mode_text, sizeof(mode_text), "VBE %ux%u", screen_width,
+7390: *   girotron-rawprobe-test   -> o rc termina logo apos o VBE (nada mais arranca);
+7567: * Escrita no ecra/serie: e por aqui que o arranque se pode prender. Com o VBE
+9579:        snprintf(mode_text, sizeof(mode_text), "VBE %ux%u", screen_width,
+10699:         * se isso acontecer neste ponto o modo VBE ja esta posto -- o ecra
+11928:    framebuffer_fd = open("/dev/fb0", O_RDWR);
+11931:    if (ioctl(framebuffer_fd, FBIOGET_VSCREENINFO, &variable) < 0 ||
+11932:        ioctl(framebuffer_fd, FBIOGET_FSCREENINFO, &fixed) < 0)
+11981:    /* Deixa no registo o que o /dev/fb0 reportou: sem isto, um ecra preto com o
+11985:        "(escrita por write() em /dev/fb0)", screen_width, screen_height,
+12396:     * O modo VBE e posto em wait_for_desktop_devices()/open_framebuffer().

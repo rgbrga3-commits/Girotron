@@ -1,0 +1,48 @@
+diff --git a/minix/servers/rs/manager.c b/minix/servers/rs/manager.c
+--- a/minix/servers/rs/manager.c
++++ b/minix/servers/rs/manager.c
+@@ -637,6 +637,7 @@
+ 
+   /* Register label with DS. */
+   r = ds_publish_label(rpub->label, rpub->endpoint, DSF_OVERWRITE);
++  rs_up_debugcon("publish_ds_label", r);
+   if (r != OK) {
+       return kill_service(rp, "ds_publish_label call failed", r);
+   }
+@@ -656,7 +657,9 @@
+        */
+       setuid(0);
+ 
+-      if ((r = mapdriver(rpub->label, rpub->dev_nr)) != OK) {
++      r = mapdriver(rpub->label, rpub->dev_nr);
++      rs_up_debugcon("publish_mapdriver", r);
++      if (r != OK) {
+           return kill_service(rp, "couldn't map driver", r);
+       }
+   }
+@@ -669,6 +672,7 @@
+       pci_acl.rsp_endpoint= rpub->endpoint;
+ 
+       r = pci_set_acl(&pci_acl);
++      rs_up_debugcon("publish_pci_set_acl", r);
+       if (r != OK) {
+           return kill_service(rp, "pci_set_acl call failed", r);
+       }
+@@ -677,6 +681,7 @@
+ 
+   if (rpub->devman_id != 0) {
+ 	  r = ds_retrieve_label_endpt("devman",&ep);
++	  rs_up_debugcon("publish_ds_devman_label", r);
+ 	  
+ 	  if (r != OK) {
+ 		return kill_service(rp, "devman not running?", r);
+@@ -685,6 +690,9 @@
+ 	  m.DEVMAN_ENDPOINT  = rpub->endpoint;
+ 	  m.DEVMAN_DEVICE_ID = rpub->devman_id;
+ 	  r = ipc_sendrec(ep, &m);
++	  rs_up_debugcon("publish_devman_bind_ipc", r);
++	  if (r == OK)
++		  rs_up_debugcon("publish_devman_bind_result", m.DEVMAN_RESULT);
+ 	  if (r != OK || m.DEVMAN_RESULT != OK) {
+ 		 return kill_service(rp, "devman bind device failed", r);
+ 	  }

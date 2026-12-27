@@ -1,0 +1,201 @@
+﻿161: # com e1000: o inet subia apontado a um driver morto, o `ifconfig` dava 244 e
+162: # o estado final era SEM-IP (o operador via o icone amarelo para sempre).
+163: try_driver()
+164: {
+165:     cand=$1
+166:     [ -x "/service/$cand" ] || return 1
+167:     # SEM `-label`: o RS so' aceita labels que existam em /etc/system.conf
+168:     # (ou em /etc/system.conf.d/<label>). O label por omissao e' o nome do
+169:     # binario (rtl8169), que existe em /etc/system.conf.d/rtl8169.
+170:     # TECTO CURTO: 4 s por driver -- um driver que nao encontra a placa morre
+171:     # logo; o tecto so' existe para o caso de ficar preso.
+172:     if bounded 4 /bin/service -c up "/service/$cand" -args instance=0 \
+173:             >/dev/null 2>&1; then
+174:         cand_exit=0
+175:     else
+176:         cand_exit=$?
+177:     fi
+178:     echo "driver $cand: exit=$cand_exit"
+179:     case "$cand_exit" in
+180:     0|16)
+181:         net_driver=$cand
+182:         echo "$net_driver" >/var/run/girotron-net.driver
+183:         echo "driver=$cand activo (exit=$cand_exit)"
+184:         net_console "driver $cand activo"
+185:         return 0
+186:         ;;
+187:     esac
+188:     return 1
+189: }
+190: 
+191: # 1. driver ---------------------------------------------------------------
+192: # /proc/pci: o servico pci publica-o no procfs. O rc de ARRANQUE nao monta o
+193: # procfs de proposito (mexer nos mounts no boot quebra as particoes do HD real).
+194: #
+195: # LENTIDAO (2026-12-20): aqui montava-se o procfs A PEDIDO (service -c up
+196: # /service/procfs + mount -t procfs, duas tentativas, com um `sleep 1` e um
+197: # laco de espera do inventario). No HP o mount falha (215/`fs_106_29f`) e
+198: # `service up` + `mount` sao IPC no RS/VFS -- que no MINIX sao servidores
+199: # unicos: enquanto decorrem, o rato (lido por /dev/mousemux) fica lento e a
+200: # montagem das particoes do HD espera. O inventario PCI NAO e' necessario: sem
+201: # /proc/pci os drivers sao tentados directamente (ver abaixo) e, se houver um
+202: # inventario de uma execucao anterior, ele e' reaproveitado.
+203: if [ ! -r /proc/pci ] && [ ! -s /var/run/girotron-net-pci.log ]; then
+204:     # O pci NAO e' refrescado (`service refresh pci` derrubava o devmand/USB:
+205:     # o devmand perdia /sys/events e parava os drivers do USB, deixando o
+206:     # teclado e o rato instaveis -- causa medida em 2026-12-18).
+207:     echo "ETAPA PCI: /proc/pci ausente e sem inventario anterior; pci NAO e' refrescado; sem montar procfs (lentidao); tentativa directa de drivers"
+208: fi
+209: if [ -r /proc/pci ]; then
+210:     # Nunca mais de uma leitura e com tecto curto: cada `cat` e' I/O no VFS.
+211:     bounded 5 cat /proc/pci >/var/run/girotron-net-pci.log 2>&1 || :
+212: fi
+213: 
+214: if [ -r /var/run/girotron-net.driver ]; then
+215:     net_driver=$(cat /var/run/girotron-net.driver)
+216:     case "$net_driver" in
+217:     e1000|virtio_net|rtl8169|rtl8139) ;;
+218:     *) net_driver= ;;
+219:     esac
+220: fi
+221: if [ -z "$net_driver" ]; then
+222: # A service may announce itself before probing hardware (e1000 does so).
+223: # Match the PCI inventory against IDs extracted from the compiled .conf files.
+224: echo "ETAPA PCI: a ler inventario"
+225: # O inventario vem do /proc/pci (uma leitura acima) ou de uma execucao
+226: # anterior (/var/run/girotron-net-pci.log). Sem laco de espera e sem `sleep`:
+227: # cada `cat`/`sleep`/subprocesso e' I/O no VFS/RS, que sao servidores unicos --
+228: # era isso que deixava o rato lento depois do comando `inet` (2026-12-20).
+229: if [ ! -s /var/run/girotron-net-pci.log ]; then
+230:     echo "ETAPA PCI: sem inventario PCI disponivel"
+231: fi
+232: if [ ! -s /var/run/girotron-net-pci.log ]; then
+233:     # SEM inventario PCI (procfs indisponivel): tentar os drivers DIRECTAMENTE.
+234:     # Nao depende do /proc/pci, logo a rede funciona mesmo sem procfs.
+235:     # A ordem comeca pelo Realtek rtl8169 (o ethernet do HP EliteDesk 705 G1)
+236:     # para acertar a' primeira e nao pagar 4 tentativas.
+237:     echo "ETAPA PCI: sem /proc/pci -- a tentar os drivers directamente"
+238:     net_console "sem inventario PCI; a tentar os drivers"
+239:     for cand in rtl8169 e1000 rtl8139 virtio_net; do
+240:         if try_driver "$cand"; then
+241:             break
+242:         fi
+243:     done
+244:     if [ -z "$net_driver" ]; then
+245:         echo "PCI-INDISPONIVEL" >"$net_status"
+246:         net_console "PCI-INDISPONIVEL: nenhum driver arrancou"
+247:         exit 1
+248:     fi
+249: fi
+250: # Casa pelo ID do dispositivo (vendor:device) onde ele estiver na linha.
+251: # O codigo antigo usava um awk posicional ($2 era a classe e $3 o ID, com o
+252: # filtro "2/0/"); se o formato do /proc/pci nao for exatamente esse, NUNCA casa
+253: # e o resultado e um "SEM-DRIVER" que parece falta de hardware (visto em
+254: # 2026-12-02: o operador correu o inet quatro vezes e nunca passou daqui).
+255: #
+256: # BUG CORRIGIDO (2026-12-09, HP EliteDesk 705 G1): o procfs imprime o ID em
+257: # MAIUSCULAS (buf_printf "%04X:%04X", ver minix/fs/procfs/root.c) enquanto o
+258: # /etc/girotron-net-pci lista minusculas. Com `grep -q` (case-sensitive) o
+259: # `10ec:8168` do ficheiro nunca casava com o `10EC:8168` do /proc/pci: o
+260: # resultado era SEM-DRIVER em todas as maquinas, com a placa presente. Agora a
+261: # comparacao e case-insensitive (`grep -qi`).
+262: drv=
+263: while read -r pci_id pci_driver; do
+264:     [ -n "$pci_id" ] || continue
+265:     [ -n "$pci_driver" ] || continue
+266:     if grep -qi "$pci_id" /var/run/girotron-net-pci.log 2>/dev/null; then
+267:         drv=$pci_driver
+268:         break
+269:     fi
+270: done </etc/girotron-net-pci
+271: if [ -n "$drv" ]; then
+272:     if [ ! -x "/service/$drv" ]; then
+273:         echo "SEM-BINARIO driver=$drv" >"$net_status"
+274:         net_console "SEM-BINARIO driver=$drv"
+275:         exit 1
+276:     fi
+277:     echo "a testar /service/$drv"
+278:     # 2026-12-21: se o driver do inventario nao ficar ACTIVO (215 = morreu),
+279:     # nao se desiste com DRIVER-FALHOU: cai-se na tentativa directa dos outros
+280:     # candidatos (era isto que deixava a rede sem driver numa maquina cujo
+281:     # inventario estava errado).
+282:     if ! try_driver "$drv"; then
+283:         echo "DRIVER-FALHOU driver=$drv (a tentar os outros candidatos)"
+284:         for cand in rtl8169 e1000 rtl8139 virtio_net; do
+285:             [ "$cand" = "$drv" ] && continue
+286:             if try_driver "$cand"; then
+287:                 break
+288:             fi
+289:         done
+290:         if [ -z "$net_driver" ]; then
+291:             echo "DRIVER-FALHOU driver=$drv" >"$net_status"
+292:             net_console "DRIVER-FALHOU driver=$drv"
+293:             exit 1
+294:         fi
+295:     fi
+296: fi
+297: fi
+298: if [ -z "$net_driver" ]; then
+299:     # Nao basta dizer "sem driver": a proxima leitura precisa de saber o que a
+300:     # maquina tem. O inventario bruto do /proc/pci fica guardado e uma copia
+301:     # curta vai para um ficheiro que a sonda mostra -- assim "SEM-DRIVER"
+302:     # deixa de ser cego (o formato do /proc/pci pode nao ter os campos que se
+303:     # esperava; o ficheiro mostra-o como esta).
+304:     echo "SEM-DRIVER: nenhum driver ethernet respondeu ao PCI"
+305:     head -10 /var/run/girotron-net-pci.log >/var/run/girotron-net-devices.log \
+306:         2>/dev/null || :
+307:     if [ -s /var/run/girotron-net-devices.log ]; then
+308:         echo "SEM-DRIVER: o /proc/pci diz isto (inventario completo em /var/run/girotron-net-pci.log):"
+309:         cat /var/run/girotron-net-devices.log
+310:     else
+311:         echo "SEM-DRIVER: o /proc/pci nao devolveu nada"
+312:     fi
+313:     echo "SEM-DRIVER (ver /var/run/girotron-net-pci.log)" >"$net_status"
+314:     exit 1
+315: fi
+316: 
+317: # 2. configuracao do inet -------------------------------------------------
+318: # The image defers INET; there is no psip service to tear down.
+319: printf 'eth0 %s 0 { default; };\n' "$net_driver" >/etc/inet.conf
+320: echo "inet.conf: $(cat /etc/inet.conf 2>/dev/null)"
+321: 
+322: # 3. iniciar uma vez ------------------------------------------------------
+323: if [ ! -f /var/run/girotron-inet.started ]; then
+324: # TECTO CURTO (2026-12-20): 8 s (era 15) para o rato nao ficar preso no VFS.
+325: if ! bounded 8 /bin/service -c up /service/inet -dev /dev/ip; then
+326:     echo "INET-FALHOU: o inet nao subiu com $net_driver"
+327:     echo "INET-FALHOU driver=$net_driver" >"$net_status"
+328:     exit 1
+329: fi
+330: : >/var/run/girotron-inet.started
+331: fi
+332: echo "inet ativo com $net_driver"
+333: net_console "inet ativo com $net_driver"
+334: 
+335: # 4. endereco -------------------------------------------------------------
+336: if [ "$net_mode" = "estatico" ] && [ -n "$net_cfg_ip" ]; then
+337:     if [ -r /var/run/girotron-dhcp.pid ]; then
+338:         dhcp_pid=$(cat /var/run/girotron-dhcp.pid)
+339:         case "$dhcp_pid" in
+340:         ''|*[!0-9]*) ;;
+341:         *) kill "$dhcp_pid" 2>/dev/null || true ;;
+342:         esac
+343:         rm -f /var/run/girotron-dhcp.pid
+344:     fi
+345:     # IP estatico escolhido no modal CONFIGURAR INTERNET (CTRL+ALT+N).
+346:     echo "modo estatico: ip=$net_cfg_ip mascara=${net_cfg_mask:-255.255.255.0} gw=${net_cfg_gw:-sem}"
+347:     if bounded 8 ifconfig -I /dev/ip0 -h "$net_cfg_ip" -n "${net_cfg_mask:-255.255.255.0}"; then
+348:         net_ip=$net_cfg_ip
+349:         echo "ifconfig: address $net_ip"
+350:         if [ -n "$net_cfg_gw" ]; then
+351:             if bounded 8 add_route -g "$net_cfg_gw"; then
+352:                 echo "gateway por omissao: $net_cfg_gw"
+353:             else
+354:                 echo "aviso: add_route ($net_cfg_gw) falhou"
+355:                 echo "SEM-ROTA driver=$net_driver ip=$net_ip gw=$net_cfg_gw" >"$net_status"
+356:                 exit 1
+357:             fi
+358:         fi
+359:     else
+360:         echo "aviso: ifconfig (ip estatico $net_cfg_ip) falhou"
+361:     fi

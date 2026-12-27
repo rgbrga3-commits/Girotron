@@ -1,0 +1,22 @@
+rm -f .gdbinit
+echo "set solib-absolute-prefix /root/obj.i386/destdir.i386" > .gdbinit
+#   compile  girotron/girotron.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC  --sysroot=/root/obj.i386/destdir.i386  -c    girotron.c
+#   compile  girotron/girotron_ipc_client.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_ipc_client.c
+#   compile  girotron/girotron_desktop.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_desktop.c
+#   compile  girotron/girotron_fat.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_fat.c
+#   compile  girotron/girotron_ntfs.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_ntfs.c
+#   compile  girotron/girotron_http.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_http.c
+#   compile  girotron/girotron_inflate.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_inflate.c
+#   compile  girotron/girotron_tar.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_tar.c
+#   compile  girotron/girotron_pkg.o
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99      -DGIROTRON_MINIX_IPC  --sysroot=/root/obj.i386/destdir.i386  -c    girotron_pkg.c
+#      link  girotron/girotron
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc    --sysroot=/root/obj.i386/destdir.i386 -L /root/obj.i386/destdir.i386/usr/lib   -static  -o girotron  girotron.o girotron_ipc_client.o girotron_desktop.o girotron_fat.o girotron_ntfs.o girotron_http.o girotron_inflate.o girotron_tar.o girotron_pkg.o  -lasyn -lterminfo    

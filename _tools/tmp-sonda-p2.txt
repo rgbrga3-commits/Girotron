@@ -1,0 +1,79 @@
+
+/*
+ * Le uma linha de um ficheiro PEQUENO de /var/run. stat() primeiro: so' os
+ * ficheiros regulares sao abertos, e com O_NONBLOCK -- o FIFO
+ * /var/run/girotron-usb.request (e qualquer outro no' especial) fica de fora.
+ */
+static void sonda_read_small(const char *path, char *value, size_t capacity)
+{
+    struct stat info;
+    ssize_t bytes;
+    size_t i;
+    int fd;
+
+    if (capacity == 0)
+        return;
+    value[0] = '\0';
+    if (stat(path, &info) != 0 || !S_ISREG(info.st_mode) || info.st_size <= 0)
+        return;
+    fd = open(path, O_RDONLY | O_NONBLOCK);
+    if (fd < 0)
+        return;
+    bytes = read(fd, value, capacity - 1);
+    close(fd);
+    if (bytes <= 0) {
+        value[0] = '\0';
+        return;
+    }
+    value[bytes] = '\0';
+    for (i = 0; i < (size_t)bytes; i++) {
+        unsigned char ch = (unsigned char)value[i];
+
+        if (ch == '\n' || ch == '\r') {
+            value[i] = '\0';
+            break;
+        }
+        if (ch < 32 || ch > 126)
+            value[i] = '.';
+    }
+}
+
+/*
+ * Os .status: os do rc, o do servidor HDC, o do driver de audio e os do
+ * desktop (som, rede). O conteudo e' uma linha; a coluna compacta e' a traducao
+ * de compact_service_status() (ativo/aguardando/timeout/off/erro N).
+ */
+typedef struct {
+    const char *name;
+    const char *path;
+} sonda_status_t;
+
+static const sonda_status_t sonda_statuses[] = {
+    { "pci",      "/var/run/girotron-pci.status" },
+    { "at_wini",  "/var/run/girotron-at-wini.status" },
+    { "hdc-boot", "/var/run/girotron-hdc-boot.status" },
+    { "hdc",      "/var/run/girotron-hdc.status" },
+    { "usb",      "/var/run/girotron-usb.status" },
+    { "devmand",  "/var/run/girotron-devmand.status" },
+    { "input",    "/var/run/girotron-input.status" },
+    { "pckbd",    "/var/run/girotron-pckbd.status" },
+    { "hdaudio",  "/var/run/girotron-hdaudio.status" },
+    { "som",      "/var/run/girotron-som.status" },
+    { "net",      "/var/run/girotron-net.status" },
+    { "ia",       "/var/run/girotron-ai-kernel-test.status" }
+};
+
+/*
+ * Marcadores e pid do arranque: so' stat() (e o valor, nos ficheiros regulares
+ * pequenos). Nada de kill(pid, 0): a sonda nao toca em processos.
+ */
+static const char *const sonda_markers[] = {
+    "/var/run/devmand.pid",
+    "/var/run/girotron-usbd.started",
+    "/var/run/girotron-usbd.ready",
+    "/var/run/girotron.desktop.ready",
+    "/var/run/girotron-usb.request",
+    "/var/run/girotron-pci.lock",
+    "/var/run/girotron-hdc-formatted",
+    "/var/run/girotron-som.volume"
+};

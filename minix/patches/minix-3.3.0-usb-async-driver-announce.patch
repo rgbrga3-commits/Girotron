@@ -1,0 +1,21 @@
+diff --git a/minix/lib/libddekit/src/usb_server.c b/minix/lib/libddekit/src/usb_server.c
+--- a/minix/lib/libddekit/src/usb_server.c
++++ b/minix/lib/libddekit/src/usb_server.c
+@@ -193,6 +193,7 @@ static void register_driver(message *msg)
+ {
+ 	endpoint_t ep = msg->m_source;
+ 	struct minix_usb_driver *drv;
++	int result;
+ 
+ 	msg->m_type=USB_REPLY;
+ 
+@@ -221,5 +222,8 @@ static void register_driver(message *msg)
+ 	msg->m_type = USB_ANNOUCE_DEV;
+ 	msg->USB_DEV_ID     = drv->dev;
+ 	msg->USB_INTERFACES = drv->interfaces;
+-	ipc_send(ep, msg);
++	result = asynsend3(ep, msg, AMF_NOREPLY);
++	if (result != OK)
++		ddekit_printf("USB_ANNOUCE_DEV: endpoint=%d result=%d\n",
++			(int)ep, result);
+ }

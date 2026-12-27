@@ -1,0 +1,93 @@
+diff --git a/minix/kernel/arch/i386/protect.c b/minix/kernel/arch/i386/protect.c
+--- a/minix/kernel/arch/i386/protect.c
++++ b/minix/kernel/arch/i386/protect.c
+@@ -156,3 +156,35 @@
++void tss_init_cpu_entry(unsigned cpu)
++{
++	if (minix_feature_flags & MKF_I386_INTEL_SYSENTER) {
++		ia32_msr_write(INTEL_MSR_SYSENTER_CS, 0, KERN_CS_SELECTOR);
++		ia32_msr_write(INTEL_MSR_SYSENTER_ESP, 0, tss[cpu].sp0);
++		ia32_msr_write(INTEL_MSR_SYSENTER_EIP, 0,
++		    (u32_t) ipc_entry_sysenter);
++	}
++
++	if (minix_feature_flags & MKF_I386_AMD_SYSCALL) {
++		u32_t msr_lo, msr_hi;
++
++		ia32_msr_read(AMD_MSR_EFER, &msr_hi, &msr_lo);
++		msr_lo |= AMD_EFER_SCE;
++		ia32_msr_write(AMD_MSR_EFER, msr_hi, msr_lo);
++
++#define set_star_cpu(forcpu) if (cpu == forcpu) {				\
++		ia32_msr_write(AMD_MSR_STAR,					\
++		  ((u32_t)USER_CS_SELECTOR << 16) | (u32_t)KERN_CS_SELECTOR,	\
++		  (u32_t) ipc_entry_syscall_cpu ## forcpu); }
++		set_star_cpu(0);
++		set_star_cpu(1);
++		set_star_cpu(2);
++		set_star_cpu(3);
++		set_star_cpu(4);
++		set_star_cpu(5);
++		set_star_cpu(6);
++		set_star_cpu(7);
++		assert(CONFIG_MAX_CPUS <= 8);
++	}
++}
++
+ int tss_init(unsigned cpu, void * kernel_stack)
+ {
+ 	struct tss_s * t = &tss[cpu];
+@@ -177,34 +209,6 @@
+ 	/* Set up Intel SYSENTER support if available. */
+-	if(minix_feature_flags & MKF_I386_INTEL_SYSENTER) {
+-	  ia32_msr_write(INTEL_MSR_SYSENTER_CS, 0, KERN_CS_SELECTOR);
+-  	  ia32_msr_write(INTEL_MSR_SYSENTER_ESP, 0, t->sp0);
+-  	  ia32_msr_write(INTEL_MSR_SYSENTER_EIP, 0, (u32_t) ipc_entry_sysenter);
+-  	}
+-
+-	/* Set up AMD SYSCALL support if available. */
+-	if(minix_feature_flags & MKF_I386_AMD_SYSCALL) {
+-		u32_t msr_lo, msr_hi;
+-
+-		/* set SYSCALL ENABLE bit in EFER MSR */
+-		ia32_msr_read(AMD_MSR_EFER, &msr_hi, &msr_lo);
+-		msr_lo |= AMD_EFER_SCE;
+-		ia32_msr_write(AMD_MSR_EFER, msr_hi, msr_lo);
+-
+-		/* set STAR register value */
+-#define set_star_cpu(forcpu) if(cpu == forcpu) {				\
+-		ia32_msr_write(AMD_MSR_STAR,					\
+-		  ((u32_t)USER_CS_SELECTOR << 16) | (u32_t)KERN_CS_SELECTOR,	\
+-		  (u32_t) ipc_entry_syscall_cpu ## forcpu); }
+-		set_star_cpu(0);
+-		set_star_cpu(1);
+-		set_star_cpu(2);
+-		set_star_cpu(3);
+-		set_star_cpu(4);
+-		set_star_cpu(5);
+-		set_star_cpu(6);
+-		set_star_cpu(7);
+-		assert(CONFIG_MAX_CPUS <= 8);
+-  	}
++	if (cpu == cpuid)
++		tss_init_cpu_entry(cpu);
+ 
+ 	return SEG_SELECTOR(index);
+ }
+diff --git a/minix/kernel/arch/i386/arch_smp.c b/minix/kernel/arch/i386/arch_smp.c
+--- a/minix/kernel/arch/i386/arch_smp.c
++++ b/minix/kernel/arch/i386/arch_smp.c
+@@ -218,6 +222,7 @@
+ 	printf("CPU %d is up\n", cpu);
+ 
+ 	cpu_identify();
++	tss_init_cpu_entry(cpu);
+ 
+ 	lapic_enable(cpu);
+ 	fpu_init();
+diff --git a/minix/kernel/arch/i386/include/arch_proto.h b/minix/kernel/arch/i386/include/arch_proto.h
+--- a/minix/kernel/arch/i386/include/arch_proto.h
++++ b/minix/kernel/arch/i386/include/arch_proto.h
+@@ -251,1 +252,2 @@
+ int tss_init(unsigned cpu, void * kernel_stack);
++void tss_init_cpu_entry(unsigned cpu);

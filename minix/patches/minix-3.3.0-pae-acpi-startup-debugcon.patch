@@ -1,0 +1,101 @@
+diff --git a/minix/drivers/power/acpi/acpi.c b/minix/drivers/power/acpi/acpi.c
+--- a/minix/drivers/power/acpi/acpi.c
++++ b/minix/drivers/power/acpi/acpi.c
+@@ -6,5 +6,14 @@
+ #include "pci.h"
+ 
++static void acpi_debugcon(const char *stage)
++{
++	while (*stage != '\0') {
++		if (sys_outb(0xe9, (unsigned char)*stage++) != OK)
++			return;
++	}
++	(void) sys_outb(0xe9, '\n');
++}
++
+ int acpi_enabled;
+ struct machine machine;
+ 
+@@ -45,62 +54,82 @@
+ 	ACPI_STATUS status;
+ 
++	acpi_debugcon("ACPI_TRACE: subsystem_begin");
+ 	status = AcpiInitializeSubsystem();
+ 	if (ACPI_FAILURE(status))
+ 		return status;
+ 
++	acpi_debugcon("ACPI_TRACE: subsystem_done");
+ 	status = AcpiInitializeTables(NULL, 16, FALSE);
+ 	if (ACPI_FAILURE(status))
+ 		return status;
+ 
++	acpi_debugcon("ACPI_TRACE: tables_done");
+ 	status = AcpiLoadTables();
+ 	if (ACPI_FAILURE(status))
+ 		return status;
+ 
++	acpi_debugcon("ACPI_TRACE: load_done");
+ 	status = AcpiEnableSubsystem(0);
+ 	if (ACPI_FAILURE(status))
+ 		return status;
+ 
++	acpi_debugcon("ACPI_TRACE: enable_done");
+ 	status = AcpiInitializeObjects(0);
+ 	if (ACPI_FAILURE(status))
+ 		return status;
+ 
++	acpi_debugcon("ACPI_TRACE: objects_done");
+ 	set_machine_mode();
+ 	
++	acpi_debugcon("ACPI_TRACE: machine_mode_done");
++	acpi_debugcon("ACPI_TRACE: pci_scan_begin");
+ 	pci_scan_devices();
++	acpi_debugcon("ACPI_TRACE: pci_scan_done");
+ 
+ 	return AE_OK;
+ }
+ 
+ void init_acpi(void)
+ {
+ 	ACPI_STATUS acpi_err;
++	acpi_debugcon("ACPI_TRACE: init_begin");
+ 	/* test conditions for acpi */
+ 	if (sys_getmachine(&machine)) {
++		acpi_debugcon("ACPI_TRACE: no_machine");
+ 		printf("ACPI: no machine\n");
+ 		return;
+ 	}
++	acpi_debugcon("ACPI_TRACE: machine_done");
+ 	if (machine.acpi_rsdp == 0) {
++		acpi_debugcon("ACPI_TRACE: no_rsdp");
+ 		printf("ACPI: no RSDP\n");
+ 		return;
+ 	}
++	acpi_debugcon("ACPI_TRACE: rsdp_done");
+ 	if (init_mem_priv()) {
++		acpi_debugcon("ACPI_TRACE: mem_priv_failed");
+ 		printf("ACPI: no mem access\n");
+ 		return;
+ 	}
++	acpi_debugcon("ACPI_TRACE: mem_priv_done");
+ 
+ 	if ((acpi_err = init_acpica()) == AE_OK) {
+ 		acpi_enabled = 1;
++		acpi_debugcon("ACPI_TRACE: init_done");
+ 		printf("ACPI: ACPI enabled\n");
+ 	}
+ 	else {
+ 		acpi_enabled = 0;
++		acpi_debugcon("ACPI_TRACE: init_failed");
+ 		printf("ACPI: ACPI failed with err %d\n", acpi_err);
+ 	}
+ }
+ 
+ static int sef_cb_init_fresh(int type, sef_init_info_t *info)
+ {
++	acpi_debugcon("ACPI_TRACE: sef_init");
+ 	init_acpi();
++	acpi_debugcon("ACPI_TRACE: sef_init_done");
+ 
+ 	return OK;
+ }

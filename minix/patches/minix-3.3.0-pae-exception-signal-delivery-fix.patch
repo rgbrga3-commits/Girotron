@@ -1,0 +1,10 @@
+diff --git a/minix/kernel/arch/i386/exception.c b/minix/kernel/arch/i386/exception.c
+--- a/minix/kernel/arch/i386/exception.c
++++ b/minix/kernel/arch/i386/exception.c
+@@ -283,6 +283,7 @@
+ 		    (unsigned long)read_cr2(), (unsigned long)read_cr3());
+ 		proc_stacktrace(saved_proc);
+ 	}
++        cause_sig(proc_nr(saved_proc), ep->signum);
+ 	return;
+   }

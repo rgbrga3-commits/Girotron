@@ -1,0 +1,50 @@
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.c b/minix/drivers/usb/usb_storage/usb_storage.c
+--- a/minix/drivers/usb/usb_storage/usb_storage.c
++++ b/minix/drivers/usb/usb_storage/usb_storage.c
+@@ -1725,6 +1725,7 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 					if (USB_CONFIG_DESCRIPTOR_SIZE !=
+ 						cur_desc->bLength) {
++						MASS_TRACE("invalid configuration descriptor length");
+ 						MASS_MSG("Wrong configuration"
+ 							" descriptor length");
+ 						return EXIT_FAILURE;
+@@ -1742,6 +1743,7 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 					if (USB_INTERFACE_DESCRIPTOR_SIZE !=
+ 						cur_desc->bLength) {
++						MASS_TRACE("invalid interface descriptor length");
+ 						MASS_MSG("Wrong interface"
+ 							" descriptor length");
+ 						return EXIT_FAILURE;
+@@ -1764,6 +1766,7 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 					if (USB_ENDPOINT_DESCRIPTOR_SIZE !=
+ 						cur_desc->bLength) {
++						MASS_TRACE("invalid endpoint descriptor length");
+ 						MASS_MSG("Wrong endpoint"
+ 							" descriptor length");
+ 						return EXIT_FAILURE;
+@@ -1791,6 +1794,7 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 				}
+ 
+ 				default: {
++					MASS_TRACE("unexpected configuration descriptor type");
+ 					MASS_MSG("Wrong descriptor type");
+ 					return EXIT_FAILURE;
+ 				}
+@@ -1799,6 +1803,7 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 
+ 		} else {
++			MASS_TRACE("invalid descriptor length or buffer boundary");
+ 			MASS_MSG("Invalid descriptor length");
+ 			return EXIT_FAILURE;
+ 		}
+@@ -1807,7 +1812,10 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 	}
+ 
+ 	/* Total length should match sum of all descriptors' lengths... */
+-	if (cur_byte > buf_len)
++	if (cur_byte > buf_len) {
++		MASS_TRACE("parsed descriptor bytes exceed buffer length");
+ 		return EXIT_FAILURE;
++	}
+ 
+ 	/* ...and descriptors should be valid */

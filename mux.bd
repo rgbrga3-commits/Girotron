@@ -1,0 +1,181 @@
+# mux.bd — Regras vitais da emulação teclado/rato (kbdmux/mousemux)
+
+> **Objectivo:** guardar, num só sítio, a ordem correcta que mantém a
+> emulação PS/2 do BIOS a servir o teclado e o rato na interface — para não
+> voltar a partir o input ao mexer no boot, na rede ou no som.
+> Fontes (lidas em 2026-12-15): `rc.md` §2/§4, `girotron_desktop.c`
+> (input), `girotron-netinit.sh`, `usbd_i386.c`. Se o código mudar,
+> actualizar este documento **na mesma alteração**.
+>
+> **Regra MASTER:** ler `.clinerules` antes de qualquer modificação.
+
+---
+
+## 1. Ordem de arranque que mantém a emulação viva
+
+```
+kernel (menu 1..7)
+  └─ rc.local
+       ├─ launch_desktop()          rc:154  (desktop em fundo)
+       │     └─ espera /var/run/girotron.desktop.ready   rc:160-177 (ate 600 s)
+       │           └─ start_keyboard_services()          rc:596
+       │                 ├─ /service/input  -dev /dev/kbdmux   rc:598-599
+       │                 └─ /service/pckbd                     rc:600-601
+       │                 └─ girotron_input_report()            rc:611-623
+       ├─ worker USB (so com girotron_usb_experimental=yes)
+       │     ├─ devman + /sys (rc:1193-1216)   ├─ PCI   └─ /service/usbd (uma vez)
+       └─ HDC/pendrive: NAO sondado no boot por omissao
+```
+
+- **Sonda de volumes (filho): só DEPOIS da entrada publicada (2026-12-16).**
+  O filho da sonda do Eolita percorre `/dev` e abre nós de bloco (`cNdMpK`,
+  `usb_disk*`): cada `open()`/`access()`/`opendir()` desses é IPC para o
+  **devman**, o mesmo servidor que publica `/dev/kbdmux` e `/dev/mousemux` em
+  `start_keyboard_services()` (rc:596). Com a sonda a correr no primeiro
+  instante, esses pedidos ficavam em fila à frente da publicação dos nós e a
+  interface arrancava **sem teclado e sem rato** no HP real. A ordem fixa é:
+  frame → entrada publicada → sonda. No código: `eolite_diag_autorun` fica a
+  **0** no arranque e `eolite_boot_scan_poll()` (chamado no ciclo) liga-o ao
+  **1.º evento de teclado/rato** (prova de que os nós existem — um evento só
+  chega depois de `/dev/kbdmux`/`/dev/mousemux` estarem publicados), aos
+  **90 s** (`EOLITE_BOOT_SCAN_DELAY`) ou quando o utilizador abre o Eolita /
+  prime F5.
+- **Sonda: também só DEPOIS da fase pesada do rc (2026-12-17).** Depois do 1.º
+  frame o `rc.local` ainda toma o disco (`at_wini`/`ahci`), monta as partições e
+  tenta o HDAudio; o VFS do MINIX é um servidor único, por isso nessa janela
+  qualquer leitura do desktop espera — era a “lentidão logo após a interface”,
+  que só desaparecia quando as partições montavam e o áudio terminava de ser
+  tentado. A sonda passou a esperar também pelo **veredicto do disco do rc**:
+  `/var/run/girotron-hdc-boot.status` **ou** `girotron-at-wini.status` =
+  `ativo|desativado*|indisponivel*|tempo esgotado*` (o mesmo critério que o
+  `rc.local` usa para seguir em frente; basta um dos dois — em QEMU o worker do
+  HDC sai com 239 sem veredicto e o `at_wini` já diz `ativo`), lido no máximo
+  1×/s (`eolite_rc_disk_verdict`). Sem esses ficheiros (imagem sem este rc) vale
+  o prazo de 90 s; com eles a `aguardando`, a sonda espera — tecto de 180 s
+  (`EOLITE_BOOT_SCAN_WAIT_MAX`).
+- **HDAudio no boot: desde 2026-12-17 inicializa mesmo (ler antes de suspeitar
+  do input).** O `rc.local` da base chama `girotron_start_hdaudio` no fim de
+  `start_pci_service`, e a mensagem `GiroTron: HDAudio ativo (/dev/audio)` só
+  prova que o `service up` devolveu 0. Até 2026-12-17 o driver morria logo a
+  seguir (BAR0 do HDA não mapeado: ABI PAE no sysroot vs kernel non-PAE); agora
+  faz MMIO + CORB/RIRB + codec **na mesma janela em que o `at_wini`/`ahci` tomam
+  o disco**. O veredicto do driver vive em `/var/run/girotron-hdaudio.status`
+  (`ativo:` / `PARCIAL:` / `ERRO:`) e aparece no Gerenciador de Status
+  (`SOM DRV:`) e na sonda (linha `hdaudio`, F11). **Decisão do operador
+  (2026-12-17): testar no HP com o áudio a arrancar no boot** — no teste, ver
+  primeiro as unidades do HD; se faltarem, passar a áudio a pedido. Procedimento
+  e critérios em **`som HD.md` §7** e §8.11 do inventário.
+- **Repetições da sonda limitadas (2026-12-17).** Eram `45 × 20 s` = 15 min a
+  varrer `/dev` e a montar FAT/NTFS quando nada montava (a “sonda que não
+  termina”, com o teclado/rato instáveis enquanto durava). Passou a
+  `EOLITE_DIAG_RETRIES` = **3** (~1 min); depois disso a lista só é refeita a
+  pedido (F5/Eolita). Uma ronda morta pelo `alarm` (20 s) não é repetida.
+- **O painel de Status nunca monta nada (2026-12-17).** `status_refresh()`
+  deixou de fazer `service -c up /service/procfs` + `mount -t procfs` +
+  `service refresh pci`: o procfs não monta neste guest/HP (rc.md §4.2) e um
+  `mount` pendente prende o VFS (ecrã a repetir o último quadro). O painel só lê
+  `/var/run/*.status` e o que a sonda já publicou.
+- O desktop só publica `girotron.desktop.ready` **depois do 1.º frame**
+  (`publish_desktop_ready()`, desktop:15563) — é esta sincronia que impede o
+  ecrã preto “à espera do teclado”.
+- `start_keyboard_services` arranca `input` **antes** de `pckbd`, por esta
+  ordem exacta. Nunca inverter nem antecipar para antes do 1.º frame.
+
+## 2. Leitor filho: fds reabertos no filho, nunca herdados mudos
+
+- `input_reader_loop()` (**filho**) chama `input_reader_reopen_devices()`
+  **logo após o `fork()`**: fecha os fds herdados e reabre
+  `/dev/kbdmux`/`/dev/mousemux` **ele próprio, sem `O_NONBLOCK`** (pode
+  bloquear — é um filho). É a correcção “na interface”: quando o worker USB
+  toma o controlador, a emulação PS/2 inicial morre e os fds herdados ficam
+  mudos para sempre em `select()`.
+- O filho reabre também após **30 ciclos de `select()` sem eventos**
+  (30 s mudos = fd de um servidor já morto) e em **erro de `select()`**
+  (excepto `EINTR`) — nunca `_exit(0)` silencioso.
+- O pipe filho→pai é o único caminho de eventos; o ciclo principal **nunca**
+  bloqueia (nada de `open`/`opendir`/`service up` no caminho de desenho).
+- **Pai (`try_reopen_input_devices`)**: só reabre fds **fechados** (`< 0`),
+  com `O_NONBLOCK`, sem tocar nos que estão bons. **Nunca relançar um segundo
+  leitor filho** a partir daí — dois leitores no mesmo mux roubam eventos um
+  ao outro e o input fica mudo. O filho vivo reabre sozinho; se tiver
+  morrido, o pipe fechado marca `input_failed` e o `drain_input_pipe`
+  retoma a leitura directa.
+
+## 3. NUNCA reiniciar serviços de base a pedido (rede/som)
+
+- **`pci`**: nunca `service down/up` a pedido. O PCI é a base do latch USB;
+  reiniciá-lo derruba a enumeração HID (`usb_hid`/`devmand`) e mata a
+  emulação PS/2. Para republicar `/proc/pci` usa-se **só**
+  `service refresh pci` (republica sem reiniciar); se o nó não aparecer,
+  a tentativa directa de drivers NIC não depende dele.
+- **Labels reais**: todo o `service up`/`mount` tem de usar o nome que existe
+  em `/etc/system.conf` (ex.: `mount -t procfs -o rslabel=procfs`). Label
+  inventado (`audio_0`, `rtl8169_0`, `fs_106_*`) → RS `215` garantido.
+- **`exit=0|16` é sucesso; `215` é benigno** (endpoint anterior morto) — a
+  forma do `rc.local` (`start_boot_service`, rc:539-595). Nunca “corrigir” o
+  215 e nunca perder o `$?` à entrada de um `if` (o bug do `try_start` antigo
+  anunciava “ativo” sem som).
+- `/proc` e `/sys` montam-se **a pedido** (rede/som/worker USB pós-desktop),
+  **nunca no arranque**: montar `procfs`/`devman` ou subir `/service/devman`
+  no `rc.local` partiu as unidades do HD no HP real.
+
+## 4. Boot: opção 1 sem `legacy` (estado anterior ao erro — NÃO mexer)
+
+- Opção 1 (default) = `girotron_usb_controller=ehci+ohci` **sem**
+  `girotron_usb_legacy=1`; opção 3 = `ohci` **sem** legacy. Foi assim que
+  ficou **antes** da correcção errada do prompt anterior, que pôs o `legacy`
+  no boot quando a causa estava **na interface** (restart do leitor filho).
+- Em **modo forçado** o `legacy` só avisa; `legacy=1` só conta no modo AUTO
+  (companheiro OHCI, `usbd_i386.c:213-227`). Tomar um controlador legado
+  termina a emulação PS/2 do BIOS — por isso o input tem de sobreviver por
+  `kbdmux`/`mousemux` reabertos no filho, qualquer que seja a opção do menu.
+- Não mexer no boot (`BOOT.CFG`/`tmp-menu7-patch.py`) para “arranjar”
+  teclado/rato sem primeiro provar que a causa não está na interface
+  (§2) nem num restart a pedido (§3).
+
+## 5. Checklist quando o teclado/ratinho morrem
+
+1. **Série do boot:** `launching desktop` → `entrada kbdmux=… mousemux=…`
+   → `USBD: … ready` → `HDAudio ativo`. Se `kbdmux=ausente`, o problema está
+   antes do desktop (`input`/`pckbd` — ver `/var/run/girotron-input.log`).
+2. **No desktop:** `/var/run/girotron-desktop.log` — ciclos de reabertura do
+   filho (`input_reader_reopen_devices`) mostram se os fds voltaram a
+   acordar. Dois leitores filhos = regressão (§2).
+3. **Regra de ouro:** `exit=16` e `error 215` são benignos; `124` é timeout.
+4. **HD:** se as unidades sumirem, comparar o `usr/etc/rc.local` da imagem
+   com a base (109963 B, sha `10bf8f898e…`) — nunca substituir o `rc.local`.
+5. **Sonda de volumes:** `/var/run/girotron-desktop.log` — a linha
+   `Eolita: sonda de volumes lancada com a entrada ja' publicada
+   (teclado=N rato=M eventos, rc=disco pronto, T s)`. `rc=sem ficheiro de
+   estado` = imagem sem o veredicto do rc; `rc=sem veredicto (prazo)` = o rc
+   ficou “aguardando” até ao tecto de 600 s. Se a sonda arrancar **antes** de
+   haver um evento de entrada, a ordem de arranque foi partida outra vez (§1):
+   ver `eolite_diag_autorun`/`eolite_boot_scan_poll()`.
+6. **Lentidão (não é o teclado, é trabalho de fundo):** na sonda (F11), a linha
+   `TEMPOS` do `/var/run/girotron-hdc.log` **não** pode dizer `ha 0s`/`ha 1s` a
+   cada leitura, e o fim desse ficheiro **não** pode ser
+   `USBD-TRACE: OHCI: setup device/endpoint A/E` em repetição. Um rasto por
+   transferência era o laço do `usbd` (2026-12-17, `PROCEDIMENTO-GERAL` §1 R10 e
+   inventário §8.12): o registo enchia os 32 KB e era truncado sem parar. No
+   desktop, o **Gerenciador de Status** passou a ler **uma vez ao abrir** e só
+   com **F5**; se voltar a ver `fork`+`/bin/sh` em ciclo com o painel aberto,
+   `util_poll()` voltou a religar-se sozinho.
+7. **Sonda do console (`sonda` no Terminal):** tem de ser **só leitura** — a
+   secção `ESCRITA` deve dizer `nao executada` (a prova de escrita é
+   `sonda` + `escrita` nos parâmetros), os volumes grandes devem mostrar
+   `livres=?`/`usados=?` com o motivo, e o relatório tem de aparecer em ~15-20 s
+   (1.ª amostra + 12 s da 2.ª). Se ficar em `Sonda PARCIAL (prazo de 80 s
+   esgotado…)`, algum volume não responde: ver a nota
+   `== sonda interrompida pelo prazo… ==` no fim do relatório
+   (`/var/run/girotron-clipboard.txt`, F11 no Eolita grava `sonda.md`). O HD
+   **não** pode ficar a ler/gravar durante a sonda (2026-12-17, inventário
+   §8.13).
+
+## 6. Inventário desta linha
+
+- `rc.local` na imagem = o da `eolita-noscan` (109963 B). **Nunca substituir**
+  nas camadas seguintes (`Make-Llama2Image.sh` não o toca).
+- Imagem de referência actual e sha: ver §8.5 de
+  `INVENTARIO-SMP-NONPAE-LLAMA2-MENU7.md`.
+- Ordem de montagem obrigatória: **menu → monitor (`BOOT=97916`,
+  `nextboot`) → FAT do modelo**.

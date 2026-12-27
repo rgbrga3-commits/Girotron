@@ -1,0 +1,11 @@
+diff --git a/minix/servers/input/input.c b/minix/servers/input/input.c
+--- a/minix/servers/input/input.c
++++ b/minix/servers/input/input.c
+@@ -726,1 +726,3 @@
+-	sef_startup();
++	input_init_trace("INPUT_STARTUP before_sef_startup");
++	sef_startup();
++	input_init_trace("INPUT_STARTUP after_sef_startup");
+@@ -734,1 +736,2 @@
++	input_init_trace("INPUT_MAIN begin");
+ 	input_startup();

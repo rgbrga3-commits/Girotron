@@ -1,0 +1,23 @@
+diff --git a/sbin/init/init.c b/sbin/init/init.c
+--- a/sbin/init/init.c
++++ b/sbin/init/init.c
+@@ -233,17 +233,17 @@ boot_debug(const char *message)
+ 	int fd;
+ 	size_t len;
+ 
+ 	len = strlen(message);
+-	fd = open("/dev/tty00", O_WRONLY | O_NONBLOCK);
++	fd = open("/dev/tty00", O_WRONLY | O_NONBLOCK | O_NOCTTY);
+ 	if (fd != -1) {
+ 		(void)write(fd, message, len);
+ 		(void)close(fd);
+ 	}
+-	fd = open(_PATH_CONSOLE, O_WRONLY | O_NONBLOCK);
++	fd = open(_PATH_CONSOLE, O_WRONLY | O_NONBLOCK | O_NOCTTY);
+ 	if (fd == -1) {
+ 		(void)write(STDERR_FILENO, message, len);
+ 		return;
+ 	}
+ 	(void)write(fd, message, len);
+ 	(void)close(fd);
+ }

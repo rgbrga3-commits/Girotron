@@ -1,0 +1,4 @@
+﻿OK    'rtl8169' esperado 'rtl8169' 
+OK    'e1000' esperado 'e1000' 
+OK    '' esperado '' 
+OK    'virtio_net' esperado 'virtio_net' 

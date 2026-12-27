@@ -1,0 +1,86 @@
+diff --git a/minix/include/ddekit/types.h b/minix/include/ddekit/types.h
+--- a/minix/include/ddekit/types.h
++++ b/minix/include/ddekit/types.h
+@@ -10,13 +10,16 @@
+ #ifndef _DDEKIT_TYPES_H
+ #define _DDEKIT_TYPES_H
+ 
++#include <stdint.h>
++
+ typedef signed char        ddekit_int8_t;
+ typedef unsigned char      ddekit_uint8_t;
+ typedef signed short int   ddekit_int16_t;
+ typedef unsigned short int ddekit_uint16_t;
+ typedef signed int         ddekit_int32_t;
+ typedef unsigned int       ddekit_uint32_t;
+ 
+ typedef unsigned long      ddekit_addr_t;
++typedef uint64_t           ddekit_phys_addr_t;
+ 
+ #endif
+diff --git a/minix/include/ddekit/pgtab.h b/minix/include/ddekit/pgtab.h
+--- a/minix/include/ddekit/pgtab.h
++++ b/minix/include/ddekit/pgtab.h
+@@ -31 +31 @@
+-void ddekit_pgtab_set_region(void *virt, ddekit_addr_t phys, int pages,
++void ddekit_pgtab_set_region(void *virt, ddekit_phys_addr_t phys, int pages,
+@@ -42 +42 @@
+-void ddekit_pgtab_set_region_with_size(void *virt, ddekit_addr_t phys,
++void ddekit_pgtab_set_region_with_size(void *virt, ddekit_phys_addr_t phys,
+@@ -61 +61 @@
+-ddekit_addr_t ddekit_pgtab_get_physaddr(const void *virt);
++ddekit_phys_addr_t ddekit_pgtab_get_physaddr(const void *virt);
+@@ -70 +70 @@
+-ddekit_addr_t ddekit_pgtab_get_virtaddr(const ddekit_addr_t physical);
++ddekit_addr_t ddekit_pgtab_get_virtaddr(const ddekit_phys_addr_t physical);
+diff --git a/minix/lib/libddekit/src/mem.c b/minix/lib/libddekit/src/mem.c
+--- a/minix/lib/libddekit/src/mem.c
++++ b/minix/lib/libddekit/src/mem.c
+@@ -81 +81 @@
+-	ddekit_addr_t phys;	
++	ddekit_phys_addr_t phys;
+@@ -88 +88,2 @@
+-	DDEBUG_MSG_VERBOSE("%p, phys: %p, size: %p.",r, phys, size);
++	DDEBUG_MSG_VERBOSE("%p, phys: %llx, size: %d.", r,
++	    (unsigned long long)phys, size);
+diff --git a/minix/lib/libddekit/src/pgtab.c b/minix/lib/libddekit/src/pgtab.c
+--- a/minix/lib/libddekit/src/pgtab.c
++++ b/minix/lib/libddekit/src/pgtab.c
+@@ -33 +33 @@
+-static struct dde_pgtab_region * find_region_phys(ddekit_addr_t pa);
++static struct dde_pgtab_region * find_region_phys(ddekit_phys_addr_t pa);
+@@ -37 +37 @@
+-	ddekit_addr_t phy_start;
++	ddekit_phys_addr_t phy_start;
+@@ -149 +149 @@
+-static struct dde_pgtab_region * find_region_phys(ddekit_addr_t pa)
++static struct dde_pgtab_region * find_region_phys(ddekit_phys_addr_t pa)
+@@ -160 +160,2 @@
+-		DDEBUG_MSG_VERBOSE("No phys->virt mapping found for %x", pa);  
++		DDEBUG_MSG_VERBOSE("No phys->virt mapping found for %llx",
++		    (unsigned long long)pa);
+@@ -185 +185 @@
+-void ddekit_pgtab_set_region(void *virt, ddekit_addr_t phys, int pages, int type)
++void ddekit_pgtab_set_region(void *virt, ddekit_phys_addr_t phys, int pages, int type)
+@@ -193 +193 @@
+-void ddekit_pgtab_set_region_with_size(void *virt, ddekit_addr_t phys, int size, int type)
++void ddekit_pgtab_set_region_with_size(void *virt, ddekit_phys_addr_t phys, int size, int type)
+@@ -237 +237 @@
+-ddekit_addr_t ddekit_pgtab_get_physaddr(const void *virt)
++ddekit_phys_addr_t ddekit_pgtab_get_physaddr(const void *virt)
+@@ -240 +240 @@
+-	ddekit_addr_t ret = 0;
++	ddekit_phys_addr_t ret = 0;
+@@ -247 +247,2 @@
+-		DDEBUG_MSG_VERBOSE("pa: %p -> %p\n", virt, ret);
++		DDEBUG_MSG_VERBOSE("pa: %p -> %llx\n", virt,
++		    (unsigned long long)ret);
+@@ -256 +256 @@
+-ddekit_addr_t ddekit_pgtab_get_virtaddr(const ddekit_addr_t physical)
++ddekit_addr_t ddekit_pgtab_get_virtaddr(const ddekit_phys_addr_t physical)
+@@ -260 +260 @@
+-    r = find_region_phys((ddekit_addr_t)physical);
++    r = find_region_phys(physical);
+@@ -264 +264 @@
+-		return ((ddekit_addr_t) physical - r->phy_start) + r->vm_start;
++		return (ddekit_addr_t)(physical - r->phy_start) + r->vm_start;

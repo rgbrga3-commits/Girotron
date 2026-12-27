@@ -1,0 +1,13 @@
+Tue Dec 22 21:17:40 -03 2026
+qemu: 1
+-rw-r--r-- 1 root root    0 Dec 22 21:16 /tmp/s44.dbg
+-rw-r--r-- 1 root root 1067 Dec 22 21:17 /tmp/s44.ser
+qemu-system-i386: warning: TCG doesn't support requested feature: CPUID.80000001H:EDX.syscall [bit 11]
+qemu-system-i386: warning: TCG doesn't support requested feature: CPUID.80000001H:EDX.lm [bit 29]
+qemu-system-i386: warning: TCG doesn't support requested feature: CPUID.80000001H:EDX.syscall [bit 11]
+qemu-system-i386: warning: TCG doesn't support requested feature: CPUID.80000001H:EDX.lm [bit 29]
+qemu-system-i386: warning: TCG doesn't support requested feature: CPUID.80000001H:EDX.syscall [bit 11]
+qemu-system-i386: warning: TCG doesn't support requested feature: CPUID.80000001H:EDX.lm [bit 29]
+qemu-system-i386: warning: TCG doesn't support requested feature: CPUID.80000001H:EDX.syscall [bit 11]
+qemu-system-i386: warning: TCG doesn't support requested feature: CPUID.80000001H:EDX.lm [bit 29]
+-rwxrwxrwx 1 root root 396361728 Dec 22 21:15 /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/downloads/tmp-s44-diag.img

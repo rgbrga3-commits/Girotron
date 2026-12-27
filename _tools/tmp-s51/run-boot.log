@@ -1,0 +1,9 @@
+qemu pid 4972 monitor tcp:5634
+  + 11:06:39 GiroTron: rc.local started
+  + 11:07:24 iniciando input: ativo
+  + 11:07:34 drivers de disco ativos
+  + 11:07:34 blindagem USB
+  + 11:07:34 ensuring USB device manager
+  + 11:07:39 device enumeration completed
+qemu parado
+serial: 12996 bytes; resumo.txt escrito

@@ -1,0 +1,210 @@
+﻿python : 
+.......F.F.....FFFF..FF
+No linha:1 caractere:299
++ ... ols\tests'; python -m 
+unittest 
+test_girotron_blindagem_usb 
+test_girot ...
++                 ~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          
+    : NotSpecified: (.....  
+  ..F.F.....FFFF..FF:Stri   
+ ng) [], RemoteException
+    + FullyQualifiedErrorId 
+    : NativeCommandError
+ 
+============================
+============================
+==============
+FAIL: test_automatic_boot_ac
+tivation_is_refused (test_gi
+rotron_netinit.NetinitTests.
+test_automatic_boot_activati
+on_is_refused)
+POLITICA 2026-12-20: sem 
+pedido explicito a rede nao 
+arranca (o
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_netinit.py", line 80, in t
+est_automatic_boot_activatio
+n_is_refused
+    self.assertEqual(code, 
+0)
+AssertionError: 1 != 0
+
+============================
+============================
+==============
+FAIL: test_dhcp_default (tes
+t_girotron_netinit.NetinitTe
+sts.test_dhcp_default)
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_netinit.py", line 43, in 
+test_dhcp_default
+    self.assertEqual(code, 
+0)
+AssertionError: 1 != 0
+
+============================
+============================
+==============
+FAIL: test_invalid_config (t
+est_girotron_netinit.Netinit
+Tests.test_invalid_config) 
+(config='MODO=outro\n')
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_netinit.py", line 61, in 
+test_invalid_config
+    self.assertIn("CONFIG-IN
+VALIDA", status)
+AssertionError: 
+'CONFIG-INVALIDA' not found 
+in ''
+
+============================
+============================
+==============
+FAIL: test_invalid_config (t
+est_girotron_netinit.Netinit
+Tests.test_invalid_config) (
+config='MODO=estatico\nIP=99
+9.1.1.1\n')
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_netinit.py", line 61, in 
+test_invalid_config
+    self.assertIn("CONFIG-IN
+VALIDA", status)
+AssertionError: 
+'CONFIG-INVALIDA' not found 
+in ''
+
+============================
+============================
+==============
+FAIL: test_invalid_config (t
+est_girotron_netinit.Netinit
+Tests.test_invalid_config) (
+config='MODO=estatico\nIP=1.
+2.3\n')
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_netinit.py", line 61, in 
+test_invalid_config
+    self.assertIn("CONFIG-IN
+VALIDA", status)
+AssertionError: 
+'CONFIG-INVALIDA' not found 
+in ''
+
+============================
+============================
+==============
+FAIL: test_invalid_config (t
+est_girotron_netinit.Netinit
+Tests.test_invalid_config) (
+config='MODO=estatico\nIP=1.
+2.3.4\nGATEWAY=x\n')
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_netinit.py", line 61, in 
+test_invalid_config
+    self.assertIn("CONFIG-IN
+VALIDA", status)
+AssertionError: 
+'CONFIG-INVALIDA' not found 
+in ''
+
+============================
+============================
+==============
+FAIL: test_stale_lock_with_d
+ead_pid_is_removed (test_gir
+otron_netinit.NetinitTests.t
+est_stale_lock_with_dead_pid
+_is_removed)
+2026-12-23 (S45): o netinit 
+grava o seu PID no lock.  
+Se o lock
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_netinit.py", line 185, in 
+test_stale_lock_with_dead_pi
+d_is_removed
+    self.assertEqual(result.
+returncode, 0)
+AssertionError: 1 != 0
+
+============================
+============================
+==============
+FAIL: test_static_valid (tes
+t_girotron_netinit.NetinitTe
+sts.test_static_valid)
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_netinit.py", line 51, in 
+test_static_valid
+    self.assertEqual(code, 
+0)
+AssertionError: 1 != 0
+
+----------------------------
+----------------------------
+--------------
+Ran 20 tests in 2.289s
+
+FAILED (failures=8)

@@ -1,0 +1,17 @@
+diff --git a/minix/servers/vm/alloc.c b/minix/servers/vm/alloc.c
+--- a/minix/servers/vm/alloc.c
++++ b/minix/servers/vm/alloc.c
+@@ -29,2 +29,2 @@
+ static void free_pages(phys_bytes addr, int pages);
+-static phys_bytes alloc_pages(int pages, int flags);
++static phys_clicks alloc_pages(int pages, int flags);
+@@ -404,7 +404,7 @@
+-static phys_bytes alloc_pages(int pages, int memflags)
++static phys_clicks alloc_pages(int pages, int memflags)
+ {
+ 	phys_bytes boundary16 = 16 * 1024 * 1024 / VM_PAGE_SIZE;
+ 	phys_bytes boundary1  =  1 * 1024 * 1024 / VM_PAGE_SIZE;
+-	phys_bytes mem = NO_MEM, i;	/* page number */
++	phys_clicks mem = NO_MEM, i;	/* page number */
+ 	int maxpage = NUMBER_PHYSICAL_PAGES - 1;
+ 	static int lastscan = -1;

@@ -1,0 +1,30 @@
+diff --git a/sys/arch/i386/stand/lib/exec.c b/sys/arch/i386/stand/lib/exec.c
+--- a/sys/arch/i386/stand/lib/exec.c
++++ b/sys/arch/i386/stand/lib/exec.c
+@@ -257,20 +257,23 @@
+ static int
+ ram_root_requested(const char *args)
+ {
+ 	const char *arg;
+-	size_t len = sizeof("rootdevname=ram") - 1;
++	size_t len;
+ 
+ 	while (args != NULL) {
+ 		while (*args == ' ' || *args == '\t')
+ 			args++;
+ 		if (*args == '\0')
+ 			break;
+ 		arg = args;
+ 		while (*args != '\0' && *args != ' ' && *args != '\t')
+ 			args++;
+-		if ((size_t)(args - arg) == len &&
+-		    strncmp(arg, "rootdevname=ram", len) == 0)
++		len = (size_t)(args - arg);
++		if ((len == sizeof("rootdevname=ram") - 1 &&
++		    strncmp(arg, "rootdevname=ram", len) == 0) ||
++		    (len == sizeof("rootdevname=imgrd") - 1 &&
++		    strncmp(arg, "rootdevname=imgrd", len) == 0))
+ 			return 1;
+ 	}
+ 	return 0;
+ }

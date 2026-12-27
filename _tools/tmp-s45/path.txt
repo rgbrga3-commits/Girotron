@@ -1,0 +1,14 @@
+﻿== etc/rc ==
+ PATH=/usr/local/sbin:/usr/pkg/sbin:/usr/sbin:/sbin:/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin
+export TERM PATH
+== etc/profile ==
+ PATH=/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin:/usr/games
+	PATH=${HOME}/bin:${PATH}
+	PATH=/usr/local/sbin:/usr/pkg/sbin:/usr/sbin:/sbin:${PATH}
+		PATH=${HOME}/sbin:${PATH}
+export LD_LIBRARY_PATH="/usr/local/lib:/usr/pkg/lib:/usr/lib:/lib"
+export PATH TZ
+== usr/etc/rc.local ==
+ 
+== etc/rc.subr ==
+ 

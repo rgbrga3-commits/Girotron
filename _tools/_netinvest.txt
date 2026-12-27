@@ -1,0 +1,8 @@
+===INETCONF===
+Build-GiroTron-RAMRoot-Image.sh:753:# /etc/inet.conf a condizer (ver start_net_services em girotron_x86.rc).
+===RSINET===
+===DEV MAND===
+/root/minix-src/minix/commands/devmand
+/root/minix-src/minix/commands/devmand/devmand.cfg
+/root/minix-src/minix/commands/devmand/obj/devmand
+===SYSTEMCONF===

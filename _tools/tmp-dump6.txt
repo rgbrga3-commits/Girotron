@@ -1,0 +1,49 @@
+390:static void draw_assoc(struct app_window *window);
+394:static void assoc_load_from_fat_async(struct app_window *window);
+399:static void assoc_key(struct app_window *window, const struct input_event *event);
+1861:static int eolite_volume_open[MAX_WINDOWS];
+1917:static void eolite_draw(struct app_window *window, int slot);
+1920:static void eolite_key(struct app_window *window, int slot,
+1922:static void eolite_click(struct app_window *window, int slot, int local_x,
+1924:static void eolite_enter(struct app_window *window, int slot);
+1934:static void eolite_size_text(uint32_t size, char *out, size_t capacity);
+1954:static void eolite_paste_run(struct app_window *window, int slot);
+1958:static void eolite_copy_text_clipboard(struct app_window *window, int slot);
+1962:static const char *eolite_error_text(int code);
+1980:static void eolite_edit_key(struct app_window *window, int slot, int code,
+1982:static void eolite_list_key(struct app_window *window, int slot, int code,
+1991:static int eolite_write_text(struct app_window *window, int slot,
+1993:static int eolite_read_text(struct app_window *window, int slot,
+2023:static int eolite_open_source(struct app_window *window, int slot);
+2029:static const char *eolite_probe_errno_text(int error);
+2130:static void eolite_draw_icon(int x, int y, int icon)
+2414:static int eolite_clip_volume_open;
+2438:static int eolite_clip_open(const char *device)
+2903:static void eolite_paste_clipboard_text(struct app_window *window, int slot)
+3097:static void eolite_paste_run(struct app_window *window, int slot)
+3205:static int eolite_open_source(struct app_window *window, int slot);
+3206:static int eolite_read_text(struct app_window *window, int slot,
+3279:static void eolite_enter(struct app_window *window, int slot)
+3564:static int eolite_diag_autorun;
+3669:static void eolite_vol_size_text(char *out, size_t capacity, uint64_t bytes)
+4347:static void eolite_draw(struct app_window *window, int slot)
+4549:static void eolite_click(struct app_window *window, int slot, int local_x,
+5295:static void eolite_size_text(uint32_t size, char *out, size_t capacity)
+6770:static const char *eolite_error_text(int code)
+6869:static void eolite_edit_key(struct app_window *window, int slot, int code,
+6956:static void eolite_list_key(struct app_window *window, int slot, int code,
+7158:static void eolite_key(struct app_window *window, int slot,
+7316:static const char *eolite_probe_errno_text(int error)
+7428:static int eolite_open_source(struct app_window *window, int slot)
+7846:static int eolite_read_text(struct app_window *window, int slot,
+7871:static void eolite_copy_text_clipboard(struct app_window *window, int slot)
+7912:static int eolite_write_text(struct app_window *window, int slot,
+16506:static int eolite_status_is_rc_verdict(const char *text)
+17944:static assoc_entry_t assoc_entries[ASSOC_MAX];
+17945:static int assoc_count;
+17947:static void assoc_reload_ram(struct app_window *window)
+17960:static void assoc_apply(struct app_window *window)
+17994:static void assoc_save_all(struct app_window *window)
+18015:static void draw_assoc(struct app_window *window)
+18055:static void assoc_key(struct app_window *window,
+18862:static void assoc_load_from_fat_async(struct app_window *window)

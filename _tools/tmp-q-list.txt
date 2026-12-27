@@ -1,0 +1,65 @@
+﻿== / (17) ==
+METALOG METALOG.sanitised bin boot dev etc home lib mnt proc root sbin service sys tmp usr var
+== /bin (41) ==
+[ cat chgrp chmod cp cpio date df echo ed expr hostname intr kill ksh ln loadkeys ls mkdir mount mv netconf pax printconfig printroot pwd readclock rm rmdir service setup sh sleep stty sync sysenv tar test umount update_bootcfg updateboot
+== /sbin (14) ==
+chown fsck fsck_ext2fs fsck_mfs halt init mkfs.mfs mknod newfs_ext2fs nologin ping poweroff reboot shutdown
+== /usr (23) ==
+Makefile adm ast benchmarks bin etc games include lib libexec log man mdec pkg preserve run sbin share spool src tests tmp var
+== /usr/bin (322) ==
+DESCRIBE MAKEDEV add_route apropos arp asa at atnormalize autopart awk backup banner basename bsdtar bsfilt btrace bunzip2 bzcat bzip2 bzip2recover cal calendar cawf cdprobe checknr chfn chgrp chpass chsh ci cksum cleantmp clear cmp co col colcrt colrm column comm compress cpio cprofalyze crc cron crontab csplit ctags cut dd decomp16 del_route deroff devmand devsize dhcpd dhrystone diff dirname diskctl dosdir dosread doswrite du egrep eject env ex expand false fbdctl fdisk fetch fgrep file find finger fix flex flex++ fold format fpr from fsplit ftp gcov-pull genassym getopt girotron girotron_bootlog girotron_llm girotron_pkgin grep groups gunzip gzcat gzexe gzip head hexdump host hostaddr id ifconfig ifdef in.rshd in.telnetd indent info infocmp infokey install install-info ipcrm ipcs irdpd isodir isoinfo isoread join jot lam last ldd leave less lessecho lesskey lex loadfont loadramdisk lock logger login logname look lorder lp lpd lspci lua luac lzcat lzma lzmainfo m4 machine mail make makeinfo man mandoc md2 md4 md5 menuc mesg mined ministat minixai mkdep mkfifo mkstr mktemp more msgc mt nbperf newgrp nice nl nohup nonamed nroff od page part partition passwd paste patch pathchk pkgin pkgin_all pkgin_cd pkgin_sets player playwave postinstall pr pr_routes prep printenv printf profile progressbar ps pwhash ramdisk rarpd rawspeed rcp readlink recwave remsync renice repartition restore rev rget rlogin rmd160 rotate rput rsh rz screendump sdiff sed seq sha1 shar shlock shuffle slip soelim sonda sort spell split sprofalyze sprofdiff sqlite3 srccrc stat su sum svclog svrctl swifi synctree syslogd sz tail tar tcpd tcpdp tcpstat tee term termcap texi2dvi texindex tget tic time tokenizer.bin top toproto touch tput tr true truncate tsort ttn tty udpstat ul uname uncompress unexpand unifdef unifdefall uniq units unlzma unvis unxz unzip update uptime users uudecode uuencode uuidgen version vi view vis vol w wall wc what whatis whereis which who whoami whois worldstone write writeisofs xargs xstr xz xzcat yacc yes zcat zcmp zdiff zdump zegrep zfgrep zforce zgrep zless zmore znew
+== /usr/sbin (29) ==
+chown chroot group groupadd groupdel groupinfo groupmod i2cscan installboot_nbsd kernel link mkfs.mfsv3 mkproto mtree newfs_mfs postinstall pwd_mkdb rdate traceroute unlink user useradd userdel userinfo usermod vipw vnconfig vndconfig zic
+== /service (64) ==
+acpi ahci ai_netd amddev at_wini atl2 devman dp8390 dpeth ds e1000 es1370 es1371 ext2 fb fbd filter floppy fxp girotron_ai_kernel_test_probe girotron_hdc hdaudio hello hgfs inet input ipc is lance log lwip memory mfs minixai_kernel_test mmc orinoco pci pckbd pfs pm printer procfs pty random readclock.drv rs rtl8139 rtl8169 sb16 sched ti1225 tty uds usb_hid usb_hub usb_storage usbd vbfs vbox vfs virtio_blk virtio_net vm vnd
+== /etc (45) ==
+boot.cfg.default defaults devmand fstab fstab gettytab girotron-bootlog girotron-devmand-run girotron-minixai-force-scalar girotron-net-enable girotron-net-pci girotron-netinit group hostname.file inet.conf man.conf master.passwd mk.conf motd mtab mtree passwd profile protocols pwd.db rc rc.cd rc.conf rc.daemons.dist rc.net rc.shutdown rc.subr release resolv.conf rs.inet rs.single services shells spwd.db syslog.conf system.conf system.conf.d termcap ttys utmp
+== /etc/system.conf.d (13) ==
+atl2 e1000 fxp hdaudio ipc lance rtl8139 rtl8169 usb_hid usb_hub usb_storage usbd virtio_net
+== /var/run (0) ==
+
+== conteudo ==
+--- etc/inet.conf (20) ---
+psip0 { default; };
+
+--- etc/girotron-net-pci (619) ---
+8086:100e e1000
+8086:100f e1000
+8086:107c e1000
+8086:10cd e1000
+8086:10d3 e1000
+8086:10de e1000
+8086:105e e1000
+1af4:1000 virtio_net
+10ec:8129 rtl8169
+10ec:8136 rtl8169
+10ec:8167 rtl8169
+10ec:8169 rtl8169
+10ec:8168 rtl8169
+1186:4300 rtl8169
+1259:c107 rtl8169
+1385:8169 rtl8169
+16ec:0116 rtl8169
+1737:1032 rtl8169
+10ec:8139 rtl8139
+02ac:1012 rtl8139
+1065:8139 rtl8139
+1113:1211 rtl8139
+1186:1300 rtl8139
+1186:1340 rtl8139
+11db:1234 rtl8139
+1259:a117 rtl8139
+1259:a11e rtl8139
+126c:1211 rtl8139
+13d1:ab06 rtl8139
+1432:9130 rtl8139
+14ea:ab06 rtl8139
+14ea:ab07 rtl8139
+1500:1360 rtl8139
+1743:8139 rtl8139
+4033:1360 rtl8139
+
+--- etc/girotron-net-enable (0) ---
+
+--- etc/dhcpd.conf: nao encontrado: etc/dhcpd.conf
+--- etc/rc.local: nao encontrado: etc/rc.local

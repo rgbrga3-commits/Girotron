@@ -1,0 +1,6 @@
+diff --git a/minix/kernel/arch/i386/arch_smp.c b/minix/kernel/arch/i386/arch_smp.c
+--- a/minix/kernel/arch/i386/arch_smp.c
++++ b/minix/kernel/arch/i386/arch_smp.c
+@@ -94,1 +94,1 @@
+-	memcpy(&__ap_idt_tab, gdt, sizeof(idt));
++	memcpy(&__ap_idt_tab, idt, sizeof(idt));

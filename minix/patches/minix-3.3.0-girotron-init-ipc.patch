@@ -1,0 +1,17 @@
+diff --git a/minix/kernel/proc.c b/minix/kernel/proc.c
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -419,6 +419,13 @@
+   int result;					/* the system call's result */
+   int src_dst_p;				/* Process slot number */
+   char *callname;
++  static int girotron_init_ipc_reported;
++
++  if (caller_ptr->p_nr == INIT_PROC_NR && !girotron_init_ipc_reported) {
++      girotron_init_ipc_reported = 1;
++      printf("GIROTRON: init entered IPC call=%d dst=%d\n",
++          call_nr, src_dst_e);
++  }
+ 
+   /* Check destination. RECEIVE is the only call that accepts ANY (in addition
+    * to a real endpoint). The other calls (SEND, SENDREC, and NOTIFY) require an

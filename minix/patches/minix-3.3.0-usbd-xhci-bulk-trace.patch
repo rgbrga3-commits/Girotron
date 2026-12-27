@@ -1,0 +1,30 @@
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -859,6 +859,7 @@
+ 		if (length > XHCI_DMA_BUFFER_SIZE)
+ 			return EXIT_FAILURE;
+ 		memcpy(controller->data_memory, request->data, length);
+ 	}
++	usbd_trace(direction_in ?
++		"xHCI: submit bulk IN" : "xHCI: submit bulk OUT");
+ 	controller->transfer_active = 1;
+ 	controller->transfer_done = 0;
+ 	controller->transfer_ticks = 0;
+@@ -1081,6 +1082,13 @@
+ 	actual = residual > controller->transfer_requested ? 0 :
+ 		controller->transfer_requested - residual;
++	if (!controller->transfer_control) {
++		if (code == XHCI_CC_SUCCESS) {
++			if (actual == controller->transfer_requested)
++				usbd_trace("xHCI: bulk transfer completed at requested length");
++			else
++				usbd_trace("xHCI: bulk transfer completed short");
++		}
++		else if (code == XHCI_CC_SHORT_PACKET)
++			usbd_trace("xHCI: bulk transfer completed short");
++		else
++			usbd_trace("xHCI: bulk transfer completion failed");
++	}
+ 	if (code == XHCI_CC_SUCCESS && controller->transfer_control)
+ 		actual = controller->transfer_requested;

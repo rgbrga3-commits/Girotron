@@ -1,0 +1,133 @@
+diff --git a/minix/lib/libblockdriver/driver.c b/minix/lib/libblockdriver/driver.c
+--- a/minix/lib/libblockdriver/driver.c
++++ b/minix/lib/libblockdriver/driver.c
+@@ -124,6 +124,22 @@ static void send_reply(endpoint_t endpt, message *m_ptr, int ipc_status)
+ {
+ /* Send a reply message to a request. */
+   int r;
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  static unsigned int trace_sequence;
++  int trace_reply;
++  unsigned int trace_request;
++
++  trace_reply = m_ptr->m_type == BDEV_REPLY && trace_sequence < 32;
++  trace_request = trace_sequence;
++  if (trace_reply) {
++	trace_sequence++;
++	printf("GIROTRON_BLOCK_REPLY: IPC send begin seq=%u id=%d "
++		"endpoint=%d ipc_status=%d result=%d\n", trace_request,
++		m_ptr->m_lblockdriver_lbdev_reply.id, endpt, ipc_status,
++		m_ptr->m_lblockdriver_lbdev_reply.status);
++  }
++#endif
+ 
+   /* If we would block sending the message, send it asynchronously. The NOREPLY
+    * flag is set because the caller may also issue a SENDREC (mixing sync and
+@@ -138,6 +153,12 @@ static void send_reply(endpoint_t endpt, message *m_ptr, int ipc_status)
+   else
+ 	r = asynsend3(endpt, m_ptr, AMF_NOREPLY);
+ 
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  if (trace_reply)
++	printf("GIROTRON_BLOCK_REPLY: IPC send returned seq=%u id=%d "
++		"endpoint=%d error=%d\n", trace_request,
++		m_ptr->m_lblockdriver_lbdev_reply.id, endpt, r);
++#endif
+   if (r != OK)
+ 	printf("blockdriver: unable to send reply to %d: %d\n", endpt, r);
+ }
+@@ -159,6 +181,17 @@ void blockdriver_reply(message *m_ptr, int ipc_status, int reply)
+ /* Reply to a block request sent to the driver. */
+   message m_reply;
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  static unsigned int trace_sequence;
++  int trace_reply;
++  unsigned int trace_request;
++
++  trace_reply = IS_BDEV_RQ(m_ptr->m_type) && trace_sequence < 64;
++  trace_request = trace_sequence;
++  if (trace_reply) {
++	trace_sequence++;
++	printf("GIROTRON_BLOCK_REPLY: reply begin seq=%u id=%d "
++		"type=%d minor=%d endpoint=%d result=%d\n", trace_request,
++		m_ptr->m_lbdev_lblockdriver_msg.id, m_ptr->m_type,
++		(int) m_ptr->m_lbdev_lblockdriver_msg.minor,
++		m_ptr->m_source, reply);
++  }
++#endif
+ 
+   if (reply == EDONTREPLY)
+ 	return;
+@@ -169,7 +202,13 @@ void blockdriver_reply(message *m_ptr, int ipc_status, int reply)
+   m_reply.m_lblockdriver_lbdev_reply.id = m_ptr->m_lbdev_lblockdriver_msg.id;
+ 
+   send_reply(m_ptr->m_source, &m_reply, ipc_status);
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  if (trace_reply)
++	printf("GIROTRON_BLOCK_REPLY: reply returned seq=%u id=%d\n",
++		trace_request, m_ptr->m_lbdev_lblockdriver_msg.id);
++#endif
+ }
+@@ -464,6 +503,10 @@ void blockdriver_process_on_thread(struct blockdriver *bdp, message *m_ptr,
+   int r;
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  static unsigned int trace_sequence;
++  int trace_reply;
++  unsigned int trace_request;
++#endif
+ #ifdef GIROTRON_IMGRD_DIAGNOSTICS
+   static unsigned int imgrd_io_requests;
+@@ -488,6 +531,12 @@ void blockdriver_process_on_thread(struct blockdriver *bdp, message *m_ptr,
+ 
+   trace_start(id, m_ptr);
+ 
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  trace_reply = IS_BDEV_RQ(m_ptr->m_type) && trace_sequence < 64;
++  trace_request = trace_sequence;
++  if (trace_reply)
++	trace_sequence++;
++#endif
++
+ #ifdef GIROTRON_IMGRD_DIAGNOSTICS
+   imgrd_io_request = m_ptr->m_lbdev_lblockdriver_msg.minor == 6 &&
+@@ -550,10 +600,28 @@ void blockdriver_process_on_thread(struct blockdriver *bdp, message *m_ptr,
+   if (bdp->bdr_cleanup != NULL)
+ 	(*bdp->bdr_cleanup)();
+ 
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  if (trace_reply)
++	printf("GIROTRON_BLOCK_REPLY: cleanup returned seq=%u id=%d "
++		"type=%d minor=%d result=%d\n", trace_request,
++		m_ptr->m_lbdev_lblockdriver_msg.id, m_ptr->m_type,
++		(int) m_ptr->m_lbdev_lblockdriver_msg.minor, r);
++#endif
+ #ifdef GIROTRON_IMGRD_DIAGNOSTICS
+   if (imgrd_io_request && imgrd_io_sequence < 32)
+ 	printf("GIROTRON_IMGRD: end request=%u result=%d\n",
+ 		imgrd_io_sequence, r);
+ #endif
+ 
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  if (trace_reply)
++	printf("GIROTRON_BLOCK_REPLY: trace_finish begin seq=%u id=%d\n",
++		trace_request, m_ptr->m_lbdev_lblockdriver_msg.id);
++#endif
+   trace_finish(id, r);
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  if (trace_reply)
++	printf("GIROTRON_BLOCK_REPLY: trace_finish returned seq=%u id=%d\n",
++		trace_request, m_ptr->m_lbdev_lblockdriver_msg.id);
++#endif
+ 
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  if (trace_reply)
++	printf("GIROTRON_BLOCK_REPLY: calling reply seq=%u id=%d\n",
++		trace_request, m_ptr->m_lbdev_lblockdriver_msg.id);
++#endif
+   blockdriver_reply(m_ptr, ipc_status, r);
++#ifdef GIROTRON_BLOCK_REPLY_TRACE
++  if (trace_reply)
++	printf("GIROTRON_BLOCK_REPLY: reply call returned seq=%u id=%d\n",
++		trace_request, m_ptr->m_lbdev_lblockdriver_msg.id);
++#endif
+ }

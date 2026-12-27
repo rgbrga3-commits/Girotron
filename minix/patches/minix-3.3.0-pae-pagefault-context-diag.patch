@@ -1,0 +1,14 @@
+diff --git a/minix/kernel/arch/i386/exception.c b/minix/kernel/arch/i386/exception.c
+--- a/minix/kernel/arch/i386/exception.c
++++ b/minix/kernel/arch/i386/exception.c
+@@ -115,2 +115,10 @@
+ 	/* Don't schedule this process until pagefault is handled. */
++	if (pagefaultcr2 >= 0xfffff000UL) {
++		printf("PAE PFCTX: process=%s/%d cr2=0x%08lx err=0x%08lx "
++		    "pc=0x%08lx eip=0x%08lx sp=0x%08lx\n",
++		    pr->p_name, pr->p_endpoint, (unsigned long)pagefaultcr2,
++		    (unsigned long)frame->errcode,
++		    (unsigned long)pr->p_reg.pc, (unsigned long)frame->eip,
++		    (unsigned long)pr->p_reg.sp);
++	}
+ 	RTS_SET(pr, RTS_PAGEFAULT);

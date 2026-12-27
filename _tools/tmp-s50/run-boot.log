@@ -1,0 +1,9 @@
+qemu pid 3988 monitor tcp:5626
+  + 00:44:54 GiroTron: rc.local started
+  + 00:45:40 iniciando input: ativo
+  + 00:45:50 drivers de disco ativos
+  + 00:45:50 blindagem USB
+  + 00:45:50 ensuring USB device manager
+  + 00:45:55 device enumeration completed
+qemu parado
+serial: 12967 bytes; resumo.txt escrito

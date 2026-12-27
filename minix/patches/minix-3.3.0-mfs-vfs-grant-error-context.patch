@@ -1,0 +1,29 @@
+diff --git a/minix/fs/mfs/main.c b/minix/fs/mfs/main.c
+--- a/minix/fs/mfs/main.c
++++ b/minix/fs/mfs/main.c
+@@ -1,5 +1,6 @@
+ #include "fs.h"
+ #include <assert.h>
++#include <errno.h>
+ #include <minix/callnr.h>
+ #include <signal.h>
+ #include <stdlib.h>
+@@ -31,5 +32,6 @@ int main(int argc, char *argv[])
+  */
+   int error = OK, ind, transid;
++  static unsigned int girotron_eperm_reports;
+ 
+   /* SEF local startup. */
+   env_setargs(argc, argv);
+@@ -68,6 +70,11 @@ int main(int argc, char *argv[])
+ 	} else {
+ 		error = (*fs_call_vec[ind])();
+ 		/*cch_check();*/
++		if (error == EPERM && girotron_eperm_reports < 32) {
++			printf("MFS_VFS_REQUEST: type=%d source=%d error=%d\n",
++				req_nr, src, error);
++			girotron_eperm_reports++;
++		}
+ 	}
+ 
+ 	fs_m_out.m_type = error; 

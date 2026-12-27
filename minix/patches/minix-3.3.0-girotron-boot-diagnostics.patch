@@ -1,0 +1,15 @@
+diff --git a/releasetools/release.functions b/releasetools/release.functions
+--- a/releasetools/release.functions
++++ b/releasetools/release.functions
+@@ -63,3 +63,5 @@
+ banner=Welcome to GiroTron
++banner=Carregando GiroTron. Tela pode ficar preta ate o desktop.
++banner=Tempo de carga estimado: ate 5 minutos.
+ banner================================================================================
+ banner=
+@@ -69,2 +71,5 @@
+ default=1
++menu=Modo seguro (sem at_wini/HDC):vesa 1024x768x32;multiboot /kernel rootdevname=imgrd console=console girotron_safe=yes
++menu=GiroTron - diagnostico VGA (sem VBE/armazenamento):multiboot /kernel rootdevname=imgrd console=console girotron_safe=yes girotron_vga_diagnostic=yes
++menu=GiroTron - HDC opt-in (/dev/c0d0; pode ser disco interno):vesa 1024x768x32;multiboot /kernel rootdevname=imgrd console=console girotron_hdc=yes girotron_hdc_raw_device=/dev/c0d0
+ load=/mod01_ds

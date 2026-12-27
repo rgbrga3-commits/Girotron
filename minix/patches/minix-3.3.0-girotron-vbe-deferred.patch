@@ -1,0 +1,76 @@
+diff --git a/sys/arch/i386/stand/lib/exec.c b/sys/arch/i386/stand/lib/exec.c
+--- a/sys/arch/i386/stand/lib/exec.c
++++ b/sys/arch/i386/stand/lib/exec.c
+@@ -686,34 +686,6 @@ exec_multiboot(const char *file, char *args)
+ 	if (common_load_kernel(file, &basemem, &extmem, 0, 0, marks))
+ 		goto out;
+ 
+-	/* Configure VBE before handing control to the MINIX kernel. */
+-	if (vbe_commit() == 0 && btinfo_framebuffer.physaddr != 0) {
+-		fbinfo = alloc(sizeof(*fbinfo));
+-		if (fbinfo == NULL) {
+-			printf("WARNING: couldn't allocate MINIX framebuffer handoff\n");
+-		} else {
+-			memset(fbinfo, 0, sizeof(*fbinfo));
+-			fbinfo->mfi_magic = MINIX_FRAMEBUFFER_INFO_MAGIC;
+-			fbinfo->mfi_version = MINIX_FRAMEBUFFER_INFO_VERSION;
+-			fbinfo->mfi_size = sizeof(*fbinfo);
+-			fbinfo->mfi_physaddr = btinfo_framebuffer.physaddr;
+-			fbinfo->mfi_width = btinfo_framebuffer.width;
+-			fbinfo->mfi_height = btinfo_framebuffer.height;
+-			fbinfo->mfi_stride = btinfo_framebuffer.stride;
+-			fbinfo->mfi_depth = btinfo_framebuffer.depth;
+-			fbinfo->mfi_rnum = btinfo_framebuffer.rnum;
+-			fbinfo->mfi_gnum = btinfo_framebuffer.gnum;
+-			fbinfo->mfi_bnum = btinfo_framebuffer.bnum;
+-			fbinfo->mfi_rpos = btinfo_framebuffer.rpos;
+-			fbinfo->mfi_gpos = btinfo_framebuffer.gpos;
+-			fbinfo->mfi_bpos = btinfo_framebuffer.bpos;
+-			fbinfo->mfi_vbemode = btinfo_framebuffer.vbemode;
+-			mbi->mi_minix_framebuffer_info =
+-			    (struct minix_framebuffer_info *)vtophys(fbinfo);
+-			mbi->mi_flags |= MULTIBOOT_INFO_HAS_MINIX_FRAMEBUFFER;
+-		}
+-	}
+-
+ 	mbi->mi_mem_upper = extmem;
+ 	mbi->mi_mem_lower = basemem;
+ 
+@@ -747,6 +719,37 @@ exec_multiboot(const char *file, char *args)
+ 			mbi->mi_mods_addr = vtophys(mbm);
+ 		}
+ 	}
++
++	/*
++	 * Keep the BIOS text console visible while the kernel and boot modules
++	 * are read. The large RAM-root module contains the desktop files too.
++	 */
++	if (vbe_commit() == 0 && btinfo_framebuffer.physaddr != 0) {
++		fbinfo = alloc(sizeof(*fbinfo));
++		if (fbinfo == NULL) {
++			printf("WARNING: couldn't allocate MINIX framebuffer handoff\n");
++		} else {
++			memset(fbinfo, 0, sizeof(*fbinfo));
++			fbinfo->mfi_magic = MINIX_FRAMEBUFFER_INFO_MAGIC;
++			fbinfo->mfi_version = MINIX_FRAMEBUFFER_INFO_VERSION;
++			fbinfo->mfi_size = sizeof(*fbinfo);
++			fbinfo->mfi_physaddr = btinfo_framebuffer.physaddr;
++			fbinfo->mfi_width = btinfo_framebuffer.width;
++			fbinfo->mfi_height = btinfo_framebuffer.height;
++			fbinfo->mfi_stride = btinfo_framebuffer.stride;
++			fbinfo->mfi_depth = btinfo_framebuffer.depth;
++			fbinfo->mfi_rnum = btinfo_framebuffer.rnum;
++			fbinfo->mfi_gnum = btinfo_framebuffer.gnum;
++			fbinfo->mfi_bnum = btinfo_framebuffer.bnum;
++			fbinfo->mfi_rpos = btinfo_framebuffer.rpos;
++			fbinfo->mfi_gpos = btinfo_framebuffer.gpos;
++			fbinfo->mfi_bpos = btinfo_framebuffer.bpos;
++			fbinfo->mfi_vbemode = btinfo_framebuffer.vbemode;
++			mbi->mi_minix_framebuffer_info =
++			    (struct minix_framebuffer_info *)vtophys(fbinfo);
++			mbi->mi_flags |= MULTIBOOT_INFO_HAS_MINIX_FRAMEBUFFER;
++		}
++	}
+ 
+ #ifdef DEBUG
+ 	printf("Start @ 0x%lx [%ld=0x%lx-0x%lx]...\n", marks[MARK_ENTRY],

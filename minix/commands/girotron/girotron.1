@@ -1,0 +1,70 @@
+.Dd November 8, 2026
+.Dt GIROTRON 1
+.Os
+.Sh NAME
+.Nm girotron
+.Nd GiroTron HDC document console
+.Sh SYNOPSIS
+.Nm
+.Op Ar data-directory
+.Nm
+.Fl --desktop
+.Sh DESCRIPTION
+.Nm
+provides a text console for indexing and searching documents with the
+GiroTron HDC prototype.
+By default, data is stored in
+.Pa ./girotron-data .
+The
+.Ar data-directory
+argument selects another location.
+Text files placed in its
+.Pa documentos
+subdirectory can be indexed with the
+.Ic scan
+command.
+.Pp
+The
+.Fl --desktop
+option starts the experimental graphical desktop. It requires a GiroTron i386
+boot with a supported 32-bit VBE mode, the
+.Pa /dev/fb0 ,
+.Pa /dev/kbdmux ,
+and
+.Pa /dev/mousemux
+devices, and the framebuffer, input, and PS/2 keyboard services. The dock opens
+the HDC memory search, document listing, and GiroTron console.
+.Pp
+The console accepts these commands:
+.Bl -tag -width "memstatus"
+.It Ic scan
+Index supported text files in the documents directory.
+.It Ic search Ar text
+Find indexed text by HDC similarity.
+.It Ic learn Ar text
+Persist text in the HDC/SDM service.
+.It Ic recall Ar text
+Retrieve a similar persisted memory.
+.It Ic memstatus
+Show the HDC/SDM service status.
+.It Ic list
+List indexed documents.
+.It Ic status
+Show local index status.
+.It Ic run Ar file.py
+Run a script with TinyPy when it is installed.
+.It Ic help
+Display the console help.
+.It Ic exit
+Exit the console.
+.El
+.Pp
+The HDC index is a prototype, not a language model or production vector
+database. It indexes supported text files only; it does not execute or modify
+indexed files. TinyPy is optional and is not CPython.
+.Pp
+The desktop is a user-space framebuffer prototype, not a general window
+system. Its console launcher uses the serial/text terminal while pausing the
+graphical input loop.
+.Sh AUTHORS
+GiroTron contributors.

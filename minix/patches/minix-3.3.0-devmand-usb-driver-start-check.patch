@@ -1,0 +1,14 @@
+diff --git a/minix/commands/devmand/main.c b/minix/commands/devmand/main.c
+--- a/minix/commands/devmand/main.c
++++ b/minix/commands/devmand/main.c
+@@ -742,2 +742,9 @@
+ 	/* start driver (invoke service) */
+-	start_driver(drv_inst);
++	ret = start_driver(drv_inst);
++	if (ret != 0) {
++		put_major(major);
++		fprintf(stderr, "devmand: failed to start driver %s for %s "
++			"(error %d)\n", drv->name, path, ret);
++		free(drv_inst);
++		return;
++	}

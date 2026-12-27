@@ -1,0 +1,702 @@
+--- a/minix/drivers/usb/usbd/hcd/uhci/uhci.c
++++ b/minix/drivers/usb/usbd/hcd/uhci/uhci.c
+@@ -73,6 +73,8 @@
+ 
+ #define UHCI_FRAME_COUNT		1024u
+ #define UHCI_FRAME_BYTES		(UHCI_FRAME_COUNT * 4u)
++/* Frame list entries mark a queue head with bit 1. */
++#define UHCI_FRAME_QH_FLAG		(1u << 1)
+ #define UHCI_ROOT_PORTS			2u
+ #define UHCI_RESET_TIMEOUT_MS		100u
+ #define UHCI_PORT_RESET_MS		60u
+@@ -103,6 +105,15 @@
+ 	unsigned int active_address;
+ 	int last_actual;
+ 	int last_status;
++	/*
++	 * Staging state of the transfer in flight and of the control data stage,
++	 * which the HCD core drives packet by packet.
++	 */
++	unsigned int control_wlength;
++	unsigned int control_received;
++	unsigned int control_toggle;
++	hcd_datatog *tx_toggle;
++	hcd_datatog *rx_toggle;
+ 	unsigned int port_connected[UHCI_ROOT_PORTS];
+ 	ddekit_thread_t *worker;
+ 	int stopping;
+@@ -214,191 +225,98 @@
+ 		status |= UHCI_TD_STS_IOC;
+ 	td->link = UHCI_TD_LINK_TERMINATE;
+ 	td->status = status;
++	/*
++	 * The token holds the maximum length as "bytes - 1"; a zero length
++	 * transfer keeps the field at zero, which is what the status stage needs.
++	 */
+ 	td->token = (pid & 0xffu) |
+ 		((address & 0x7fu) << 8) |
+ 		((endpoint & 0x0fu) << 15) |
+ 		((toggle & 0x01u) << 19) |
+-		((length & 0x7ffu) << 21);
++		(((length == 0) ? 0u : (length - 1u)) & 0x7ffu) << 21;
+ 	td->buffer = buffer;
+ }
+ 
+ /*
+- * Run one control transfer synchronously. The chain is queued on the first
+- * frame list entry, because usbd drives the controller without interrupts.
++ * Run exactly one USB transaction (a single TD) synchronously and report how
++ * many bytes moved. The HCD core re-enters the driver for every packet of a
++ * control or bulk transfer and ends the data stage on a short packet, so each
++ * stage must move one packet only: doing the whole transfer inside setup_stage
++ * left the core reading the same buffer forever, which is why the enumeration
++ * stopped right after the first control endpoint event.
++ *
++ * The queue head is installed in every frame list entry. With the QH only in
++ * entry 0 the controller waits for the frame counter to come back to zero,
++ * which can take a full second and made the 500 ms control timeout expire.
+  */
+ static int
+-uhci_control_transfer(struct uhci_controller *controller,
+-	hcd_ctrlrequest *setup, uint8_t *data, int data_length, int direction,
+-	int low_speed)
+-{
+-	struct uhci_td *tds = controller->tds;
+-	struct uhci_qh *qh = controller->qh;
+-	uint8_t *setup_bytes = controller->data;
+-	unsigned int address = controller->active_address;
+-	unsigned int endpoint = 0;
+-	unsigned int toggle = 0;
+-	unsigned int index = 0;
+-	unsigned int count = 0;
+-	unsigned int wait;
+-	int remaining = data_length;
+-	int offset = 0;
+-	int actual = 0;
++uhci_token_transfer(struct uhci_controller *controller, unsigned int pid,
++	unsigned int endpoint, unsigned int toggle, unsigned int dma_offset,
++	unsigned int length, int low_speed)
++{
++	struct uhci_td *td = &controller->tds[0];
+ 	uint32_t status;
+-	hcd_addr data_physical;
++	unsigned int wait;
++	unsigned int index;
++	int actual;
+ 
+-	if (setup == NULL || index >= UHCI_MAX_TDS)
+-		return EXIT_FAILURE;
+-	setup_bytes[0] = setup->bRequestType;
+-	setup_bytes[1] = setup->bRequest;
+-	setup_bytes[2] = (uint8_t)(setup->wValue & 0xff);
+-	setup_bytes[3] = (uint8_t)((setup->wValue >> 8) & 0xff);
+-	setup_bytes[4] = (uint8_t)(setup->wIndex & 0xff);
+-	setup_bytes[5] = (uint8_t)((setup->wIndex >> 8) & 0xff);
+-	setup_bytes[6] = (uint8_t)(setup->wLength & 0xff);
+-	setup_bytes[7] = (uint8_t)((setup->wLength >> 8) & 0xff);
+-	uhci_td_prepare(&tds[index], UHCI_PID_SETUP, address, endpoint, 0, 7,
+-		(uint32_t)controller->data_physical, low_speed, 0);
+-	index++;
+-	toggle = 1;
+-	while (remaining > 0 && index + 1 < UHCI_MAX_TDS) {
+-		unsigned int chunk = remaining > 64 ? 64u : (unsigned int)remaining;
+-		data_physical = controller->data_physical + UHCI_DMA_DATA_OFFSET +
+-			(uint32_t)offset;
+-		uhci_td_prepare(&tds[index],
+-			direction == HCD_DIRECTION_IN ? UHCI_PID_IN : UHCI_PID_OUT,
+-			address, endpoint, toggle, chunk, (uint32_t)data_physical,
+-			low_speed, 0);
+-		if (direction == HCD_DIRECTION_IN)
+-			memcpy(controller->data + UHCI_DMA_DATA_OFFSET + offset,
+-				data + offset, chunk);
+-		toggle ^= 1u;
+-		offset += (int)chunk;
+-		remaining -= (int)chunk;
+-		index++;
+-	}
+-	/* Status stage: opposite direction, zero length. */
+-	uhci_td_prepare(&tds[index],
+-		direction == HCD_DIRECTION_IN ? UHCI_PID_OUT : UHCI_PID_IN,
+-		address, endpoint, 1, 0, 0, low_speed, 1);
+-	count = index + 1;
+-	for (index = 0; index + 1 < count; index++)
+-		tds[index].link = (uint32_t)(controller->tds_physical +
+-			(hcd_addr)(index + 1) * sizeof(struct uhci_td));
+-
+-	qh->head = UHCI_TD_LINK_TERMINATE;
+-	qh->element = (uint32_t)controller->tds_physical;
+-	controller->frame_list[0] = (uint32_t)controller->qh_physical;
++	uhci_td_prepare(td, pid, controller->active_address, endpoint, toggle,
++		length, (uint32_t)(controller->data_physical + dma_offset),
++		low_speed, 1);
++	td->link = UHCI_TD_LINK_TERMINATE;
++	controller->qh->head = UHCI_TD_LINK_TERMINATE;
++	controller->qh->element = (uint32_t)controller->tds_physical;
++	for (index = 0; index < UHCI_FRAME_COUNT; index++)
++		controller->frame_list[index] =
++			(uint32_t)(controller->qh_physical |
++				UHCI_FRAME_QH_FLAG);
+ 
+ 	for (wait = 0; wait < UHCI_CONTROL_TIMEOUT_MS; wait++) {
+-		if ((tds[count - 1].status & UHCI_TD_STS_ACTIVE) == 0)
++		if ((td->status & UHCI_TD_STS_ACTIVE) == 0)
+ 			break;
+ 		ddekit_thread_msleep(1);
+ 	}
+-	controller->frame_list[0] = UHCI_TD_LINK_TERMINATE;
+-	status = tds[count - 1].status;
++	for (index = 0; index < UHCI_FRAME_COUNT; index++)
++		controller->frame_list[index] = UHCI_TD_LINK_TERMINATE;
++
++	status = td->status;
+ 	if (status & UHCI_TD_STS_ACTIVE) {
+-		printf("UHCI: control transfer timed out\n");
++		usbd_trace("UHCI: transaction timed out");
++		controller->last_status = EXIT_FAILURE;
++		controller->last_actual = 0;
+ 		return EXIT_FAILURE;
+ 	}
+ 	if (status & UHCI_TD_STS_ERRORS) {
+-		printf("UHCI: control transfer error 0x%08x\n", status);
++		usbd_trace("UHCI: transaction failed");
++		controller->last_status = EXIT_FAILURE;
++		controller->last_actual = 0;
+ 		return EXIT_FAILURE;
+ 	}
+-	if (direction == HCD_DIRECTION_IN && data_length > 0) {
+-		actual = (int)(status & UHCI_TD_STS_ACTLEN_MASK);
+-		if (actual > data_length)
+-			actual = data_length;
+-		memcpy(data, controller->data + UHCI_DMA_DATA_OFFSET,
+-			(size_t)actual);
+-	}
+-	controller->last_actual = direction == HCD_DIRECTION_IN ? actual :
+-		data_length;
+-	usbd_trace("UHCI: control transfer ok");
++	/* The controller reports the actual length as "bytes - 1" too. */
++	actual = (int)(status & UHCI_TD_STS_ACTLEN_MASK) + 1;
++	if (actual > (int)length)
++		actual = (int)length;
++	controller->last_actual = actual;
++	controller->last_status = EXIT_SUCCESS;
+ 	return EXIT_SUCCESS;
+ }
+-/* TRANSFER_SECTION_END */
++
+ /*
+- * Run one bulk or interrupt transfer synchronously (Marco 3). The payload is
+- * staged through the DMA data window, so callers may use ordinary memory.
++ * Size of the packet to move next: the endpoint maximum packet size, never
++ * more than the bytes still expected and never more than the DMA window.
+  */
+-static int
+-uhci_data_transfer(struct uhci_controller *controller, hcd_datarequest *request)
++static unsigned int
++uhci_packet_size(hcd_device_state *device, int data_left, unsigned int limit)
+ {
+-	uint8_t *dma_data = controller->data + UHCI_DMA_DATA_OFFSET;
+-	unsigned int index = 0;
+-	unsigned int count;
+-	unsigned int chunk;
+-	unsigned int toggle = 0;
+-	unsigned int wait;
+-	int length;
+-	int offset = 0;
+-	int copy_in;
+-	uint32_t status;
++	unsigned int packet = (device == NULL) ? 0u : device->max_packet_size;
+ 
+-	if (request == NULL || request->data == NULL || request->data_left <= 0)
+-		return EXIT_FAILURE;
+-	length = request->data_left;
+-	if (length > UHCI_DMA_DATA_BYTES)
+-		length = UHCI_DMA_DATA_BYTES;
+-	copy_in = request->direction == HCD_DIRECTION_IN;
+-	if (!copy_in)
+-		memcpy(dma_data, request->data, (size_t)length);
+-	while (offset < length && index < UHCI_MAX_TDS) {
+-		chunk = (unsigned int)(length - offset);
+-		if (chunk > UHCI_BULK_CHUNK)
+-			chunk = UHCI_BULK_CHUNK;
+-		uhci_td_prepare(&controller->tds[index],
+-			copy_in ? UHCI_PID_IN : UHCI_PID_OUT,
+-			controller->active_address, request->endpoint, toggle,
+-			chunk, (uint32_t)(controller->data_physical +
+-				UHCI_DMA_DATA_OFFSET + (uint32_t)offset),
+-			request->speed == HCD_SPEED_LOW, 0);
+-		toggle ^= 1u;
+-		offset += (int)chunk;
+-		index++;
+-	}
+-	if (index == 0)
+-		return EXIT_FAILURE;
+-	count = index;
+-	for (index = 0; index + 1 < count; index++)
+-		controller->tds[index].link = (uint32_t)(
+-			controller->tds_physical +
+-			(hcd_addr)(index + 1) * sizeof(struct uhci_td));
+-	controller->tds[count - 1].status |= UHCI_TD_STS_IOC;
+-	controller->qh->head = UHCI_TD_LINK_TERMINATE;
+-	controller->qh->element = (uint32_t)controller->tds_physical;
+-	controller->frame_list[0] = (uint32_t)controller->qh_physical;
+-	for (wait = 0; wait < UHCI_DATA_TIMEOUT_MS; wait++) {
+-		if ((controller->tds[count - 1].status &
+-				UHCI_TD_STS_ACTIVE) == 0)
+-			break;
+-		ddekit_thread_msleep(1);
+-	}
+-	controller->frame_list[0] = UHCI_TD_LINK_TERMINATE;
+-	status = controller->tds[count - 1].status;
+-	if (status & UHCI_TD_STS_ACTIVE) {
+-		printf("UHCI: endpoint %u transfer timed out",
+-			request->endpoint);
+-		return EXIT_FAILURE;
+-	}
+-	if (status & UHCI_TD_STS_ERRORS) {
+-		printf("UHCI: endpoint %u error 0x%08x", request->endpoint,
+-			status);
+-		return EXIT_FAILURE;
+-	}
+-	controller->last_actual = (int)(status & UHCI_TD_STS_ACTLEN_MASK);
+-	if (copy_in) {
+-		int actual = controller->last_actual;
+-		if (actual > length)
+-			actual = length;
+-		memcpy(request->data, dma_data, (size_t)actual);
+-		controller->last_actual = actual;
+-	} else {
+-		controller->last_actual = length;
+-	}
+-	controller->last_status = EXIT_SUCCESS;
+-	usbd_trace("UHCI: bulk transfer ok");
+-	return EXIT_SUCCESS;
++	if (packet == 0)
++		packet = HCD_LS_MAXPACKETSIZE;
++	if (data_left >= 0 && packet > (unsigned int)data_left)
++		packet = (unsigned int)data_left;
++	if (packet > limit)
++		packet = limit;
++	return packet;
+ }
+ static int
+ uhci_frame_list_init(struct uhci_controller *controller)
+@@ -549,11 +467,14 @@
+ 	struct uhci_controller *controller = private_data;
+ 
+ 	(void)endpoint;
+-	(void)tx_toggle;
+-	(void)rx_toggle;
+ 	controller->active_device = controller->driver.active_device;
+ 	controller->active_address = address;
+-	printf("UHCI: setup_device address=%u", address);
++	/*
++	 * The core hands over the per-endpoint toggles for non-control transfers
++	 * and passes NULL for control transfers, whose data stage starts on DATA1.
++	 */
++	controller->tx_toggle = tx_toggle;
++	controller->rx_toggle = rx_toggle;
+ }
+ 
+ static int
+@@ -561,6 +482,7 @@
+ {
+ 	struct uhci_controller *controller = private_data;
+ 	unsigned int port;
++	unsigned int wait;
+ 	uint16_t status;
+ 
+ 	controller->active_device = controller->driver.active_device;
+@@ -568,20 +490,34 @@
+ 		status = uhci_inw(UHCI_PORTSC(port));
+ 		if ((status & UHCI_PORT_CCS) == 0)
+ 			continue;
+-		uhci_outw(UHCI_PORTSC(port), status | UHCI_PORT_PR);
++		uhci_outw(UHCI_PORTSC(port), (uint16_t)(status | UHCI_PORT_PR));
+ 		ddekit_thread_msleep(UHCI_PORT_RESET_MS);
+-		uhci_outw(UHCI_PORTSC(port), status & ~UHCI_PORT_PR);
+-		ddekit_thread_msleep(10);
+-		status = uhci_inw(UHCI_PORTSC(port));
++		/* Writing PR back as zero ends the reset; the controller may also
++		 * enable the port here, which is what a disabled port never does. */
++		uhci_outw(UHCI_PORTSC(port), (uint16_t)UHCI_PORT_CLEAR);
++		for (wait = 0; wait < UHCI_RESET_TIMEOUT_MS; wait++) {
++			status = uhci_inw(UHCI_PORTSC(port));
++			if (status & (UHCI_PORT_PE | UHCI_PORT_CSC))
++				break;
++			ddekit_thread_msleep(1);
++		}
++		if ((status & UHCI_PORT_PE) == 0) {
++			uhci_outw(UHCI_PORTSC(port),
++				(uint16_t)((status & ~UHCI_PORT_CLEAR) |
++					UHCI_PORT_PE));
++			ddekit_thread_msleep(5);
++			status = uhci_inw(UHCI_PORTSC(port));
++			usbd_trace("UHCI: port enable forced");
++		}
+ 		*speed = (status & UHCI_PORT_LS) ?
+ 			HCD_SPEED_LOW : HCD_SPEED_FULL;
+-		printf("UHCI: port %u reset, status 0x%04x speed=%s", port,
+-			status, (*speed == HCD_SPEED_LOW) ? "low" : "full");
+-		if (status & UHCI_PORT_CSC)
+-			uhci_outw(UHCI_PORTSC(port), UHCI_PORT_CSC);
++		usbd_trace("UHCI: root port reset complete");
++		if (status & UHCI_PORT_CLEAR)
++			uhci_outw(UHCI_PORTSC(port),
++				(uint16_t)(status & UHCI_PORT_CLEAR));
+ 		return EXIT_SUCCESS;
+ 	}
+-	printf("UHCI: reset_device without a connected root port");
++	usbd_trace("UHCI: reset_device without a connected root port");
+ 	return EXIT_FAILURE;
+ }
+ 
+@@ -589,105 +525,202 @@
+ uhci_setup_stage(void *private_data, hcd_ctrlrequest *setup)
+ {
+ 	struct uhci_controller *controller = private_data;
+-	hcd_device_state *device = controller->driver.active_device;
+-	int direction;
+-	int length;
++	hcd_device_state *device = controller->active_device;
++	uint8_t *setup_bytes = controller->data + UHCI_DMA_DATA_OFFSET;
+ 	int status;
+ 
+ 	if (device == NULL)
+-		device = controller->active_device;
+-	direction = (setup->bRequestType & 0x80u) ?
+-		HCD_DIRECTION_IN : HCD_DIRECTION_OUT;
+-	length = (int)setup->wLength;
++		device = controller->driver.active_device;
++	/* The data stage that may follow is driven one packet at a time. */
++	controller->control_wlength = setup->wLength;
++	controller->control_received = 0;
++	controller->control_toggle = 1;		/* data stage starts on DATA1 */
+ 	controller->last_actual = 0;
+ 	controller->last_status = EXIT_FAILURE;
+-	printf("UHCI: control request %u type 0x%02x length %u dir=%s",
+-		setup->bRequest, setup->bRequestType, setup->wLength,
+-		direction == HCD_DIRECTION_IN ? "in" : "out");
+-	if (device != NULL &&
+-			length <= (int)sizeof(device->control_data)) {
+-		status = uhci_control_transfer(controller, setup,
+-			device->control_data, length, direction,
+-			device->speed == HCD_SPEED_LOW);
+-		controller->last_status = status;
+-		printf("UHCI: control transfer %s (actual=%d)",
+-			status == EXIT_SUCCESS ? "ok" : "failed",
+-			controller->last_actual);
++	if (device == NULL) {
++		uhci_signal_endpoint(controller, 0);
++		return;
+ 	}
++	setup_bytes[0] = setup->bRequestType;
++	setup_bytes[1] = setup->bRequest;
++	setup_bytes[2] = (uint8_t)(setup->wValue & 0xff);
++	setup_bytes[3] = (uint8_t)((setup->wValue >> 8) & 0xff);
++	setup_bytes[4] = (uint8_t)(setup->wIndex & 0xff);
++	setup_bytes[5] = (uint8_t)((setup->wIndex >> 8) & 0xff);
++	setup_bytes[6] = (uint8_t)(setup->wLength & 0xff);
++	setup_bytes[7] = (uint8_t)((setup->wLength >> 8) & 0xff);
++	status = uhci_token_transfer(controller, UHCI_PID_SETUP, 0, 0,
++		UHCI_DMA_DATA_OFFSET, 8, device->speed == HCD_SPEED_LOW);
++	controller->last_status = status;
++	controller->last_actual = 0;
++	usbd_trace((status == EXIT_SUCCESS) ? "UHCI: setup stage ok" :
++		"UHCI: setup stage failed");
+ 	uhci_signal_endpoint(controller, 0);
+ }
+ 
+ static void
+-uhci_rx_stage(void *private_data, hcd_datarequest *request)
++uhci_in_data_stage(void *private_data)
+ {
+ 	struct uhci_controller *controller = private_data;
++	hcd_device_state *device = controller->active_device;
++	unsigned int packet;
++	int remaining;
+ 	int status;
+ 
++	if (device == NULL)
++		device = controller->driver.active_device;
++	controller->last_actual = 0;
+ 	controller->last_status = EXIT_FAILURE;
+-	status = uhci_data_transfer(controller, request);
+-	printf("UHCI: bulk IN endpoint %u %s (actual=%d)",
+-		request->endpoint, status == EXIT_SUCCESS ? "ok" : "failed",
+-		controller->last_actual);
+-	uhci_signal_endpoint(controller, request->endpoint);
++	if (device == NULL) {
++		uhci_signal_endpoint(controller, 0);
++		return;
++	}
++	remaining = (int)controller->control_wlength -
++		(int)controller->control_received;
++	if (remaining < 0)
++		remaining = 0;
++	packet = uhci_packet_size(device, remaining, UHCI_DMA_DATA_BYTES);
++	status = uhci_token_transfer(controller, UHCI_PID_IN, 0,
++		controller->control_toggle, UHCI_DMA_DATA_OFFSET, packet,
++		device->speed == HCD_SPEED_LOW);
++	if (status == EXIT_SUCCESS) {
++		controller->control_toggle ^= 1u;
++		controller->control_received +=
++			(unsigned int)controller->last_actual;
++	}
++	controller->last_status = status;
++	usbd_trace((status == EXIT_SUCCESS) ? "UHCI: data in ok" :
++		"UHCI: data in failed");
++	uhci_signal_endpoint(controller, 0);
+ }
+ 
+ static void
+-uhci_tx_stage(void *private_data, hcd_datarequest *request)
++uhci_out_data_stage(void *private_data)
+ {
+-	struct uhci_controller *controller = private_data;
+-	int status;
+-
+-	controller->last_status = EXIT_FAILURE;
+-	status = uhci_data_transfer(controller, request);
+-	printf("UHCI: bulk OUT endpoint %u %s (actual=%d)",
+-		request->endpoint, status == EXIT_SUCCESS ? "ok" : "failed",
+-		controller->last_actual);
+-	uhci_signal_endpoint(controller, request->endpoint);
++	/* The HCD core has no OUT data stage yet: only answer the handshake. */
++	uhci_signal_endpoint(private_data, 0);
+ }
+ 
+ static void
+-uhci_in_data_stage(void *private_data)
++uhci_in_status_stage(void *private_data)
+ {
+-	uhci_signal_endpoint(private_data, 0);
++	struct uhci_controller *controller = private_data;
++	hcd_device_state *device = controller->active_device;
++
++	if (device == NULL)
++		device = controller->driver.active_device;
++	controller->last_actual = 0;
++	if (device != NULL)
++		controller->last_status = uhci_token_transfer(controller,
++			UHCI_PID_IN, 0, 1, UHCI_DMA_DATA_OFFSET, 0,
++			device->speed == HCD_SPEED_LOW);
++	else
++		controller->last_status = EXIT_FAILURE;
++	usbd_trace((controller->last_status == EXIT_SUCCESS) ?
++		"UHCI: in status stage ok" : "UHCI: in status stage failed");
++	uhci_signal_endpoint(controller, 0);
+ }
+ 
+ static void
+-uhci_out_data_stage(void *private_data)
++uhci_out_status_stage(void *private_data)
+ {
+-	uhci_signal_endpoint(private_data, 0);
++	struct uhci_controller *controller = private_data;
++	hcd_device_state *device = controller->active_device;
++
++	if (device == NULL)
++		device = controller->driver.active_device;
++	controller->last_actual = 0;
++	if (device != NULL)
++		controller->last_status = uhci_token_transfer(controller,
++			UHCI_PID_OUT, 0, 1, UHCI_DMA_DATA_OFFSET, 0,
++			device->speed == HCD_SPEED_LOW);
++	else
++		controller->last_status = EXIT_FAILURE;
++	usbd_trace((controller->last_status == EXIT_SUCCESS) ?
++		"UHCI: out status stage ok" : "UHCI: out status stage failed");
++	uhci_signal_endpoint(controller, 0);
+ }
+ 
+ static void
+-uhci_in_status_stage(void *private_data)
++uhci_rx_stage(void *private_data, hcd_datarequest *request)
+ {
+-	uhci_signal_endpoint(private_data, 0);
++	struct uhci_controller *controller = private_data;
++	hcd_device_state *device = controller->active_device;
++	unsigned int toggle = 0;
++	unsigned int packet;
++	int status;
++
++	if (device == NULL)
++		device = controller->driver.active_device;
++	controller->last_actual = 0;
++	controller->last_status = EXIT_FAILURE;
++	if (device == NULL || request == NULL)
++		return;
++	packet = uhci_packet_size(device, request->data_left,
++		UHCI_DMA_DATA_BYTES);
++	if (request->max_packet_size > 0 && packet > request->max_packet_size)
++		packet = request->max_packet_size;
++	if (controller->rx_toggle != NULL)
++		toggle = (unsigned int)*controller->rx_toggle;
++	status = uhci_token_transfer(controller, UHCI_PID_IN,
++		request->endpoint, toggle, UHCI_DMA_DATA_OFFSET, packet,
++		device->speed == HCD_SPEED_LOW);
++	if (status == EXIT_SUCCESS && controller->rx_toggle != NULL)
++		*controller->rx_toggle = (hcd_datatog)(toggle ^ 1u);
++	controller->last_status = status;
++	uhci_signal_endpoint(controller, request->endpoint);
+ }
+ 
+ static void
+-uhci_out_status_stage(void *private_data)
++uhci_tx_stage(void *private_data, hcd_datarequest *request)
+ {
+-	uhci_signal_endpoint(private_data, 0);
++	struct uhci_controller *controller = private_data;
++	hcd_device_state *device = controller->active_device;
++	unsigned int toggle = 0;
++	unsigned int packet;
++	int status;
++
++	if (device == NULL)
++		device = controller->driver.active_device;
++	controller->last_actual = 0;
++	controller->last_status = EXIT_FAILURE;
++	if (device == NULL || request == NULL || request->data == NULL ||
++			request->data_left <= 0)
++		return;
++	packet = uhci_packet_size(device, request->data_left,
++		UHCI_DMA_DATA_BYTES);
++	if (request->max_packet_size > 0 && packet > request->max_packet_size)
++		packet = request->max_packet_size;
++	memcpy(controller->data + UHCI_DMA_DATA_OFFSET, request->data,
++		(size_t)packet);
++	if (controller->tx_toggle != NULL)
++		toggle = (unsigned int)*controller->tx_toggle;
++	status = uhci_token_transfer(controller, UHCI_PID_OUT,
++		request->endpoint, toggle, UHCI_DMA_DATA_OFFSET, packet,
++		device->speed == HCD_SPEED_LOW);
++	if (status == EXIT_SUCCESS && controller->tx_toggle != NULL)
++		*controller->tx_toggle = (hcd_datatog)(toggle ^ 1u);
++	controller->last_status = status;
++	uhci_signal_endpoint(controller, request->endpoint);
+ }
+ 
+ static int
+ uhci_read_data(void *private_data, hcd_reg1 *buffer, hcd_reg1 endpoint)
+ {
+ 	struct uhci_controller *controller = private_data;
+-	hcd_device_state *device = controller->active_device;
+ 	int length = controller->last_actual;
+ 
+ 	(void)endpoint;
+-	if (controller->driver.active_device != NULL)
+-		device = controller->driver.active_device;
+-	if (buffer == NULL || device == NULL)
++	if (buffer == NULL)
+ 		return HCD_READ_ERR;
+ 	if (controller->last_status != EXIT_SUCCESS)
+ 		return HCD_READ_ERR;
+ 	if (length <= 0)
+ 		return 0;
+-	if (length > (int)sizeof(device->control_data))
+-		length = (int)sizeof(device->control_data);
+-	memcpy(buffer, device->control_data, (size_t)length);
++	if (length > (int)UHCI_DMA_DATA_BYTES)
++		length = (int)UHCI_DMA_DATA_BYTES;
++	memcpy(buffer, controller->data + UHCI_DMA_DATA_OFFSET,
++		(size_t)length);
+ 	return length;
+ }
+ 
+--- a/minix/drivers/usb/usbd/hcd/hcd.c
++++ b/minix/drivers/usb/usbd/hcd/hcd.c
+@@ -4,7 +4,7 @@
+ 
+ #include <string.h>				/* memcpy */
+ 
+-#include <ddekit/semaphore.h>
++#include <ddekit/semaphore.h>
+ #include <minix/drivers.h>			/* errno with sign */
+ 
+ #include <usbd/hcd_common.h>
+@@ -264,21 +264,21 @@
+ 	this_device = (hcd_device_state *)thread_args;
+ 
+ 	USB_MSG("Starting USB device enumeration");
+-	if (this_device->driver->device_lock != NULL)
+-		ddekit_sem_down(this_device->driver->device_lock);
+-	this_device->driver->active_device = this_device;
++	if (this_device->driver->device_lock != NULL)
++		ddekit_sem_down(this_device->driver->device_lock);
++	this_device->driver->active_device = this_device;
+ 
+ 	/* Enumeration sequence */
+-	if (EXIT_SUCCESS != hcd_enumerate(this_device)) {
+-		this_device->driver->active_device = NULL;
+-		if (this_device->driver->device_lock != NULL)
+-			ddekit_sem_up(this_device->driver->device_lock);
++	if (EXIT_SUCCESS != hcd_enumerate(this_device)) {
++		this_device->driver->active_device = NULL;
++		if (this_device->driver->device_lock != NULL)
++			ddekit_sem_up(this_device->driver->device_lock);
+ 		hcd_device_finish(this_device, "USB device enumeration failed");
+-		return;
+-	}
+-	this_device->driver->active_device = NULL;
+-	if (this_device->driver->device_lock != NULL)
+-		ddekit_sem_up(this_device->driver->device_lock);
++		return;
++	}
++	this_device->driver->active_device = NULL;
++	if (this_device->driver->device_lock != NULL)
++		ddekit_sem_up(this_device->driver->device_lock);
+ 
+ 	USB_MSG("USB device enumeration completed");
+ 
+@@ -294,13 +294,13 @@
+ 	for(;;) {
+ 		/* Block and wait for something like 'submit URB' */
+ 		hcd_device_wait(this_device, HCD_EVENT_URB, HCD_UNUSED_VAL);
+-		if (this_device->driver->device_lock != NULL)
+-			ddekit_sem_down(this_device->driver->device_lock);
+-		this_device->driver->active_device = this_device;
++		if (this_device->driver->device_lock != NULL)
++			ddekit_sem_down(this_device->driver->device_lock);
++		this_device->driver->active_device = this_device;
+ 		hcd_handle_urb(this_device);
+-		this_device->driver->active_device = NULL;
+-		if (this_device->driver->device_lock != NULL)
+-			ddekit_sem_up(this_device->driver->device_lock);
++		this_device->driver->active_device = NULL;
++		if (this_device->driver->device_lock != NULL)
++			ddekit_sem_up(this_device->driver->device_lock);
+ 	}
+ 
+ 	/* Finish device handling to avoid leaving thread */
+@@ -680,11 +680,20 @@
+ 	/* Put it to be scheduled and wait for control to get back */
+ 	hcd_schedule_internal_urb(&urb);
+ 	hcd_device_wait(this_device, HCD_EVENT_URB, HCD_UNUSED_VAL);
+-	usbd_trace("HCD: SET_ADDRESS URB event received");
++	usbd_trace("HCD: SET_ADDRESS URB event received");
+ 	hcd_handle_urb(this_device);
+-	usbd_trace("HCD: SET_ADDRESS URB handled");
++	usbd_trace("HCD: SET_ADDRESS URB handled");
+ 
+ 	/* Check if URB submission completed successfully */
++	usbd_trace((urb.inout_status == EXIT_SUCCESS) ?
++		"HCD: set address urb status ok" :
++		"HCD: set address urb status failed");
++	usbd_trace((urb.out_size == setup.wLength) ?
++		"HCD: set address size ok" : "HCD: set address size failed");
++	usbd_trace((urb.inout_data == NULL) ?
++		"HCD: control urb has no data" : "HCD: control urb has data");
++	usbd_trace((this_device->control_len == 0) ?
++		"HCD: control len zero" : "HCD: control len non zero");
+ 	if (urb.inout_status) {
+ 		USB_MSG("URB submission failed");
+ 		return EXIT_FAILURE;
+@@ -1114,7 +1123,7 @@
+ 
+ 	/* Wait for response */
+ 	hcd_device_wait(this_device, HCD_EVENT_ENDPOINT, ep);
+-	usbd_trace("HCD: control endpoint event received");
++	usbd_trace("HCD: control endpoint event received");
+ 
+ 	/* Check response */
+ 	if (EXIT_SUCCESS != d->check_error(d->private_data,

@@ -1,0 +1,168 @@
+
+static void
+uhci_in_data_stage(void *private_data)
+{
+	struct uhci_controller *controller = private_data;
+	hcd_device_state *device = controller->active_device;
+	unsigned int packet;
+	int remaining;
+	int status;
+
+	if (device == NULL)
+		device = controller->driver.active_device;
+	controller->last_actual = 0;
+	controller->last_status = EXIT_FAILURE;
+	if (device == NULL) {
+		uhci_signal_endpoint(controller, 0);
+		return;
+	}
+	remaining = (int)controller->control_wlength -
+		(int)controller->control_received;
+	if (remaining < 0)
+		remaining = 0;
+	packet = uhci_packet_size(device, remaining, UHCI_DMA_DATA_BYTES);
+	status = uhci_token_transfer(controller, UHCI_PID_IN, 0,
+		controller->control_toggle, UHCI_DMA_DATA_OFFSET, packet,
+		device->speed == HCD_SPEED_LOW);
+	if (status == EXIT_SUCCESS) {
+		controller->control_toggle ^= 1u;
+		controller->control_received +=
+			(unsigned int)controller->last_actual;
+	}
+	controller->last_status = status;
+	uhci_signal_endpoint(controller, 0);
+}
+
+static void
+uhci_out_data_stage(void *private_data)
+{
+	/* The HCD core has no OUT data stage yet: only answer the handshake. */
+	uhci_signal_endpoint(private_data, 0);
+}
+
+static void
+uhci_in_status_stage(void *private_data)
+{
+	struct uhci_controller *controller = private_data;
+	hcd_device_state *device = controller->active_device;
+
+	if (device == NULL)
+		device = controller->driver.active_device;
+	controller->last_actual = 0;
+	if (device != NULL)
+		(void)uhci_token_transfer(controller, UHCI_PID_IN, 0, 1,
+			UHCI_DMA_DATA_OFFSET, 0,
+			device->speed == HCD_SPEED_LOW);
+	uhci_signal_endpoint(controller, 0);
+}
+
+static void
+uhci_out_status_stage(void *private_data)
+{
+	struct uhci_controller *controller = private_data;
+	hcd_device_state *device = controller->active_device;
+
+	if (device == NULL)
+		device = controller->driver.active_device;
+	controller->last_actual = 0;
+	if (device != NULL)
+		(void)uhci_token_transfer(controller, UHCI_PID_OUT, 0, 1,
+			UHCI_DMA_DATA_OFFSET, 0,
+			device->speed == HCD_SPEED_LOW);
+	uhci_signal_endpoint(controller, 0);
+}
+
+static void
+uhci_rx_stage(void *private_data, hcd_datarequest *request)
+{
+	struct uhci_controller *controller = private_data;
+	hcd_device_state *device = controller->active_device;
+	unsigned int toggle = 0;
+	unsigned int packet;
+	int status;
+
+	if (device == NULL)
+		device = controller->driver.active_device;
+	controller->last_actual = 0;
+	controller->last_status = EXIT_FAILURE;
+	if (device == NULL || request == NULL)
+		return;
+	packet = uhci_packet_size(device, request->data_left,
+		UHCI_DMA_DATA_BYTES);
+	if (request->max_packet_size > 0 && packet > request->max_packet_size)
+		packet = request->max_packet_size;
+	if (controller->rx_toggle != NULL)
+		toggle = (unsigned int)*controller->rx_toggle;
+	status = uhci_token_transfer(controller, UHCI_PID_IN,
+		request->endpoint, toggle, UHCI_DMA_DATA_OFFSET, packet,
+		device->speed == HCD_SPEED_LOW);
+	if (status == EXIT_SUCCESS && controller->rx_toggle != NULL)
+		*controller->rx_toggle = (hcd_datatog)(toggle ^ 1u);
+	controller->last_status = status;
+	uhci_signal_endpoint(controller, request->endpoint);
+}
+
+static void
+uhci_tx_stage(void *private_data, hcd_datarequest *request)
+{
+	struct uhci_controller *controller = private_data;
+	hcd_device_state *device = controller->active_device;
+	unsigned int toggle = 0;
+	unsigned int packet;
+	int status;
+
+	if (device == NULL)
+		device = controller->driver.active_device;
+	controller->last_actual = 0;
+	controller->last_status = EXIT_FAILURE;
+	if (device == NULL || request == NULL || request->data == NULL ||
+			request->data_left <= 0)
+		return;
+	packet = uhci_packet_size(device, request->data_left,
+		UHCI_DMA_DATA_BYTES);
+	if (request->max_packet_size > 0 && packet > request->max_packet_size)
+		packet = request->max_packet_size;
+	memcpy(controller->data + UHCI_DMA_DATA_OFFSET, request->data,
+		(size_t)packet);
+	if (controller->tx_toggle != NULL)
+		toggle = (unsigned int)*controller->tx_toggle;
+	status = uhci_token_transfer(controller, UHCI_PID_OUT,
+		request->endpoint, toggle, UHCI_DMA_DATA_OFFSET, packet,
+		device->speed == HCD_SPEED_LOW);
+	if (status == EXIT_SUCCESS && controller->tx_toggle != NULL)
+		*controller->tx_toggle = (hcd_datatog)(toggle ^ 1u);
+	controller->last_status = status;
+	uhci_signal_endpoint(controller, request->endpoint);
+}
+
+static int
+uhci_read_data(void *private_data, hcd_reg1 *buffer, hcd_reg1 endpoint)
+{
+	struct uhci_controller *controller = private_data;
+	int length = controller->last_actual;
+
+	(void)endpoint;
+	if (buffer == NULL)
+		return HCD_READ_ERR;
+	if (controller->last_status != EXIT_SUCCESS)
+		return HCD_READ_ERR;
+	if (length <= 0)
+		return 0;
+	if (length > (int)UHCI_DMA_DATA_BYTES)
+		length = (int)UHCI_DMA_DATA_BYTES;
+	memcpy(buffer, controller->data + UHCI_DMA_DATA_OFFSET,
+		(size_t)length);
+	return length;
+}
+
+static int
+uhci_check_error(void *private_data, hcd_transfer transfer, hcd_reg1 endpoint,
+	hcd_direction direction)
+{
+	struct uhci_controller *controller = private_data;
+
+	(void)transfer;
+	(void)endpoint;
+	(void)direction;
+	return controller->last_status;
+}

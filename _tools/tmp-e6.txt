@@ -1,0 +1,294 @@
+##### 18295-18435 (feed/run/poll)
+        return;
+    }
+    if (c >= 32 && c <= 126) {
+        if (window->shell_alt_cx >= 96) {
+            window->shell_alt_cx = 0; window->shell_alt_cy++;
+            if (window->shell_alt_cy >= 28)
+                window->shell_alt_cy = 27;
+        }
+        window->shell_alt[window->shell_alt_cy][window->shell_alt_cx] = c;
+        window->shell_alt_cx++;
+    }
+}
+
+static void shell_feed(struct app_window *window, char c)
+{
+    if (window->shell_state == 1) {
+        window->shell_state = (c == '[') ? 2 : 0;
+        if (window->shell_state == 2) {
+            window->shell_nparams = 0; window->shell_curparam = -1;
+        }
+        return;
+    }
+    if (window->shell_state == 2) {
+        if (c >= '0' && c <= '9') {
+            if (window->shell_curparam < 0) {
+                if (window->shell_nparams < 8)
+                    window->shell_params[window->shell_nparams++] = 0;
+                window->shell_curparam =
+                    window->shell_nparams > 0 ? window->shell_nparams - 1 : -1;
+            }
+            if (window->shell_curparam >= 0)
+                window->shell_params[window->shell_curparam] =
+                    window->shell_params[window->shell_curparam] * 10 + (c - '0');
+            return;
+        }
+        if (c == ';') {
+            window->shell_curparam = -1;
+            if (window->shell_nparams < 8)
+                window->shell_params[window->shell_nparams++] = 0;
+            window->shell_curparam = window->shell_nparams - 1;
+            return;
+        }
+        window->shell_state = 0;
+        shell_csi(window, c);
+        return;
+    }
+    if (c == '\033') { window->shell_state = 1; return; }
+    if (c == '\r') { window->shell_cx = 0; return; }
+    if (window->shell_alt_active) { shell_feed_alt(window, c); return; }
+    if (c == '\n') {
+        window->shell_cx = 0; window->shell_cy++;
+        if (window->shell_cy >= SHELL_ROWS_MAX) {
+            shell_commit_line(window);
+            shell_scroll_up(window);
+            window->shell_cy = SHELL_ROWS_MAX - 1;
+        } else {
+            /* Linha fechada no meio do ecrã: comita já, para o texto cair
+             * sempre em seguimento (editor que se enche de cima para baixo). */
+            shell_commit_line(window);
+        }
+        return;
+    }
+    if (c == '\b' || c == 127) {
+        if (window->shell_cx > 0) {
+            window->shell_cx--;
+            window->shell_grid[window->shell_cy][window->shell_cx].ch = ' ';
+        }
+        return;
+    }
+    if (c >= 32 && c <= 126) {
+        if (window->shell_cx >= SHELL_COLS_MAX) {
+            window->shell_cx = 0; window->shell_cy++;
+        }
+        if (window->shell_cy >= SHELL_ROWS_MAX) {
+            shell_scroll_up(window);
+            window->shell_cy = SHELL_ROWS_MAX - 1;
+        }
+        window->shell_grid[window->shell_cy][window->shell_cx].ch = c;
+        window->shell_grid[window->shell_cy][window->shell_cx].fg = window->shell_fg;
+        window->shell_grid[window->shell_cy][window->shell_cx].bg = window->shell_bg;
+        window->shell_cx++;
+    }
+}
+
+/* Linha UNICA "comando params...": parte no primeiro espaco e entrega ao
+ * console_run existente (que ja passa os parametros como argv). */
+static void shell_run(struct app_window *window)
+{
+    char line[CONSOLE_INPUT_MAX + 1];
+    int slot = (int)(window - windows);
+    size_t i;
+
+    while (window->shell_input_length > 0 &&
+           window->shell_input[window->shell_input_length - 1] == ' ')
+        window->shell_input[--window->shell_input_length] = '\0';
+    if (window->shell_input_length == 0)
+        return;
+    snprintf(line, sizeof(line), "%s", window->shell_input);
+
+    /* Eco DENTRO do grid (historico partilhado com o Terminal): */
+    console_text_append_text(slot, "$ ");
+    for (i = 0; line[i] != '\0'; i++)
+        console_text_append(slot, &line[i], 1);
+    console_text_append_text(slot, "\n");
+
+    shell_hist_push(window, line);
+    shell_line_push_undo(window);
+    shell_launch_line(window, line);
+
+    window->shell_input[0] = '\0';
+    window->shell_input_length = 0;
+    window->shell_cursor = 0;
+    window->shell_anchor = -1;
+    window->shell_hist_idx = -1;
+    window->shell_saved_valid = 0;
+    window->shell_scroll = 0;
+    dirty = 1;
+}
+
+
+static void shell_poll(void)
+{
+    int i;
+    for (i = 0; i < MAX_WINDOWS; i++) {
+        struct app_window *w = &windows[i];
+        const char *text;
+        size_t len, j;
+        if (!w->open || w->app != APP_SHELL) continue;
+        text = console_text[i];
+        len = console_text_length[i];
+        if (len < shell_seen[i]) shell_seen[i] = 0;
+        for (j = shell_seen[i]; j < len; j++)
+            shell_feed(w, text[j]);
+        if (len != shell_seen[i]) {
+            shell_seen[i] = len;
+            dirty = 1;
+        }
+        shell_poll_run(w);
+        shell_pty_poll(w);
+    }
+}
+##### draw_shell 18437-18546
+static void draw_shell(struct app_window *window)
+{
+    int x = window->x + WINDOW_PAD_X + 8;
+    int y = window->y + TITLE_HEIGHT + 36;
+    int panel_w = window->width - 2 * (WINDOW_PAD_X + 8);
+    int rows = SHELL_ROWS_MAX;
+    int prows = rows - 1; /* ultima linha visivel = prompt (modo normal) */
+    int r, c;
+
+    util_draw_header(window,
+        window->shell_alt_active
+            ? "SHELL FULLSCREEN (teclas byte-a-byte, F2 sai)"
+            : window->shell_pty_active
+                ? "SHELL (PTY interactivo byte-a-byte, F2 desliga)"
+                : "SHELL (ANSI) - editor no grid, ENTER executa");
+    fill_round_rect(x, y, panel_w, rows * 12 + 8, 6, rgb(17, 17, 17));
+    if (window->shell_alt_active) {
+        /* Ecrã cheio do programa (sonda em background ja drenou o PTY). */
+        for (r = 0; r < rows; r++) {
+            int row_y = y + 4 + r * 12;
+            draw_text_raw(x, row_y, window->shell_alt[r],
+                rgb(226, 232, 240), 1);
+        }
+        draw_text(x, window->y + window->height - 34,
+            "FULLSCREEN: teclas vao byte-a-byte; F2 regressa ao scrollback",
+            rgb(56, 189, 248), 1);
+        return;
+    }
+    if (window->shell_pty_active) {
+        /* CMD real: o grid E' o ecra do PTY (prompt do /bin/sh incluido,
+         * na ultima linha do fluxo). Cursor em bloco verde-amarelo na
+         * posicao real do cursor do shell. */
+        for (r = 0; r < rows; r++) {
+            int row_y = y + 4 + r * 12;
+            for (c = 0; c < window->shell_cols; c++) {
+                char one[2];
+                one[0] = window->shell_grid[r][c].ch;
+                one[1] = '\0';
+                draw_text_raw(x + c * 6, row_y, one,
+                    window->shell_grid[r][c].fg != 0
+                        ? window->shell_grid[r][c].fg : SHELL_FG_DEFAULT, 1);
+            }
+        }
+        fill_rect(x + window->shell_cx * 6,
+            y + 4 + window->shell_cy * 12, 6, 8, rgb(154, 205, 50));
+        draw_text(x, window->y + window->height - 34,
+            "PTY: ENTER executa  Ctrl+C interrompe  F2 desliga  "
+            "ESC fecha",
+            rgb(56, 189, 248), 1);
+        return;
+    }
+    /* Scrollback (editor que se enche): historico completo por cima,
+     * janela visivel = fim menos o scroll (PgUp/PgDn). Nunca perde texto. */
+    {
+        int total = window->shell_hist_line_count;
+        int view = prows;
+        int start = total + SHELL_ROWS_MAX - 1 - view -
+                    window->shell_scroll;
+        if (start < 0) start = 0;
+        if (start > total) start = total;
+        for (r = 0; r < view; r++) {
+            int idx = start + r;
+            int row_y = y + 4 + r * 12;
+            const char *line = idx < total
+                ? window->shell_hist_lines[idx] : "";
+            draw_text_raw(x, row_y, line, rgb(204, 204, 204), 1);
+        }
+        /* Linha corrente do grid logo abaixo do scrollback visivel. */
+        if (window->shell_scroll == 0) {
+            int gy = y + 4 + (view - 1) * 12;
+            /* (ultima linha visivel = fim do historico; o prompt vai a seguir) */
+            (void)gy;
+        }
+    }
+    /* Prompt "$ ..." NA ultima linha do grid, com cursor. */
+    {
+        int py = y + 4 + prows * 12;
+        int i;
+        draw_text_raw(x, py, "$", rgb(154, 205, 50), 1);
+        draw_text_raw(x + 8, py, " ", rgb(226, 232, 240), 1);
+        for (i = 0; window->shell_input[i] != '\0' && i < SHELL_COLS_MAX - 4; i++) {
+            char one[2];
+            int sel = window->shell_anchor >= 0 &&
+                ((i >= window->shell_anchor && i < window->shell_cursor) ||
+                 (i >= window->shell_cursor && i < window->shell_anchor));
+            one[0] = window->shell_input[i]; one[1] = '\0';
+            if (sel) fill_rect(x + 12 + i * 6, py, 6, 8, rgb(30, 64, 175));
+            draw_text_raw(x + 12 + i * 6, py, one,
+                window->console_running ? rgb(148, 163, 184)
+                                        : rgb(226, 232, 240), 1);
+        }
+        fill_rect(x + 12 + window->shell_cursor * 6, py, 2, 8,
+            rgb(154, 205, 50));
+        if (window->console_running)
+            draw_text_raw(x + panel_w - 90, py, "...a correr",
+                rgb(251, 191, 36), 1);
+        if (window->shell_searching) {
+            char buf[160];
+            snprintf(buf, sizeof(buf), "[busca: %s]", window->shell_search);
+            draw_text_raw(x + 12 + window->shell_input_length * 6 + 12, py,
+                buf, rgb(251, 191, 36), 1);
+        }
+    }
+    draw_text(x, window->y + window->height - 34,
+        "ENTER executa  Ctrl+V cola+executa  F2 PTY  PgUp/PgDn rola  ESC fecha",
+        rgb(56, 189, 248), 1);
+}
+
+
+
+##### constantes do shell
+85:#define CONSOLE_INPUT_MAX 240
+464:    char console_input[CONSOLE_INPUT_MAX + 1];
+467:    char console_args[CONSOLE_INPUT_MAX + 1];
+535:    char shell_input[CONSOLE_INPUT_MAX + 1];
+554:    char shell_hist[64][CONSOLE_INPUT_MAX + 1];
+556:    char shell_undo[CONSOLE_INPUT_MAX + 1];
+557:    char shell_redo[CONSOLE_INPUT_MAX + 1];
+560:    char shell_search[CONSOLE_INPUT_MAX + 1]; /* Ctrl+R: texto da busca */
+562:    char shell_queue[8][CONSOLE_INPUT_MAX + 1]; /* linhas coladas a executar */
+564:    char shell_saved[CONSOLE_INPUT_MAX + 1]; /* linha guardada ao navegar */
+575:    char shell_hist_lines[512][97];
+3345:                char line[CONSOLE_INPUT_MAX + 1];
+7981:static char console_text[MAX_WINDOWS][CONSOLE_CAPACITY];
+7982:static size_t console_text_length[MAX_WINDOWS];
+8036:    char *buffer = console_text[slot];
+8037:    size_t used = console_text_length[slot];
+8055:    console_text_length[slot] = used;
+8065:    console_text[slot][0] = '\0';
+8066:    console_text_length[slot] = 0;
+9105:            char args[CONSOLE_INPUT_MAX + 1];
+9235:    char command[CONSOLE_INPUT_MAX + 1];
+9236:    char argument[CONSOLE_INPUT_MAX + 1];
+9515:    char command[CONSOLE_INPUT_MAX + 1];
+9516:    char script[CONSOLE_INPUT_MAX * 2 + 512];
+9640:        char tool_argument[CONSOLE_INPUT_MAX + 1];
+9711:    bytes = write(fd, console_text[slot], console_text_length[slot]);
+9719:        "Log copiado (%u bytes) em %s.", (unsigned)console_text_length[slot],
+10279:    text_wrap_begin(&wrap, console_text[slot], console_text_length[slot],
+10368:        if (window->console_args_length < CONSOLE_INPUT_MAX) {
+10374:    } else if (window->console_input_length < CONSOLE_INPUT_MAX) {
+10427:    size_t length = console_text_length[slot];
+10428:    const char *text = console_text[slot];
+10480:        char input_line[CONSOLE_INPUT_MAX + 8];
+10481:        char args_line[CONSOLE_INPUT_MAX + 8];
+18119:#define SHELL_COLS_MAX 96
+18120:#define SHELL_ROWS_MAX 28
+18136:    window->shell_cols = SHELL_COLS_MAX;
+18137:    window->shell_rows = SHELL_ROWS_MAX;
+18142:    for (r = 0; r < SHELL_ROWS_MAX; r++)
+18143:        for (c = 0; c < SHELL_COLS_MAX; c++) {

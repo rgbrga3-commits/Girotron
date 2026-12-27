@@ -1,0 +1,13 @@
+diff --git a/etc/system.conf b/etc/system.conf
+--- a/etc/system.conf
++++ b/etc/system.conf
+@@ -580,4 +580,8 @@
+ 	ipc
+-                SYSTEM pm rs ds vm vfs cat24c256 tda19988
++                SYSTEM pm rs ds vm vfs cat24c256 tda19988 pci
+ 	;
++	pci class
++		3/0		# VGA-compatible display controller
++		0/1		# Legacy VGA-compatible controller
++	;
+ };

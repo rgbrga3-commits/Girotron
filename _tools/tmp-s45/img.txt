@@ -1,0 +1,5 @@
+﻿backup: C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\downloads\girotron-15b-llama2-final-menu7-model.img.s44bak
+> C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\Patch-GiroTron-MemoryModule.py --extract C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\downloads\girotron-15b-llama2-final-menu7-model.img
+> C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\Patch-GiroTron-RamRootFile.py --replace C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\tmp-s45\img-root1.mfs
+> C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\Patch-GiroTron-MemoryModule.py --replace C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\downloads\girotron-15b-llama2-final-menu7-model.img
+imagem entregavel actualizada: C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\downloads\girotron-15b-llama2-final-menu7-model.img 396361728 bytes

@@ -1,0 +1,295 @@
+RAM-root: _tools\tmp-s57\final.mfs (335544320 bytes, bloco 4096)
+
+diretorios 606, ficheiros 5789
+ELF 32 bits i386 : 603
+ELF 64 bits      : 0
+ELF de outro tipo: 0
+
+ficheiros de texto com marcas de 64 bits: 285
+  /etc/man.conf (2181 B): amd64
+  /etc/release (3671 B): x86_64
+  /usr/benchmarks/unixbench/Run (58589 B): x86-64
+  /usr/include/archive.h (32140 B): 64-bit, 64 bits
+  /usr/include/fenv.h (2284 B): x86_64
+  /usr/include/gelf.h (5431 B): ELF64
+  /usr/include/libelf.h (8578 B): ELF64
+  /usr/include/luaconf.h (22582 B): 64-bit
+  /usr/include/lzma.h (9274 B): 64-bit
+  /usr/include/netdb.h (13364 B): LP64
+  /usr/include/utmpx.h (5157 B): LP64
+  /usr/include/arpa/nameser_compat.h (8358 B): x86_64, amd64
+  /usr/include/g++/bits/cxxabi_tweaks.h (2259 B): 64-bit
+  /usr/include/g++/parallel/compatibility.h (11844 B): x86_64, 64-bit
+  /usr/include/i386/elf_machdep.h (1584 B): ELF64, 64-bit
+  /usr/include/i386/npx.h (6759 B): 64-bit
+  /usr/include/i386/param.h (5063 B): amd64
+  /usr/include/i386/pci.h (6407 B): 64-bit
+  /usr/include/i386/segments.h (12813 B): amd64
+  /usr/include/i386/types.h (3817 B): 64 bits
+  /usr/include/isofs/cd9660/cd9660_node.h (5496 B): 64-bit
+  /usr/include/lzma/delta.h (1865 B): 64-bit
+  /usr/include/lzma/filter.h (16396 B): 64-bit
+  /usr/include/lzma/lzma.h (14741 B): 64-bit
+  /usr/include/minix/ipc.h (50219 B): 64bits
+  /usr/include/minix/vboxtype.h (862 B): 64-bit
+  /usr/include/minix/vfsif.h (2482 B): 64-bit
+  /usr/include/net/route.h (17504 B): LP64, 64-bit
+  /usr/include/netinet/ip_icmp.h (9992 B): 64 bits
+  /usr/include/netinet/ip_var.h (8947 B): 64-bit
+  /usr/include/netinet/udp_var.h (3976 B): 64-bit
+  /usr/include/sys/aout_mids.h (3007 B): x86_64, x86-64, LP64
+  /usr/include/sys/cpuio.h (3395 B): amd64
+  /usr/include/sys/elf64.h (7425 B): ELF64, 64-bit
+  /usr/include/sys/elf_common.h (40791 B): x86_64, x86-64, amd64, 64-bit
+  /usr/include/sys/endian.h (9221 B): 64-bit
+  /usr/include/sys/exec_elf.h (43913 B): x86_64, x86-64, amd64, ELF64, 64-bit
+  /usr/include/sys/file.h (6858 B): 64-bit
+  /usr/include/sys/iostat.h (3688 B): 64-bit
+  /usr/include/sys/ipc.h (4693 B): 64-bit
+  /usr/include/sys/lwpctl.h (3183 B): 64-bit
+  /usr/include/sys/msg.h (6966 B): 64-bit
+  /usr/include/sys/namei.h (12695 B): 64-bit
+  /usr/include/sys/param.h (15429 B): LP64
+  /usr/include/sys/pool.h (10762 B): LP64
+  /usr/include/sys/proc.h (20243 B): 64-bit
+  /usr/include/sys/sem.h (7152 B): 64-bit
+  /usr/include/sys/shm.h (7959 B): 64-bit
+  /usr/include/sys/siginfo.h (7831 B): LP64
+  /usr/include/sys/syscall.h (47875 B): LP64
+  /usr/include/sys/syscallargs.h (110143 B): LP64
+  /usr/include/sys/sysctl.h (49788 B): LP64, 64-bit, 64 bits, 64bits
+  /usr/include/sys/tape.h (2755 B): 64-bit
+  /usr/include/sys/types.h (10283 B): 64-bit
+  /usr/include/sys/ucontext.h (4481 B): amd64
+  /usr/include/sys/unistd.h (10999 B): LP64
+  /usr/include/ufs/ffs/fs.h (31843 B): 64-bit
+  /usr/include/uvm/uvm_extern.h (24851 B): 64-bit
+  /usr/include/x86/cpu.h (15360 B): x86_64
+  /usr/include/x86/ieee.h (3973 B): amd64
+  /usr/include/x86/lock.h (5912 B): amd64
+  /usr/include/x86/pmap.h (14567 B): x86_64, amd64
+  /usr/include/x86/specialreg.h (37070 B): 64-bit
+  /usr/include/x86/sysarch.h (5767 B): x86_64
+  /usr/man/whatis.db (76711 B): ELF64
+  /usr/man/man1/bdes.1 (12241 B): 64 bits
+  /usr/man/man1/bunzip2.1 (16701 B): 64-bit
+  /usr/man/man1/bzcat.1 (16701 B): 64-bit
+  /usr/man/man1/bzip2.1 (16701 B): 64-bit
+  /usr/man/man1/bzip2recover.1 (16701 B): 64-bit
+  /usr/man/man1/lzcat.1 (58920 B): x86-64, 64-bit
+  /usr/man/man1/lzma.1 (58920 B): x86-64, 64-bit
+  /usr/man/man1/unlzma.1 (58920 B): x86-64, 64-bit
+  /usr/man/man1/unxz.1 (58920 B): x86-64, 64-bit
+  /usr/man/man1/worldstone.1 (3334 B): 64-bit
+  /usr/man/man1/xz.1 (58920 B): x86-64, 64-bit
+  /usr/man/man1/xzcat.1 (58920 B): x86-64, 64-bit
+  /usr/man/man2/fcntl.2 (6234 B): 64-bit
+  /usr/man/man3/RMD160Data.3 (6231 B): 64 bits
+  /usr/man/man3/RMD160End.3 (6231 B): 64 bits
+  /usr/man/man3/RMD160File.3 (6231 B): 64 bits
+  /usr/man/man3/RMD160Final.3 (6231 B): 64 bits
+  /usr/man/man3/RMD160Init.3 (6231 B): 64 bits
+  /usr/man/man3/RMD160Transform.3 (6231 B): 64 bits
+  /usr/man/man3/RMD160Update.3 (6231 B): 64 bits
+  /usr/man/man3/SHA1Data.3 (5115 B): 64 bits
+  /usr/man/man3/SHA1End.3 (5115 B): 64 bits
+  /usr/man/man3/SHA1File.3 (8712 B): 64 bits
+  /usr/man/man3/SHA1FileChunk.3 (5115 B): 64 bits
+  /usr/man/man3/SHA1Final.3 (5115 B): 64 bits
+  /usr/man/man3/SHA1Init.3 (5115 B): 64 bits
+  /usr/man/man3/SHA1Transform.3 (5115 B): 64 bits
+  /usr/man/man3/SHA1Update.3 (5115 B): 64 bits
+  /usr/man/man3/SHA224_Data.3 (8712 B): 64 bits
+  /usr/man/man3/SHA224_End.3 (8712 B): 64 bits
+  /usr/man/man3/SHA224_File.3 (8712 B): 64 bits
+  /usr/man/man3/SHA224_FileChunk.3 (8712 B): 64 bits
+  /usr/man/man3/SHA224_Final.3 (8712 B): 64 bits
+  /usr/man/man3/SHA224_Init.3 (8712 B): 64 bits
+  /usr/man/man3/SHA224_Transform.3 (8712 B): 64 bits
+  /usr/man/man3/SHA224_Update.3 (8712 B): 64 bits
+  /usr/man/man3/SHA256_Data.3 (8712 B): 64 bits
+  /usr/man/man3/SHA256_End.3 (8712 B): 64 bits
+  /usr/man/man3/SHA256_File.3 (8712 B): 64 bits
+  /usr/man/man3/SHA256_FileChunk.3 (8712 B): 64 bits
+  /usr/man/man3/SHA256_Final.3 (8712 B): 64 bits
+  /usr/man/man3/SHA256_Init.3 (8712 B): 64 bits
+  /usr/man/man3/SHA256_Transform.3 (8712 B): 64 bits
+  /usr/man/man3/SHA256_Update.3 (8712 B): 64 bits
+  /usr/man/man3/SHA384_Data.3 (8712 B): 64 bits
+  /usr/man/man3/SHA384_End.3 (8712 B): 64 bits
+  /usr/man/man3/SHA384_File.3 (8712 B): 64 bits
+  /usr/man/man3/SHA384_FileChunk.3 (8712 B): 64 bits
+  /usr/man/man3/SHA384_Final.3 (8712 B): 64 bits
+  /usr/man/man3/SHA384_Init.3 (8712 B): 64 bits
+  /usr/man/man3/SHA384_Transform.3 (8712 B): 64 bits
+  /usr/man/man3/SHA384_Update.3 (8712 B): 64 bits
+  /usr/man/man3/SHA512_Data.3 (8712 B): 64 bits
+  /usr/man/man3/SHA512_End.3 (8712 B): 64 bits
+  /usr/man/man3/SHA512_File.3 (8712 B): 64 bits
+  /usr/man/man3/SHA512_FileChunk.3 (8712 B): 64 bits
+  /usr/man/man3/SHA512_Final.3 (8712 B): 64 bits
+  /usr/man/man3/SHA512_Init.3 (8712 B): 64 bits
+  /usr/man/man3/SHA512_Transform.3 (8712 B): 64 bits
+  /usr/man/man3/SHA512_Update.3 (8712 B): 64 bits
+  /usr/man/man3/atomic_add.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_add_32.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_add_32_nv.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_add_64.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_add_64_nv.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_add_int.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_add_int_nv.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_add_long.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_add_long_nv.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_add_ptr.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_add_ptr_nv.3 (3251 B): 64-bit
+  /usr/man/man3/atomic_and.3 (3227 B): 64-bit
+  /usr/man/man3/atomic_and_32.3 (3227 B): 64-bit
+  /usr/man/man3/atomic_and_32_nv.3 (3227 B): 64-bit
+  /usr/man/man3/atomic_and_64.3 (3227 B): 64-bit
+  /usr/man/man3/atomic_and_64_nv.3 (3227 B): 64-bit
+  /usr/man/man3/atomic_and_uint.3 (3227 B): 64-bit
+  /usr/man/man3/atomic_and_uint_nv.3 (3227 B): 64-bit
+  /usr/man/man3/atomic_and_ulong.3 (3227 B): 64-bit
+  /usr/man/man3/atomic_and_ulong_nv.3 (3227 B): 64-bit
+  /usr/man/man3/atomic_cas.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_cas_32.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_cas_32_ni.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_cas_64.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_cas_64_ni.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_cas_ptr.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_cas_ptr_ni.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_cas_uint.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_cas_uint_ni.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_cas_ulong.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_cas_ulong_ni.3 (4616 B): 64-bit
+  /usr/man/man3/atomic_dec.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_dec_32.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_dec_32_nv.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_dec_64.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_dec_64_nv.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_dec_ptr.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_dec_ptr_nv.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_dec_uint.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_dec_uint_nv.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_dec_ulong.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_dec_ulong_nv.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc_32.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc_32_nv.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc_64.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc_64_nv.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc_ptr.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc_ptr_nv.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc_uint.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc_uint_nv.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc_ulong.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_inc_ulong_nv.3 (3108 B): 64-bit
+  /usr/man/man3/atomic_ops.3 (5247 B): amd64
+  /usr/man/man3/atomic_or.3 (3204 B): 64-bit
+  /usr/man/man3/atomic_or_32.3 (3204 B): 64-bit
+  /usr/man/man3/atomic_or_32_nv.3 (3204 B): 64-bit
+  /usr/man/man3/atomic_or_64.3 (3204 B): 64-bit
+  /usr/man/man3/atomic_or_64_nv.3 (3204 B): 64-bit
+  /usr/man/man3/atomic_or_uint.3 (3204 B): 64-bit
+  /usr/man/man3/atomic_or_uint_nv.3 (3204 B): 64-bit
+  /usr/man/man3/atomic_or_ulong.3 (3204 B): 64-bit
+  /usr/man/man3/atomic_or_ulong_nv.3 (3204 B): 64-bit
+  /usr/man/man3/atomic_swap.3 (2793 B): 64-bit
+  /usr/man/man3/atomic_swap_32.3 (2793 B): 64-bit
+  /usr/man/man3/atomic_swap_64.3 (2793 B): 64-bit
+  /usr/man/man3/atomic_swap_ptr.3 (2793 B): 64-bit
+  /usr/man/man3/atomic_swap_uint.3 (2793 B): 64-bit
+  /usr/man/man3/atomic_swap_ulong.3 (2793 B): 64-bit
+  /usr/man/man3/bswap.3 (1932 B): 64 bits
+  /usr/man/man3/bswap16.3 (1932 B): 64 bits
+  /usr/man/man3/bswap32.3 (1932 B): 64 bits
+  /usr/man/man3/bswap64.3 (1932 B): 64 bits
+  /usr/man/man3/crypt.3 (9837 B): 64-bit
+  /usr/man/man3/elf.3 (17287 B): ELF64, 64-bit
+  /usr/man/man3/elf32_checksum.3 (3462 B): ELF64
+  /usr/man/man3/elf32_fsize.3 (2915 B): ELF64
+  /usr/man/man3/elf32_getehdr.3 (3661 B): ELF64
+  /usr/man/man3/elf32_getphdr.3 (4115 B): ELF64
+  /usr/man/man3/elf32_getshdr.3 (3360 B): ELF64
+  /usr/man/man3/elf32_newehdr.3 (5086 B): ELF64
+  /usr/man/man3/elf32_newphdr.3 (3767 B): ELF64
+  /usr/man/man3/elf32_xlatetof.3 (7003 B): ELF64
+  /usr/man/man3/elf32_xlatetom.3 (7003 B): ELF64
+  /usr/man/man3/elf64_checksum.3 (3462 B): ELF64
+  /usr/man/man3/elf64_fsize.3 (2915 B): ELF64
+  /usr/man/man3/elf64_getehdr.3 (3661 B): ELF64
+  /usr/man/man3/elf64_getphdr.3 (4115 B): ELF64
+  /usr/man/man3/elf64_getshdr.3 (3360 B): ELF64
+  /usr/man/man3/elf64_newehdr.3 (5086 B): ELF64
+  /usr/man/man3/elf64_newphdr.3 (3767 B): ELF64
+  /usr/man/man3/elf64_xlatetof.3 (7003 B): ELF64
+  /usr/man/man3/elf64_xlatetom.3 (7003 B): ELF64
+  /usr/man/man3/elf_flagdata.3 (4828 B): ELF64
+  /usr/man/man3/elf_flagehdr.3 (4828 B): ELF64
+  /usr/man/man3/elf_flagelf.3 (4828 B): ELF64
+  /usr/man/man3/elf_flagphdr.3 (4828 B): ELF64
+  /usr/man/man3/elf_flagscn.3 (4828 B): ELF64
+  /usr/man/man3/elf_flagshdr.3 (4828 B): ELF64
+  /usr/man/man3/elf_getident.3 (2753 B): ELF64
+  /usr/man/man3/elf_getphnum.3 (2845 B): ELF64
+  /usr/man/man3/elf_getshnum.3 (2644 B): ELF64
+  /usr/man/man3/elf_getshstrndx.3 (2958 B): ELF64
+  /usr/man/man3/elf_setshstrndx.3 (2958 B): ELF64
+  /usr/man/man3/elf_strptr.3 (3486 B): ELF64
+  /usr/man/man3/elf_update.3 (8358 B): ELF64
+  /usr/man/man3/encrypt.3 (9837 B): 64-bit
+  /usr/man/man3/gelf_checksum.3 (3462 B): ELF64
+  /usr/man/man3/gelf_fsize.3 (2915 B): ELF64
+  /usr/man/man3/gelf_getcap.3 (3598 B): ELF64
+  /usr/man/man3/gelf_getdyn.3 (3631 B): ELF64
+  /usr/man/man3/gelf_getehdr.3 (3661 B): ELF64
+  /usr/man/man3/gelf_getmove.3 (3661 B): ELF64
+  /usr/man/man3/gelf_getphdr.3 (4115 B): ELF64
+  /usr/man/man3/gelf_getrel.3 (3600 B): ELF64
+  /usr/man/man3/gelf_getrela.3 (3639 B): ELF64
+  /usr/man/man3/gelf_getshdr.3 (3360 B): ELF64
+  /usr/man/man3/gelf_getsym.3 (3730 B): ELF64
+  /usr/man/man3/gelf_getsyminfo.3 (3516 B): ELF64
+  /usr/man/man3/gelf_newehdr.3 (5086 B): ELF64
+  /usr/man/man3/gelf_newphdr.3 (3767 B): ELF64
+  /usr/man/man3/gelf_update_cap.3 (3598 B): ELF64
+  /usr/man/man3/gelf_update_dyn.3 (3631 B): ELF64
+  /usr/man/man3/gelf_update_move.3 (3661 B): ELF64
+  /usr/man/man3/gelf_update_rel.3 (3600 B): ELF64
+  /usr/man/man3/gelf_update_rela.3 (3639 B): ELF64
+  /usr/man/man3/gelf_update_sym.3 (3730 B): ELF64
+  /usr/man/man3/gelf_update_syminfo.3 (3516 B): ELF64
+  /usr/man/man3/gelf_xlatetof.3 (7003 B): ELF64
+  /usr/man/man3/gelf_xlatetom.3 (7003 B): ELF64
+  /usr/man/man3/math.3 (22763 B): 64 bits
+  /usr/man/man3/prop_number.3 (6486 B): 64-bit
+  /usr/man/man3/prop_number_copy.3 (6486 B): 64-bit
+  /usr/man/man3/prop_number_create_integer.3 (6486 B): 64-bit
+  /usr/man/man3/prop_number_create_unsigned_integer.3 (6486 B): 64-bit
+  /usr/man/man3/prop_number_equals.3 (6486 B): 64-bit
+  /usr/man/man3/prop_number_equals_integer.3 (6486 B): 64-bit
+  /usr/man/man3/prop_number_equals_unsigned_integer.3 (6486 B): 64-bit
+  /usr/man/man3/prop_number_integer_value.3 (6486 B): 64-bit
+  /usr/man/man3/prop_number_size.3 (6486 B): 64-bit
+  /usr/man/man3/prop_number_unsigned.3 (6486 B): 64-bit
+  /usr/man/man3/prop_number_unsigned_integer_value.3 (6486 B): 64-bit
+  /usr/man/man3/rmd160.3 (6231 B): 64 bits
+  /usr/man/man3/setkey.3 (9837 B): 64-bit
+  /usr/man/man3/sha1.3 (5115 B): 64 bits
+  /usr/man/man3/sha2.3 (8712 B): 64 bits
+  /usr/man/man3/time.3 (3235 B): 64 bits
+  /usr/man/man5/boot.cfg.5 (8793 B): amd64
+  /usr/man/man5/magic.5 (20573 B): 64-bit
+  /usr/man/man5/man.conf.5 (8845 B): amd64
+  /usr/man/man7/mandoc_mdoc.7 (72062 B): amd64
+  /usr/man/man8/installboot_nbsd.8 (20809 B): amd64
+  /usr/sbin/postinstall (52129 B): amd64
+  /usr/share/calendar/calendar.netbsd (4330 B): x86_64
+  /usr/share/doc/html/bzip2/manual.html (128005 B): LP64, 64-bit
+  /usr/share/mk/bsd.README (66337 B): amd64
+  /usr/share/mk/bsd.endian.mk (909 B): x86_64
+  /usr/share/mk/bsd.klinks.mk (2177 B): x86_64, amd64
+  /usr/share/mk/bsd.own.mk (43992 B): x86_64, amd64
+  /usr/share/mk/bsd.x11.mk (12856 B): x86_64, amd64
+
+VEREDICTO: OK: nenhum ELF 64 bits na RAM-root

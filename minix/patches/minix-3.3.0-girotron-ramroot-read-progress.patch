@@ -1,0 +1,12 @@
+diff --git a/minix/drivers/storage/memory/memory.c b/minix/drivers/storage/memory/memory.c
+--- a/minix/drivers/storage/memory/memory.c
++++ b/minix/drivers/storage/memory/memory.c
+@@ -482,5 +487,8 @@
+   dv_size = dv->dv_size;
+   dev_vaddr = m_vaddrs[minor];
+ 
++  if (minor == IMGRD_DEV && position == 0)
++	printf("memory: imgrd read request (%u bytes)\n", iov->iov_size);
++
+   if (ex64hi(position) != 0)
+ 	return OK;	/* Beyond EOF */

@@ -1,0 +1,17 @@
+diff --git a/minix/kernel/arch/i386/exception.c b/minix/kernel/arch/i386/exception.c
+--- a/minix/kernel/arch/i386/exception.c
++++ b/minix/kernel/arch/i386/exception.c
+@@ -274 +274,11 @@
+-	cause_sig(proc_nr(saved_proc), ep->signum);
++	if (ep->signum == SIGSEGV) {
++		printf("PAE exception: process=%s endpoint=%d vector=%d "
++		    "error=0x%08lx eip=0x%08lx cs=0x%04x "
++		    "eflags=0x%08lx cr2=0x%08lx cr3=0x%08lx\n",
++		    saved_proc->p_name, saved_proc->p_endpoint,
++		    frame->vector, (unsigned long)frame->errcode,
++		    (unsigned long)frame->eip, frame->cs,
++		    (unsigned long)frame->eflags,
++		    (unsigned long)read_cr2(), (unsigned long)read_cr3());
++		proc_stacktrace(saved_proc);
++	}
++	cause_sig(proc_nr(saved_proc), ep->signum);

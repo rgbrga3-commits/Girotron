@@ -1,0 +1,42 @@
+diff --git a/minix/lib/libsys/pci_set_acl.c b/minix/lib/libsys/pci_set_acl.c
+--- a/minix/lib/libsys/pci_set_acl.c
++++ b/minix/lib/libsys/pci_set_acl.c
+@@ -20,7 +20,7 @@ int pci_set_acl(rs_pci)
+ 		r= ds_retrieve_label_endpt("pci", &endpoint);
+ 		if (r != 0)
+ 		{
+-			panic("pci_set_acl: ds_retrieve_label_endpt failed for 'pci': %d", r);
++			return r;
+ 		}
+ 		pci_procnr = endpoint;
+ 	}
+@@ -42,7 +42,7 @@ int pci_set_acl(rs_pci)
+ 	r= ipc_sendrec(pci_procnr, &m);
+ 	cpf_revoke(gid);
+ 	if (r != 0)
+-		panic("pci_set_acl: can't talk to PCI: %d", r);
++		return r;
+ 
+ 	return m.m_type;
+ }
+diff --git a/minix/lib/libsys/pci_del_acl.c b/minix/lib/libsys/pci_del_acl.c
+--- a/minix/lib/libsys/pci_del_acl.c
++++ b/minix/lib/libsys/pci_del_acl.c
+@@ -21,7 +21,7 @@ int pci_del_acl(proc_ep)
+ 		r= ds_retrieve_label_endpt("pci", &endpoint);
+ 		if (r != 0)
+ 		{
+-			panic("pci_del_acl: ds_retrieve_label_endpt failed for 'pci': %d", r);
++			return r;
+ 		}
+ 		pci_procnr = endpoint;
+ 	}
+@@ -34,7 +34,7 @@ int pci_del_acl(proc_ep)
+ 
+ 	r= ipc_sendrec(pci_procnr, &m);
+ 	if (r != 0)
+-		panic("pci_del_acl: can't talk to PCI: %d", r);
++		return r;
+ 
+ 	return m.m_type;
+ }

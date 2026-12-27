@@ -1,0 +1,29 @@
+--- a/minix/drivers/usb/usbd/base/i386/usbd_i386.c
++++ b/minix/drivers/usb/usbd/base/i386/usbd_i386.c
+@@ -341,6 +341,26 @@
+ 					usbd_controllers[i].name);
+ 			}
+ 			/*
++			 * GiroTron: tomar um controlador legado (EHCI/UHCI/OHCI)
++			 * tira ao BIOS a emulacao PS/2 de que o desktop depende
++			 * (kbdmux/mousemux). Foi a regressao documentada em
++			 * _tools/resalvas-intel-amd.md, secao 8 ("NAO FAZER:
++			 * tomar o EHCI/OHCI ao BIOS"). Um legado so e tomado com
++			 * o opt-in explicito girotron_usb_legacy=1; sem ele,
++			 * mesmo FORCADO, fica com o BIOS e a emulacao PS/2 do
++			 * teclado/rato sobrevive (sem isto o menu 4/OHCI forcado
++			 * deixava o ecra preto por falta de mousemux).
++			 */
++			if (usbd_controllers[i].policy != USBD_POLICY_ALWAYS &&
++					!usbd_legacy_controllers_allowed()) {
++				usbd_trace("USBD: forced legacy controller left to the BIOS");
++				USB_MSG("USBD: %s kept by the BIOS so the PS/2 "
++					"emulation of the keyboard/mouse survives; "
++					"set girotron_usb_legacy=1 to take it anyway",
++					usbd_controllers[i].name);
++				continue;
++			}
++			/*
+ 			 * require_devices=0: um controlador FORCADO nao pode
+ 			 * deixar o usbd morrer por ainda nao ter dispositivo.
+ 			 * Sem usbd nao ha URBs, nem devman, nem enumeracao --

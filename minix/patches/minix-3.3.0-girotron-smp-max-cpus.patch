@@ -1,0 +1,33 @@
+diff --git a/minix/kernel/kernel.h b/minix/kernel/kernel.h
+--- a/minix/kernel/kernel.h
++++ b/minix/kernel/kernel.h
+@@ -4,7 +4,11 @@
+ #define CONFIG_BOOT_VERBOSE
+ 
+ #ifndef CONFIG_MAX_CPUS
++#ifdef CONFIG_SMP
++#define CONFIG_MAX_CPUS	4
++#else
+ #define CONFIG_MAX_CPUS	1
++#endif
+ #endif
+ 
+ /* OXPCIe952 PCIe with 2 UARTs in-kernel support */
+diff --git a/minix/kernel/arch/i386/include/archconst.h b/minix/kernel/arch/i386/include/archconst.h
+--- a/minix/kernel/arch/i386/include/archconst.h
++++ b/minix/kernel/arch/i386/include/archconst.h
+@@ -4,6 +4,14 @@
+ #include <machine/interrupt.h>
+ #include <machine/memory.h>
+ 
++#ifndef CONFIG_MAX_CPUS
++#ifdef CONFIG_SMP
++#define CONFIG_MAX_CPUS	4
++#else
++#define CONFIG_MAX_CPUS	1
++#endif
++#endif
++
+ /* Constants for protected mode. */
+ 
+ /* Table sizes. */

@@ -1,0 +1,4131 @@
+﻿python : ......FFFF.........
+...................
+No linha:1 caractere:71
++ ... ols\tests'; python -m 
+unittest 
+test_girotron_blindagem_usb 
+test_girot ...
++                 ~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          
+    : NotSpecified: (.....  
+  .FFFF..................   
+ ..........:String) [],     
+RemoteException
+    + FullyQualifiedErrorId 
+    : NativeCommandError
+ 
+============================
+============================
+==============
+FAIL: test_intel (test_girot
+ron_net_pci.PciSelectionTest
+s.test_intel)
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 47, in 
+test_intel
+    self.assertEqual(self.se
+lect("0.3.0 2/0/0 8086:100E 
+Intel\n"), "e1000")
+                     ^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 24, in 
+select
+    self.assertIn(START, 
+text)
+AssertionError: 
+'drv=\nwhile read -r pci_id 
+pci_driver; do' not found 
+in '#!/bin/sh\n# Arranque 
+da rede do GiroTron -- 
+corrido DEPOIS do desktop, 
+nunca durante o\n# 
+arranque.\n#\n# Porque aqui 
+e nao no rc: em arranque o 
+RS esta saturado pelos 
+workers do\n# USB/HDC 
+(visto no ui11: o `service 
+up /service/e1000` ficava 
+preso e o\n# 
+`run_with_timeout` acabava 
+por matar o que nao devia). 
+Depois do desktop o\n# 
+sistema esta calmo e o 
+mesmo comando responde em 
+menos de um segundo.\n#\n# 
+O que faz:\n#   1. escolhe 
+o primeiro driver ethernet 
+que responde ao PCI\n#   2. 
+escreve /etc/inet.conf com 
+esse driver\n#   3. inicia 
+inet uma vez (nao reinicia 
+servicos ja ativos)\n#   4. 
+pede endereco ao dhcpd e 
+publica o estado\n#   5. 
+sobe o ai_netd 
+(Master/Slave em TCP 8080) 
+quando ha rede\n#\n# Estado 
+em /var/run/girotron-net.sta
+tus; registo em /var/run/gir
+otron-net.log.\n\nnet_log=/v
+ar/run/girotron-net.log\nnet
+_status=/var/run/girotron-ne
+t.status\nnet_driver=\nnet_i
+p=\n# Eco no console serial 
+(2026-12-21): sem isto o 
+log da rede so\' existe 
+em\n# 
+/var/run/girotron-net.log 
+e, quando o script fica 
+preso ou falha, o 
+operador\n# ve\' apenas o 
+estado "A-LIGAR" no 
+icone/modal e nao tem onde 
+olhar. A escrita\n# e\' em 
+background e com tecto 
+(como o boot_status do 
+rc.local): um terminal\n# 
+sem leitor nunca pode 
+prender o netinit.\nnet_cons
+ole()\n{\n    # O canal de 
+eco do arranque e\' o 
+/dev/tty00 (serie) -- o 
+mesmo que o\n    # rc.local 
+usa em terminal_echo; o 
+/dev/console e\' o VGA e, 
+com o modo\n    # grafico 
+posto (o desktop), ninguem 
+o le.\n    [ -w /dev/tty00 
+] || return 0\n    ( printf 
+\'rede: %s\\n\' "$*" 
+>/dev/tty00 2>/dev/null ) 
+&\n}\n# 2026-12-23 (S45): 
+PROGRESSO VISIVEL.  O 
+operador via so\' "A-LIGAR" 
+durante\n# ~1 minuto sem 
+saber em que passo o 
+netinit estava (ou se 
+estava pendurado).\n# Cada 
+passo publica "A-LIGAR 
+<passo>" no /var/run/girotro
+n-net.status (o\n# desktop 
+classifica A-LIGAR* como 
+amarelo) e ecoa no serial.  
+O estado final\n# 
+(CONFIGURADO / SEM-IP / 
+...) continua a ser escrito 
+pelos passos seguintes.\nnet
+_progress()\n{\n    echo 
+"A-LIGAR $*" >"$net_status" 
+2>/dev/null\n    
+net_console "$*"\n}\n# 
+Configuracao vinda do modal 
+"CONFIGURAR INTERNET" (modo=
+dhcp|estatico).\nnet_cfg_fil
+e=/var/run/girotron-netcfg\n
+net_mode=dhcp\nnet_cfg_ip=\n
+net_cfg_mask=\nnet_cfg_gw=\n
+if [ -r "$net_cfg_file" ]; 
+then\n    net_mode=$(sed -n 
+\'s/^MODO=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_ip=$(sed -n 
+\'s/^IP=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_mask=$(sed -n 
+\'s/^MASCARA=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_gw=$(sed -n 
+\'s/^GATEWAY=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    [ -n 
+"$net_mode" ] || 
+net_mode=dhcp\nfi\n\nexec 
+>>"$net_log" 2>&1\n#\n# 
+POLITICA (2026-12-20): a 
+rede arranca SO\' A PEDIDO, 
+nunca na inicializacao.\n# 
+O unico caminho autorizado 
+e\' o desktop 
+(net_activate, que 
+define\n# 
+GIROTRON_NET_REQUEST=1) -- 
+o comando `inet`/`rede` no 
+console, o botao INET\n# do 
+modal de drivers e o 
+APLICAR do modal de 
+internet. O caminho de 
+teste sem\n# teclado (bloco 
+girotron_net_auto do 
+rc.local) tem de definir\n# 
+GIROTRON_NET_TEST=1 a\' 
+mao. Sem uma destas marcas, 
+uma chamada automatica\n# 
+(ex.: um 
+`girotron_net_auto=yes` 
+esquecido no arranque) e\' 
+recusada aqui.\nif [ "${GIRO
+TRON_NET_REQUEST:-0}" != 
+"1" ] && \\\n        [ 
+"${GIROTRON_NET_TEST:-0}" 
+!= "1" ]; then\n    echo 
+"rede: ativacao automatica 
+RECUSADA (a pedido: 
+inet/rede no console"\n    
+echo "rede: ou o botao INET 
+do modal de drivers)"\n    
+echo "DESATIVADA (a pedido: 
+inet/rede no console)" 
+>"$net_status" 
+2>/dev/null\n    exit 
+0\nfi\n# mkdir is atomic: 
+repeated clicks must not 
+run competing service 
+commands.\n#\n# 2026-12-23 
+(S45): LOCK OBSOLETO.  Um 
+netinit que morre a meio 
+(SIGKILL, ou\n# um 
+`service` que o tecto manda 
+matar) deixava o\n# 
+/var/run/girotron-net.lock 
+para tras e, a partir 
+dai\', TODOS os 
+`rede`/`inet`\n# respondiam 
+"ativacao ja em curso" -- o 
+operador repetia o comando 
+e o estado\n# ficava sempre 
+em "A-LIGAR".  O netinit 
+grava agora o seu PID em\n# 
+/var/run/girotron-net.pid: 
+se o lock existir e o PID 
+desse lock ja\' nao\n# 
+existir, o lock e\' 
+obsoleto e e\' removido 
+aqui.  Sem ficheiro de PID 
+(lock\n# de outra origem) 
+mantem-se o comportamento 
+conservador: nao se mexe.\nn
+et_lock=/var/run/girotron-ne
+t.lock\nnet_lock_pid=/var/ru
+n/girotron-net.pid\nif ! 
+mkdir "$net_lock" 
+2>/dev/null; then\n    
+lock_pid=$(cat 
+"$net_lock_pid" 
+2>/dev/null)\n    case 
+"$lock_pid" in 
+\'\'|*[!0-9]*) lock_pid= ;; 
+esac\n    if [ -n 
+"$lock_pid" ] && ! kill -0 
+"$lock_pid" 2>/dev/null; 
+then\n        echo "lock 
+obsoleto (pid $lock_pid 
+ja\' nao existe): removido; 
+a seguir"\n        rmdir 
+"$net_lock" 2>/dev/null\n   
+     if ! mkdir "$net_lock" 
+2>/dev/null; then\n         
+   echo "ativacao ja em 
+curso (lock novo); consulte 
+$net_log"\n            exit 
+1\n        fi\n    else\n   
+     echo "ativacao ja em 
+curso (ou lock pendente); 
+consulte $net_log"\n        
+exit 1\n    fi\nfi\necho 
+"$$" >"$net_lock_pid" 
+2>/dev/null\ntrap \'rmdir 
+"$net_lock" 2>/dev/null; rm 
+-f "$net_lock_pid" 
+2>/dev/null\' 0\ntrap 
+\'exit 1\' 1 2 15\necho "== 
+rede (pos-desktop): $(date) 
+=="\necho "A-LIGAR" 
+>"$net_status" 
+2>/dev/null\nnet_console "a 
+ligar (pedido explicito) - 
+log em /var/run/girotron-net
+.log"\n\n# Reject invalid 
+input even when the 
+configuration was not 
+written by the 
+UI.\nvalid_ip()\n{\n    
+echo "$1" | awk -F. \'\n    
+    NF != 4 { exit 1 }\n    
+    { for (i = 1; i <= 4; 
+i++)\n            if ($i !~ 
+/^[0-9]+$/ || length($i) > 
+3 || $i + 0 > 255)\n        
+        exit 1 }\n    
+\'\n}\ncase "$net_mode" 
+in\ndhcp) ;;\nestatico)\n   
+ if ! valid_ip 
+"$net_cfg_ip" ||\n          
+  ! valid_ip "${net_cfg_mask
+:-255.255.255.0}" ||\n      
+      { [ -n "$net_cfg_gw" 
+] && ! valid_ip 
+"$net_cfg_gw"; }; then\n    
+    echo "CONFIG-INVALIDA" 
+>"$net_status"\n        
+exit 1\n    fi\n    ;;\n*) 
+echo "CONFIG-INVALIDA 
+modo=$net_mode" 
+>"$net_status"; exit 1 
+;;\nesac\n\n# Finite wait 
+for service commands. The 
+timer is cancelled 
+immediately when\n# the 
+child ends, rather than 
+remaining alive to signal a 
+recycled PID.\n#\n# 
+2026-12-21 (S43): o `wait` 
+do shell ficava pendurado 
+para sempre quando o\n# 
+`service -c up` ficava 
+bloqueado no IPC do RS e o 
+SIGKILL nao o matava -- 
+era\n# o estado "A-LIGAR" 
+eterno que o operador via 
+(o netinit nunca chegava 
+a\n# escrever 
+CONFIGURADO/SEM-IP). Agora 
+o tecto e\' verificado no 
+proprio shell\n# com `kill 
+-0`: ao fim de `limit` 
+segundos o script SEGUE, 
+mesmo que o filho\n# nao 
+tenha morrido. `wait` so\' 
+e\' chamado quando o filho 
+ja\' nao existe.\n# 
+2026-12-21 (S43): o `wait` 
+do ash do MINIX NAO devolve 
+o status em `$?`\n# (medido 
+no ensaio: `wait "$pid"; 
+echo "status=$?"` imprime 
+`status=` vazio).\n# Com 
+`result=$?` o `return 
+"$result"` ficava com uma 
+string vazia, o ash\n# 
+respondia "Illegal number" 
+e o driver era dado como 
+falhado com exit=127 --\n# 
+TODOS os drivers falhavam e 
+o estado final era 
+PCI-INDISPONIVEL, mesmo com 
+a\n# placa e o driver 
+certos. O status passa a 
+ser escrito pelo proprio 
+filho num\n# ficheiro: `( 
+"$@" ; echo "$?" > ficheiro 
+) &`.\nbounded()\n{\n    
+limit=$1\n    shift\n    bou
+nded_status=/tmp/girotron-bo
+unded.$$\n    rm -f 
+"$bounded_status" 
+2>/dev/null\n    ( "$@"; 
+echo "$?" 
+>"$bounded_status" ) &\n    
+command_pid=$!\n    
+elapsed=0\n    while [ 
+"$elapsed" -lt "$limit" ]; 
+do\n        if [ -s 
+"$bounded_status" ]; then\n 
+           break\n        
+fi\n        sleep 1\n       
+ elapsed=$((elapsed + 1))\n 
+   done\n    result=\n    
+if [ -s "$bounded_status" 
+]; then\n        
+result=$(cat 
+"$bounded_status" 
+2>/dev/null)\n    fi\n    
+rm -f "$bounded_status" 
+2>/dev/null\n    case 
+"$result" in\n    
+\'\'|*[!0-9]*)\n        # 
+Tecto esgotado: o filho 
+ainda nao escreveu o 
+status. Mata-se e\n        
+# SEGUE-SE -- e\' o que 
+impede o estado "A-LIGAR" 
+eterno quando o\n        # 
+`service -c up` fica 
+bloqueado no IPC do RS.\n   
+     kill -TERM 
+"$command_pid" 2>/dev/null 
+|| true\n        kill -KILL 
+"$command_pid" 2>/dev/null 
+|| true\n        
+result=124\n        echo 
+"comando: $* tempo esgotado 
+(${limit}s); a seguir"\n    
+    ;;\n    *)\n        
+echo "comando: $* 
+exit=$result"\n        ;;\n 
+   esac\n    return 
+"$result"\n}\n\n# Sobe um 
+driver de rede e diz se 
+ficou ACTIVO.\n#\n# 
+2026-12-21 (S43): 0 e 16 
+(servico ja\' a correr) sao 
+sucesso; **215 NAO 
+e\'**.\n# "specified 
+endpoint is not alive" e\' 
+o codigo que o RS devolve 
+quando o\n# servico morreu 
+-- e\' exactamente o caso 
+de um driver que nao 
+encontrou a\n# placa. 
+Aceitar 215 como sucesso 
+fazia o script escolher o 
+rtl8169 num QEMU\n# com 
+e1000: o inet subia 
+apontado a um driver morto, 
+o `ifconfig` dava 244 e\n# 
+o estado final era SEM-IP 
+(o operador via o icone 
+amarelo para 
+sempre).\ntry_driver()\n{\n 
+   cand=$1\n    [ -x 
+"/service/$cand" ] || 
+return 1\n    # SEM 
+`-label`: o RS so\' aceita 
+labels que existam em 
+/etc/system.conf\n    # (ou 
+em /etc/system.conf.d/<label
+>). O label por omissao e\' 
+o nome do\n    # binario 
+(rtl8169), que existe em /et
+c/system.conf.d/rtl8169.\n  
+  # TECTO CURTO: 4 s por 
+driver -- um driver que nao 
+encontra a placa morre\n    
+# logo; o tecto so\' existe 
+para o caso de ficar 
+preso.\n    if bounded 4 
+/bin/service -c up 
+"/service/$cand" -args 
+instance=0 \\\n            
+>/dev/null 2>&1; then\n     
+   cand_exit=0\n    else\n  
+      cand_exit=$?\n    
+fi\n    echo "driver $cand: 
+exit=$cand_exit"\n    case 
+"$cand_exit" in\n    
+0|16)\n        # 2026-12-23 
+(S45): o 0/16 so\' quer 
+dizer que o servico 
+ANUNCIOU.\n        # Um 
+driver de rede do MINIX 
+anuncia-se sem tocar no 
+hardware -- quem\n        # 
+decide e\' o DL_CONF 
+(inet_apontar + 
+dl_conf_probe).  O\n        
+# /var/run/girotron-net.driv
+er so\' e\' escrito depois 
+de VALIDADO.\n        echo 
+"driver=$cand anunciou-se 
+(exit=$cand_exit)"\n        
+net_console "driver $cand 
+activo"\n        return 0\n 
+       ;;\n    esac\n    
+return 1\n}\n\n# 1. driver -
+----------------------------
+----------------------------
+------\n# /proc/pci: o 
+servico pci publica-o no 
+procfs. O rc de ARRANQUE 
+nao monta o\n# procfs de 
+proposito (mexer nos mounts 
+no boot quebra as particoes 
+do HD real).\n#\n# LENTIDAO 
+(2026-12-20): aqui 
+montava-se o procfs A 
+PEDIDO (service -c up\n# 
+/service/procfs + mount -t 
+procfs, duas tentativas, 
+com um `sleep 1` e um\n# 
+laco de espera do 
+inventario). No HP o mount 
+falha (215/`fs_106_29f`) 
+e\n# `service up` + `mount` 
+sao IPC no RS/VFS -- que no 
+MINIX sao servidores\n# 
+unicos: enquanto decorrem, 
+o rato (lido por 
+/dev/mousemux) fica lento e 
+a\n# montagem das particoes 
+do HD espera. O inventario 
+PCI NAO e\' necessario: 
+sem\n# /proc/pci os drivers 
+sao tentados directamente 
+(ver abaixo) e, se houver 
+um\n# inventario de uma 
+execucao anterior, ele e\' 
+reaproveitado.\nif [ ! -r 
+/proc/pci ] && [ ! -s /var/r
+un/girotron-net-pci.log ]; 
+then\n    # O pci NAO e\' 
+refrescado (`service 
+refresh pci` derrubava o 
+devmand/USB:\n    # o 
+devmand perdia /sys/events 
+e parava os drivers do USB, 
+deixando o\n    # teclado e 
+o rato instaveis -- causa 
+medida em 2026-12-18).\n    
+echo "ETAPA PCI: /proc/pci 
+ausente e sem inventario 
+anterior; pci NAO e\' 
+refrescado; sem montar 
+procfs (lentidao); 
+tentativa directa de 
+drivers"\nfi\nif [ -r 
+/proc/pci ]; then\n    # 
+Nunca mais de uma leitura e 
+com tecto curto: cada `cat` 
+e\' I/O no VFS.\n    
+bounded 5 cat /proc/pci >/va
+r/run/girotron-net-pci.log 
+2>&1 || :\nfi\n\n# 
+2026-12-23 (S45): ESCOLHA 
+DO DRIVER COM PROVA DE 
+DL_CONF.\n#\n# O que estava 
+mal: sem /proc/pci (o 
+procfs nao e\' montado 
+nesta imagem) o\n# netinit 
+tentava os drivers pela 
+lista cega, comecando pelo 
+rtl8169.  Mas um\n# driver 
+de rede do MINIX ANUNCIA-SE 
+antes de tocar no hardware 
+-- o\n# `service -c up` 
+devolve 0 mesmo numa placa 
+que nao existe (o driver 
+fica em\n# 
+netdriver_receive a\' 
+espera do DL_CONF do inet). 
+ O netinit aceitava esse 
+0\n# como "driver 
+activo":\n#   - num QEMU 
+com e1000 escolhia o 
+rtl8169 (errado);\n#   - o 
+inet ficava preso no 
+DL_CONF e o `ifconfig -I 
+/dev/ip0` bloqueava no\n#   
+  ioctl;\n#   - o estado 
+acabava em `SEM-IP 
+driver=rtl8169` ao fim de 
+~1 minuto; e,\n#     nesse 
+intervalo, o operador que 
+repetia `rede`/`inet` via o 
+lock a\n#     ignorar os 
+pedidos e o estado sempre 
+em "A-LIGAR".\n#\n# Agora 
+cada candidato so\' fica 
+escolhido se o DL_CONF 
+FECHAR: com o inet\n# 
+apontado ao driver, o 
+`ifconfig -I /dev/ip0` tem 
+de TERMINAR em <= 4 s\n# 
+(dl_conf_probe); se ficar 
+preso no ioctl, o driver 
+nao corresponde a placa 
+e\n# derruba-se (inet + 
+driver) para passar ao 
+candidato seguinte.\n\n# 
+Aponta o inet a um driver: 
+escreve o /etc/inet.conf, 
+derruba o inet se\n# estava 
+de uma tentativa anterior e 
+sobe-o de novo.  O inet le 
+o\n# /etc/inet.conf no 
+arranque, logo a troca de 
+driver exige derrubar + 
+subir.\ninet_apontar()\n{\n 
+   inet_drv=$1\n    printf 
+\'eth0 %s 0 { default; 
+};\\n\' "$inet_drv" 
+>/etc/inet.conf\n    echo 
+"inet.conf: $(cat 
+/etc/inet.conf 
+2>/dev/null)"\n    if [ -f /
+var/run/girotron-inet.starte
+d ]; then\n        bounded 
+2 /bin/service down inet 
+>/dev/null 2>&1 || :\n      
+  rm -f /var/run/girotron-in
+et.started 2>/dev/null\n    
+fi\n    # TECTO CURTO 
+(2026-12-20): 8 s (era 15) 
+para o rato nao ficar preso 
+no VFS.\n    if ! bounded 8 
+/bin/service -c up 
+/service/inet -dev /dev/ip; 
+then\n        echo 
+"INET-FALHOU: o inet nao 
+subiu com $inet_drv"\n      
+  return 1\n    fi\n    : >/
+var/run/girotron-inet.starte
+d\n    echo "inet ativo com 
+$inet_drv"\n    return 
+0\n}\n\n# A prova do 
+driver: com o inet apontado 
+a ele, o ifconfig -I 
+/dev/ip0 TEM de\n# 
+terminar.  Se ficar preso 
+no ioctl (o inet a\' espera 
+do DL_CONF de um driver\n# 
+que nao tem placa), o 
+driver nao serve.\ndl_conf_p
+robe()\n{\n    rm -f 
+/tmp/girotron-drvprobe.log 
+2>/dev/null\n    
+/usr/bin/ifconfig -I 
+/dev/ip0 
+>/tmp/girotron-drvprobe.log 
+2>&1 &\n    probe_pid=$!\n  
+  probe_i=0\n    while [ 
+"$probe_i" -lt 4 ]; do\n    
+    if ! kill -0 
+"$probe_pid" 2>/dev/null; 
+then\n            break\n   
+     fi\n        sleep 1\n  
+      probe_i=$((probe_i + 
+1))\n    done\n    if kill 
+-0 "$probe_pid" 
+2>/dev/null; then\n        
+kill -KILL "$probe_pid" 
+2>/dev/null\n        echo 
+"DL_CONF: ifconfig ficou 
+preso no ioctl (driver sem 
+placa?)"\n        return 
+1\n    fi\n    echo 
+"DL_CONF: ifconfig 
+respondeu ($(head -n 1 
+/tmp/girotron-drvprobe.log 
+2>/dev/null))"\n    return 
+0\n}\n\n# Derruba o que 
+ficou de uma tentativa 
+falhada (o inet primeiro: o 
+driver nao\n# pode sair com 
+o inet pendurado no DL_CONF)
+.\nderrubar_driver()\n{\n   
+ net_driver=\n    rm -f /var
+/run/girotron-net.driver 
+2>/dev/null\n    rm -f /var/
+run/girotron-inet.started 
+2>/dev/null\n    bounded 2 
+/bin/service down inet 
+>/dev/null 2>&1 || :\n    
+bounded 2 /bin/service down 
+"$1" >/dev/null 2>&1 || 
+:\n}\n\ndrv=\nif [ -r /var/r
+un/girotron-net.driver ]; 
+then\n    drv=$(cat /var/run
+/girotron-net.driver 
+2>/dev/null)\n    case 
+"$drv" in\n    e1000|virtio_
+net|rtl8169|rtl8139) ;;\n   
+ *) drv= ;;\n    
+esac\nfi\n# Inventario PCI 
+(quando existe): casa pelo 
+ID do dispositivo 
+(vendor:device)\n# onde ele 
+estiver na linha.  O procfs 
+imprime o ID em MAIUSCULAS 
+e o\n# 
+/etc/girotron-net-pci em 
+minusculas -- por isso 
+`grep -qi` (com `grep -q` 
+o\n# 10ec:8168 nunca casava 
+com o 10EC:8168 e o 
+resultado era SEM-DRIVER em 
+todas\n# as maquinas, com a 
+placa presente; 
+2026-12-09).\nif [ -s /var/r
+un/girotron-net-pci.log ]; 
+then\n    inv=\n    while 
+read -r pci_id pci_driver; 
+do\n        [ -n "$pci_id" 
+] || continue\n        [ -n 
+"$pci_driver" ] || 
+continue\n        if grep 
+-qi "$pci_id" /var/run/girot
+ron-net-pci.log 
+2>/dev/null; then\n         
+   inv=$pci_driver\n        
+    break\n        fi\n    
+done 
+</etc/girotron-net-pci\n    
+[ -n "$inv" ] && 
+drv=$inv\nfi\nif [ -n 
+"$drv" ] && [ ! -x 
+"/service/$drv" ]; then\n   
+ echo "aviso: /service/$drv 
+nao existe; a ignorar o 
+candidato conhecido"\n    
+drv=\nfi\n\nnet_driver=\n# 
+1a. o candidato conhecido 
+(lembrado da ultima vez ou 
+do inventario PCI).\nif [ 
+-n "$drv" ]; then\n    
+net_progress "driver 
+$drv"\n    echo "a testar 
+/service/$drv"\n    if 
+try_driver "$drv" && 
+inet_apontar "$drv" && 
+dl_conf_probe; then\n       
+ net_driver=$drv\n    
+else\n        echo 
+"DRIVER-FALHOU driver=$drv 
+(DL_CONF nao fechou)"\n     
+   net_progress "driver 
+$drv falhou"\n        
+derrubar_driver "$drv"\n    
+fi\nfi\n# 1b. lista cega: 
+sem inventario PCI (procfs 
+indisponivel), ou depois de 
+o\n# candidato conhecido 
+falhar.  A ordem mantem-se 
+(o Realtek do HP em 
+primeiro).\nif [ -z 
+"$net_driver" ]; then\n    
+i=0\n    for cand in 
+rtl8169 e1000 rtl8139 
+virtio_net; do\n        
+i=$((i + 1))\n        [ 
+"$cand" = "$drv" ] && 
+continue\n        [ -x 
+"/service/$cand" ] || 
+continue\n        
+net_progress "driver $cand 
+($i/4)"\n        echo "a 
+testar /service/$cand"\n    
+    if try_driver "$cand" 
+&& inet_apontar "$cand" && 
+dl_conf_probe; then\n       
+     net_driver=$cand\n     
+       break\n        fi\n  
+      echo "DRIVER-FALHOU 
+driver=$cand (DL_CONF nao 
+fechou)"\n        
+derrubar_driver "$cand"\n   
+ done\nfi\nif [ -z 
+"$net_driver" ]; then\n    
+# Nao basta dizer "sem 
+driver": o inventario bruto 
+do /proc/pci fica\n    # 
+guardado e uma copia curta 
+vai para o ficheiro que a 
+sonda mostra.\n    echo 
+"SEM-DRIVER: nenhum driver 
+ethernet passou o 
+DL_CONF"\n    head -10 /var/
+run/girotron-net-pci.log >/v
+ar/run/girotron-net-devices.
+log \\\n        2>/dev/null 
+|| :\n    if [ -s /var/run/g
+irotron-net-devices.log ]; 
+then\n        echo 
+"SEM-DRIVER: o /proc/pci 
+diz isto (inventario 
+completo em /var/run/girotro
+n-net-pci.log):"\n        
+cat /var/run/girotron-net-de
+vices.log\n    else\n       
+ echo "SEM-DRIVER: sem 
+inventario PCI (procfs nao 
+montado); a lista cega nao 
+validou nenhum driver"\n    
+fi\n    echo "SEM-DRIVER 
+(ver /var/run/girotron-net-p
+ci.log)" >"$net_status"\n   
+ net_console "SEM-DRIVER: 
+nenhum driver validou o 
+DL_CONF"\n    exit 
+1\nfi\necho "$net_driver" >/
+var/run/girotron-net.driver\
+necho "driver=$net_driver 
+VALIDADO (DL_CONF 
+ok)"\nnet_console "driver 
+$net_driver activo"\n\n# 4. 
+endereco -------------------
+----------------------------
+--------------\nif [ 
+"$net_mode" = "estatico" ] 
+&& [ -n "$net_cfg_ip" ]; 
+then\n    if [ -r 
+/var/run/girotron-dhcp.pid 
+]; then\n        
+dhcp_pid=$(cat /var/run/giro
+tron-dhcp.pid)\n        
+case "$dhcp_pid" in\n       
+ \'\'|*[!0-9]*) ;;\n        
+*) kill "$dhcp_pid" 
+2>/dev/null || true ;;\n    
+    esac\n        rm -f /var
+/run/girotron-dhcp.pid\n    
+fi\n    # IP estatico 
+escolhido no modal 
+CONFIGURAR INTERNET 
+(CTRL+ALT+N).\n    echo 
+"modo estatico: 
+ip=$net_cfg_ip mascara=${net
+_cfg_mask:-255.255.255.0} 
+gw=${net_cfg_gw:-sem}"\n    
+if bounded 8 ifconfig -I 
+/dev/ip0 -h "$net_cfg_ip" 
+-n "${net_cfg_mask:-255.255.
+255.0}"; then\n        
+net_ip=$net_cfg_ip\n        
+echo "ifconfig: address 
+$net_ip"\n        if [ -n 
+"$net_cfg_gw" ]; then\n     
+       if bounded 8 
+add_route -g "$net_cfg_gw"; 
+then\n                echo 
+"gateway por omissao: 
+$net_cfg_gw"\n            
+else\n                echo 
+"aviso: add_route 
+($net_cfg_gw) falhou"\n     
+           echo "SEM-ROTA 
+driver=$net_driver 
+ip=$net_ip gw=$net_cfg_gw" 
+>"$net_status"\n            
+    exit 1\n            
+fi\n        fi\n    else\n  
+      echo "aviso: ifconfig 
+(ip estatico $net_cfg_ip) 
+falhou"\n    fi\nelse\n    
+# DHCP: o ifconfig do MINIX 
+escreve "address <ip>" (nao 
+"inet <ip>").\n    # Espera 
+ate ~15 s pelo endereco (o 
+DHCP pode demorar).\n    
+dhcp_pid=\n    if [ -r 
+/var/run/girotron-dhcp.pid 
+]; then\n        
+dhcp_pid=$(cat /var/run/giro
+tron-dhcp.pid)\n    fi\n    
+case "$dhcp_pid" in 
+\'\'|*[!0-9]*) dhcp_pid= ;; 
+esac\n    if [ -z 
+"$dhcp_pid" ] || ! kill -0 
+"$dhcp_pid" 2>/dev/null; 
+then\n        dhcpd &\n     
+   dhcp_pid=$!\n        
+echo "$dhcp_pid" >/var/run/g
+irotron-dhcp.pid\n        
+echo "dhcpd lancado (pid 
+$dhcp_pid)"\n    fi\n    
+net_ip=\n    net_progress 
+"dhcp"\n    tries=0\n    # 
+2026-12-21 (S43): 8 
+tentativas com tecto de 2 s 
+(era 15 x 3 s). Quando o\n  
+  # driver nao corresponde 
+a\' placa o `ifconfig -I 
+/dev/ip0` fica preso no\n   
+ # ioctl (o inet espera 
+pelo DL_CONF de um driver 
+que morreu): 15 x 3 s\n    
+# seguravam o VFS quase um 
+minuto e o estado ficava em 
+"A-LIGAR" -- era a\n    # 
+queixa do operador ("o 
+drive fica em estado de 
+ativacao"). Agora o laco\n  
+  # termina em ~16 s e 
+publica SEM-IP, que e\' o 
+que a sonda/modal 
+mostram.\n    while [ 
+"$tries" -lt 8 ]; do\n      
+  # 2026-12-21 (S43): o 
+`ifconfig` corre em SEGUNDO 
+PLANO e o script\n        # 
+espera 2 s. Quando o driver 
+nao corresponde a\' placa, 
+o ioctl em\n        # 
+/dev/ip0 fica preso (o inet 
+espera pelo DL_CONF de um 
+driver que\n        # 
+morreu): um `ifconfig` 
+sincrono -- mesmo com 
+`bounded` -- prendia o\n    
+    # netinit no estado 
+"A-LIGAR" para sempre. Aqui 
+o script segue sempre.\n    
+    ifconfig -I /dev/ip0 >/v
+ar/run/girotron-ifconfig.log
+ 2>&1 &\n        
+ifconfig_pid=$!\n        
+sleep 2\n        kill -KILL 
+"$ifconfig_pid" 2>/dev/null 
+|| true\n        
+net_ip=$(sed -n 
+\'s/.*address \\([0-9][0-9.]
+*\\).*/\\1/p\' \\\n         
+   /var/run/girotron-ifconfi
+g.log 2>/dev/null | head -n 
+1)\n        case "$net_ip" 
+in\n        \'\'|0.0.0.0|127
+.*|255.255.255.255) net_ip= 
+;;\n        *) break ;;\n   
+     esac\n        
+tries=$((tries + 1))\n    
+done\nfi\nifconfig -a >/var/
+run/girotron-ifconfig.log 
+2>&1 &\nifconfig_all_pid=$!\
+nsleep 2\nkill -KILL 
+"$ifconfig_all_pid" 
+2>/dev/null || true\nif [ 
+-z "$net_ip" ]; then\n    
+echo "SEM-IP 
+driver=$net_driver 
+modo=$net_mode" 
+>"$net_status"\n    echo 
+"sem endereco utilizavel; 
+nao anunciar rede ativa"\n  
+  net_console "SEM-IP 
+driver=$net_driver 
+modo=$net_mode (sem 
+endereco)"\n    # 
+2026-12-21 (S43): o inet 
+ficou preso no ioctl (o 
+driver nao corresponde\n    
+# a\' placa) e o marcador 
+`girotron-inet.started` 
+impedia um pedido\n    # 
+seguinte de voltar a subir 
+o inet -- o operador 
+repetia `inet` e nada\n    
+# mudava. Limpa-se o 
+marcador e derrubam-se os 
+servicos, para o proximo\n  
+  # pedido comecar do 
+zero.\n    rm -f /var/run/gi
+rotron-inet.started 
+2>/dev/null\n    bounded 2 
+/bin/service down inet 
+>/dev/null 2>&1 || :\n    
+bounded 2 /bin/service down 
+"$net_driver" >/dev/null 
+2>&1 || :\n    exit 
+1\nfi\necho "CONFIGURADO 
+driver=$net_driver 
+ip=$net_ip 
+internet=nao-verificada" 
+>"$net_status"\nnet_console 
+"ip=$net_ip 
+driver=$net_driver; a 
+verificar a internet"\n\n# 
+4b. Prova de conectividade -
+----------------------------
+--------------------\n# Um 
+endereco local nao prova 
+acesso a Internet. Faz-se 
+um ping curto ao\n# router 
+(gateway) e, se ele 
+responder, ao 8.8.8.8. E 
+isto que distingue\n# "tem 
+endereco" de "conecta" -- 
+era a queixa "nao consegue c
+onectar".\nping_ok=nao\ngw=\
+nif [ -r /var/run/girotron-i
+fconfig.log ]; then\n    
+gw=$(sed -n \'s/.*gateway \\
+([0-9][0-9.]*\\).*/\\1/p\' 
+\\\n        /var/run/girotro
+n-ifconfig.log 2>/dev/null 
+| head -n 1)\nfi\nif [ -z 
+"$gw" ]; then\n    # O 
+dhcpd do MINIX deixa a rota 
+por omissao na tabela: o 
+`netstat -rn`\n    # 
+mostra-a. Sem gateway 
+conhecido tenta-se so o 
+endereco publico.\n    
+gw=$(bounded 4 netstat -rn 
+2>/dev/null |\n        sed 
+-n \'s/^default[ \t]*\\([0-9
+][0-9.]*\\).*/\\1/p\' | 
+head -n 1)\nfi\nif [ -n 
+"$gw" ]; then\n    if 
+bounded 6 ping -c 1 "$gw" 
+>/var/run/girotron-ping.log 
+2>&1; then\n        
+ping_ok=gw\n    fi\nfi\nif 
+[ "$ping_ok" != "nao" ] 
+&&\n        bounded 6 ping 
+-c 1 8.8.8.8 
+>/var/run/girotron-ping.log 
+2>&1; then\n    
+ping_ok=internet\nfi\necho 
+"conectividade: $ping_ok (gw
+=${gw:-desconhecido})"\necho
+ "CONFIGURADO 
+driver=$net_driver 
+ip=$net_ip 
+internet=$ping_ok" 
+>"$net_status"\nnet_console 
+"CONFIGURADO ip=$net_ip 
+internet=$ping_ok"\n\n# 5. 
+ai_netd (Master/Slave em 
+TCP puro, 8080) ------------
+-----------------\n# Um 
+endereco local nao prova 
+acesso a Internet nem 
+disponibilidade de 
+sockets.\nif [ -z "$net_ip" 
+]; then\n    echo "ai_netd: 
+sem IP (modo=$net_mode); 
+nao arranca -- configure a 
+rede"\nelif [ -x 
+/service/ai_netd ] && [ ! 
+-f /var/run/girotron-ai-netd
+.pid ]; then\n    
+role=$(/bin/sysenv 
+girotron_ai_role 
+2>/dev/null) || role=\n    
+[ -n "$role" ] || 
+role=off\n    
+port=$(/bin/sysenv 
+girotron_ai_port 
+2>/dev/null) || port=\n    
+[ -n "$port" ] || 
+port=8080\n    case "$role" 
+in\n    master|slave|off) 
+;;\n    *)\n        echo 
+"ai_netd: papel invalido 
+\'$role\'; nao arranca"\n   
+     role=off\n        ;;\n 
+   esac\n    if [ "$role" 
+!= off ]; then\n        
+/service/ai_netd --role 
+"$role" --port "$port" \\\n 
+           --nodes 2 
+--rounds 200 >>/var/run/giro
+tron-ai-netd.log 2>&1 &\n   
+     echo "$!" >/var/run/gir
+otron-ai-netd.pid\n        
+echo "ai_netd lancado 
+(papel=$role porta=$port 
+pid=$!)"\n    fi\nfi\necho 
+"estado: $(cat 
+"$net_status" 
+2>/dev/null)"\nexit 0'
+
+============================
+============================
+==============
+FAIL: test_non_network_and_u
+nsupported (test_girotron_ne
+t_pci.PciSelectionTests.test
+_non_network_and_unsupported
+)
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 50, in t
+est_non_network_and_unsuppor
+ted
+    self.assertEqual(self.se
+lect("0.3.0 c/3/30 
+8086:2934 USB\n"
+                     ^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 24, in 
+select
+    self.assertIn(START, 
+text)
+AssertionError: 
+'drv=\nwhile read -r pci_id 
+pci_driver; do' not found 
+in '#!/bin/sh\n# Arranque 
+da rede do GiroTron -- 
+corrido DEPOIS do desktop, 
+nunca durante o\n# 
+arranque.\n#\n# Porque aqui 
+e nao no rc: em arranque o 
+RS esta saturado pelos 
+workers do\n# USB/HDC 
+(visto no ui11: o `service 
+up /service/e1000` ficava 
+preso e o\n# 
+`run_with_timeout` acabava 
+por matar o que nao devia). 
+Depois do desktop o\n# 
+sistema esta calmo e o 
+mesmo comando responde em 
+menos de um segundo.\n#\n# 
+O que faz:\n#   1. escolhe 
+o primeiro driver ethernet 
+que responde ao PCI\n#   2. 
+escreve /etc/inet.conf com 
+esse driver\n#   3. inicia 
+inet uma vez (nao reinicia 
+servicos ja ativos)\n#   4. 
+pede endereco ao dhcpd e 
+publica o estado\n#   5. 
+sobe o ai_netd 
+(Master/Slave em TCP 8080) 
+quando ha rede\n#\n# Estado 
+em /var/run/girotron-net.sta
+tus; registo em /var/run/gir
+otron-net.log.\n\nnet_log=/v
+ar/run/girotron-net.log\nnet
+_status=/var/run/girotron-ne
+t.status\nnet_driver=\nnet_i
+p=\n# Eco no console serial 
+(2026-12-21): sem isto o 
+log da rede so\' existe 
+em\n# 
+/var/run/girotron-net.log 
+e, quando o script fica 
+preso ou falha, o 
+operador\n# ve\' apenas o 
+estado "A-LIGAR" no 
+icone/modal e nao tem onde 
+olhar. A escrita\n# e\' em 
+background e com tecto 
+(como o boot_status do 
+rc.local): um terminal\n# 
+sem leitor nunca pode 
+prender o netinit.\nnet_cons
+ole()\n{\n    # O canal de 
+eco do arranque e\' o 
+/dev/tty00 (serie) -- o 
+mesmo que o\n    # rc.local 
+usa em terminal_echo; o 
+/dev/console e\' o VGA e, 
+com o modo\n    # grafico 
+posto (o desktop), ninguem 
+o le.\n    [ -w /dev/tty00 
+] || return 0\n    ( printf 
+\'rede: %s\\n\' "$*" 
+>/dev/tty00 2>/dev/null ) 
+&\n}\n# 2026-12-23 (S45): 
+PROGRESSO VISIVEL.  O 
+operador via so\' "A-LIGAR" 
+durante\n# ~1 minuto sem 
+saber em que passo o 
+netinit estava (ou se 
+estava pendurado).\n# Cada 
+passo publica "A-LIGAR 
+<passo>" no /var/run/girotro
+n-net.status (o\n# desktop 
+classifica A-LIGAR* como 
+amarelo) e ecoa no serial.  
+O estado final\n# 
+(CONFIGURADO / SEM-IP / 
+...) continua a ser escrito 
+pelos passos seguintes.\nnet
+_progress()\n{\n    echo 
+"A-LIGAR $*" >"$net_status" 
+2>/dev/null\n    
+net_console "$*"\n}\n# 
+Configuracao vinda do modal 
+"CONFIGURAR INTERNET" (modo=
+dhcp|estatico).\nnet_cfg_fil
+e=/var/run/girotron-netcfg\n
+net_mode=dhcp\nnet_cfg_ip=\n
+net_cfg_mask=\nnet_cfg_gw=\n
+if [ -r "$net_cfg_file" ]; 
+then\n    net_mode=$(sed -n 
+\'s/^MODO=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_ip=$(sed -n 
+\'s/^IP=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_mask=$(sed -n 
+\'s/^MASCARA=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_gw=$(sed -n 
+\'s/^GATEWAY=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    [ -n 
+"$net_mode" ] || 
+net_mode=dhcp\nfi\n\nexec 
+>>"$net_log" 2>&1\n#\n# 
+POLITICA (2026-12-20): a 
+rede arranca SO\' A PEDIDO, 
+nunca na inicializacao.\n# 
+O unico caminho autorizado 
+e\' o desktop 
+(net_activate, que 
+define\n# 
+GIROTRON_NET_REQUEST=1) -- 
+o comando `inet`/`rede` no 
+console, o botao INET\n# do 
+modal de drivers e o 
+APLICAR do modal de 
+internet. O caminho de 
+teste sem\n# teclado (bloco 
+girotron_net_auto do 
+rc.local) tem de definir\n# 
+GIROTRON_NET_TEST=1 a\' 
+mao. Sem uma destas marcas, 
+uma chamada automatica\n# 
+(ex.: um 
+`girotron_net_auto=yes` 
+esquecido no arranque) e\' 
+recusada aqui.\nif [ "${GIRO
+TRON_NET_REQUEST:-0}" != 
+"1" ] && \\\n        [ 
+"${GIROTRON_NET_TEST:-0}" 
+!= "1" ]; then\n    echo 
+"rede: ativacao automatica 
+RECUSADA (a pedido: 
+inet/rede no console"\n    
+echo "rede: ou o botao INET 
+do modal de drivers)"\n    
+echo "DESATIVADA (a pedido: 
+inet/rede no console)" 
+>"$net_status" 
+2>/dev/null\n    exit 
+0\nfi\n# mkdir is atomic: 
+repeated clicks must not 
+run competing service 
+commands.\n#\n# 2026-12-23 
+(S45): LOCK OBSOLETO.  Um 
+netinit que morre a meio 
+(SIGKILL, ou\n# um 
+`service` que o tecto manda 
+matar) deixava o\n# 
+/var/run/girotron-net.lock 
+para tras e, a partir 
+dai\', TODOS os 
+`rede`/`inet`\n# respondiam 
+"ativacao ja em curso" -- o 
+operador repetia o comando 
+e o estado\n# ficava sempre 
+em "A-LIGAR".  O netinit 
+grava agora o seu PID em\n# 
+/var/run/girotron-net.pid: 
+se o lock existir e o PID 
+desse lock ja\' nao\n# 
+existir, o lock e\' 
+obsoleto e e\' removido 
+aqui.  Sem ficheiro de PID 
+(lock\n# de outra origem) 
+mantem-se o comportamento 
+conservador: nao se mexe.\nn
+et_lock=/var/run/girotron-ne
+t.lock\nnet_lock_pid=/var/ru
+n/girotron-net.pid\nif ! 
+mkdir "$net_lock" 
+2>/dev/null; then\n    
+lock_pid=$(cat 
+"$net_lock_pid" 
+2>/dev/null)\n    case 
+"$lock_pid" in 
+\'\'|*[!0-9]*) lock_pid= ;; 
+esac\n    if [ -n 
+"$lock_pid" ] && ! kill -0 
+"$lock_pid" 2>/dev/null; 
+then\n        echo "lock 
+obsoleto (pid $lock_pid 
+ja\' nao existe): removido; 
+a seguir"\n        rmdir 
+"$net_lock" 2>/dev/null\n   
+     if ! mkdir "$net_lock" 
+2>/dev/null; then\n         
+   echo "ativacao ja em 
+curso (lock novo); consulte 
+$net_log"\n            exit 
+1\n        fi\n    else\n   
+     echo "ativacao ja em 
+curso (ou lock pendente); 
+consulte $net_log"\n        
+exit 1\n    fi\nfi\necho 
+"$$" >"$net_lock_pid" 
+2>/dev/null\ntrap \'rmdir 
+"$net_lock" 2>/dev/null; rm 
+-f "$net_lock_pid" 
+2>/dev/null\' 0\ntrap 
+\'exit 1\' 1 2 15\necho "== 
+rede (pos-desktop): $(date) 
+=="\necho "A-LIGAR" 
+>"$net_status" 
+2>/dev/null\nnet_console "a 
+ligar (pedido explicito) - 
+log em /var/run/girotron-net
+.log"\n\n# Reject invalid 
+input even when the 
+configuration was not 
+written by the 
+UI.\nvalid_ip()\n{\n    
+echo "$1" | awk -F. \'\n    
+    NF != 4 { exit 1 }\n    
+    { for (i = 1; i <= 4; 
+i++)\n            if ($i !~ 
+/^[0-9]+$/ || length($i) > 
+3 || $i + 0 > 255)\n        
+        exit 1 }\n    
+\'\n}\ncase "$net_mode" 
+in\ndhcp) ;;\nestatico)\n   
+ if ! valid_ip 
+"$net_cfg_ip" ||\n          
+  ! valid_ip "${net_cfg_mask
+:-255.255.255.0}" ||\n      
+      { [ -n "$net_cfg_gw" 
+] && ! valid_ip 
+"$net_cfg_gw"; }; then\n    
+    echo "CONFIG-INVALIDA" 
+>"$net_status"\n        
+exit 1\n    fi\n    ;;\n*) 
+echo "CONFIG-INVALIDA 
+modo=$net_mode" 
+>"$net_status"; exit 1 
+;;\nesac\n\n# Finite wait 
+for service commands. The 
+timer is cancelled 
+immediately when\n# the 
+child ends, rather than 
+remaining alive to signal a 
+recycled PID.\n#\n# 
+2026-12-21 (S43): o `wait` 
+do shell ficava pendurado 
+para sempre quando o\n# 
+`service -c up` ficava 
+bloqueado no IPC do RS e o 
+SIGKILL nao o matava -- 
+era\n# o estado "A-LIGAR" 
+eterno que o operador via 
+(o netinit nunca chegava 
+a\n# escrever 
+CONFIGURADO/SEM-IP). Agora 
+o tecto e\' verificado no 
+proprio shell\n# com `kill 
+-0`: ao fim de `limit` 
+segundos o script SEGUE, 
+mesmo que o filho\n# nao 
+tenha morrido. `wait` so\' 
+e\' chamado quando o filho 
+ja\' nao existe.\n# 
+2026-12-21 (S43): o `wait` 
+do ash do MINIX NAO devolve 
+o status em `$?`\n# (medido 
+no ensaio: `wait "$pid"; 
+echo "status=$?"` imprime 
+`status=` vazio).\n# Com 
+`result=$?` o `return 
+"$result"` ficava com uma 
+string vazia, o ash\n# 
+respondia "Illegal number" 
+e o driver era dado como 
+falhado com exit=127 --\n# 
+TODOS os drivers falhavam e 
+o estado final era 
+PCI-INDISPONIVEL, mesmo com 
+a\n# placa e o driver 
+certos. O status passa a 
+ser escrito pelo proprio 
+filho num\n# ficheiro: `( 
+"$@" ; echo "$?" > ficheiro 
+) &`.\nbounded()\n{\n    
+limit=$1\n    shift\n    bou
+nded_status=/tmp/girotron-bo
+unded.$$\n    rm -f 
+"$bounded_status" 
+2>/dev/null\n    ( "$@"; 
+echo "$?" 
+>"$bounded_status" ) &\n    
+command_pid=$!\n    
+elapsed=0\n    while [ 
+"$elapsed" -lt "$limit" ]; 
+do\n        if [ -s 
+"$bounded_status" ]; then\n 
+           break\n        
+fi\n        sleep 1\n       
+ elapsed=$((elapsed + 1))\n 
+   done\n    result=\n    
+if [ -s "$bounded_status" 
+]; then\n        
+result=$(cat 
+"$bounded_status" 
+2>/dev/null)\n    fi\n    
+rm -f "$bounded_status" 
+2>/dev/null\n    case 
+"$result" in\n    
+\'\'|*[!0-9]*)\n        # 
+Tecto esgotado: o filho 
+ainda nao escreveu o 
+status. Mata-se e\n        
+# SEGUE-SE -- e\' o que 
+impede o estado "A-LIGAR" 
+eterno quando o\n        # 
+`service -c up` fica 
+bloqueado no IPC do RS.\n   
+     kill -TERM 
+"$command_pid" 2>/dev/null 
+|| true\n        kill -KILL 
+"$command_pid" 2>/dev/null 
+|| true\n        
+result=124\n        echo 
+"comando: $* tempo esgotado 
+(${limit}s); a seguir"\n    
+    ;;\n    *)\n        
+echo "comando: $* 
+exit=$result"\n        ;;\n 
+   esac\n    return 
+"$result"\n}\n\n# Sobe um 
+driver de rede e diz se 
+ficou ACTIVO.\n#\n# 
+2026-12-21 (S43): 0 e 16 
+(servico ja\' a correr) sao 
+sucesso; **215 NAO 
+e\'**.\n# "specified 
+endpoint is not alive" e\' 
+o codigo que o RS devolve 
+quando o\n# servico morreu 
+-- e\' exactamente o caso 
+de um driver que nao 
+encontrou a\n# placa. 
+Aceitar 215 como sucesso 
+fazia o script escolher o 
+rtl8169 num QEMU\n# com 
+e1000: o inet subia 
+apontado a um driver morto, 
+o `ifconfig` dava 244 e\n# 
+o estado final era SEM-IP 
+(o operador via o icone 
+amarelo para 
+sempre).\ntry_driver()\n{\n 
+   cand=$1\n    [ -x 
+"/service/$cand" ] || 
+return 1\n    # SEM 
+`-label`: o RS so\' aceita 
+labels que existam em 
+/etc/system.conf\n    # (ou 
+em /etc/system.conf.d/<label
+>). O label por omissao e\' 
+o nome do\n    # binario 
+(rtl8169), que existe em /et
+c/system.conf.d/rtl8169.\n  
+  # TECTO CURTO: 4 s por 
+driver -- um driver que nao 
+encontra a placa morre\n    
+# logo; o tecto so\' existe 
+para o caso de ficar 
+preso.\n    if bounded 4 
+/bin/service -c up 
+"/service/$cand" -args 
+instance=0 \\\n            
+>/dev/null 2>&1; then\n     
+   cand_exit=0\n    else\n  
+      cand_exit=$?\n    
+fi\n    echo "driver $cand: 
+exit=$cand_exit"\n    case 
+"$cand_exit" in\n    
+0|16)\n        # 2026-12-23 
+(S45): o 0/16 so\' quer 
+dizer que o servico 
+ANUNCIOU.\n        # Um 
+driver de rede do MINIX 
+anuncia-se sem tocar no 
+hardware -- quem\n        # 
+decide e\' o DL_CONF 
+(inet_apontar + 
+dl_conf_probe).  O\n        
+# /var/run/girotron-net.driv
+er so\' e\' escrito depois 
+de VALIDADO.\n        echo 
+"driver=$cand anunciou-se 
+(exit=$cand_exit)"\n        
+net_console "driver $cand 
+activo"\n        return 0\n 
+       ;;\n    esac\n    
+return 1\n}\n\n# 1. driver -
+----------------------------
+----------------------------
+------\n# /proc/pci: o 
+servico pci publica-o no 
+procfs. O rc de ARRANQUE 
+nao monta o\n# procfs de 
+proposito (mexer nos mounts 
+no boot quebra as particoes 
+do HD real).\n#\n# LENTIDAO 
+(2026-12-20): aqui 
+montava-se o procfs A 
+PEDIDO (service -c up\n# 
+/service/procfs + mount -t 
+procfs, duas tentativas, 
+com um `sleep 1` e um\n# 
+laco de espera do 
+inventario). No HP o mount 
+falha (215/`fs_106_29f`) 
+e\n# `service up` + `mount` 
+sao IPC no RS/VFS -- que no 
+MINIX sao servidores\n# 
+unicos: enquanto decorrem, 
+o rato (lido por 
+/dev/mousemux) fica lento e 
+a\n# montagem das particoes 
+do HD espera. O inventario 
+PCI NAO e\' necessario: 
+sem\n# /proc/pci os drivers 
+sao tentados directamente 
+(ver abaixo) e, se houver 
+um\n# inventario de uma 
+execucao anterior, ele e\' 
+reaproveitado.\nif [ ! -r 
+/proc/pci ] && [ ! -s /var/r
+un/girotron-net-pci.log ]; 
+then\n    # O pci NAO e\' 
+refrescado (`service 
+refresh pci` derrubava o 
+devmand/USB:\n    # o 
+devmand perdia /sys/events 
+e parava os drivers do USB, 
+deixando o\n    # teclado e 
+o rato instaveis -- causa 
+medida em 2026-12-18).\n    
+echo "ETAPA PCI: /proc/pci 
+ausente e sem inventario 
+anterior; pci NAO e\' 
+refrescado; sem montar 
+procfs (lentidao); 
+tentativa directa de 
+drivers"\nfi\nif [ -r 
+/proc/pci ]; then\n    # 
+Nunca mais de uma leitura e 
+com tecto curto: cada `cat` 
+e\' I/O no VFS.\n    
+bounded 5 cat /proc/pci >/va
+r/run/girotron-net-pci.log 
+2>&1 || :\nfi\n\n# 
+2026-12-23 (S45): ESCOLHA 
+DO DRIVER COM PROVA DE 
+DL_CONF.\n#\n# O que estava 
+mal: sem /proc/pci (o 
+procfs nao e\' montado 
+nesta imagem) o\n# netinit 
+tentava os drivers pela 
+lista cega, comecando pelo 
+rtl8169.  Mas um\n# driver 
+de rede do MINIX ANUNCIA-SE 
+antes de tocar no hardware 
+-- o\n# `service -c up` 
+devolve 0 mesmo numa placa 
+que nao existe (o driver 
+fica em\n# 
+netdriver_receive a\' 
+espera do DL_CONF do inet). 
+ O netinit aceitava esse 
+0\n# como "driver 
+activo":\n#   - num QEMU 
+com e1000 escolhia o 
+rtl8169 (errado);\n#   - o 
+inet ficava preso no 
+DL_CONF e o `ifconfig -I 
+/dev/ip0` bloqueava no\n#   
+  ioctl;\n#   - o estado 
+acabava em `SEM-IP 
+driver=rtl8169` ao fim de 
+~1 minuto; e,\n#     nesse 
+intervalo, o operador que 
+repetia `rede`/`inet` via o 
+lock a\n#     ignorar os 
+pedidos e o estado sempre 
+em "A-LIGAR".\n#\n# Agora 
+cada candidato so\' fica 
+escolhido se o DL_CONF 
+FECHAR: com o inet\n# 
+apontado ao driver, o 
+`ifconfig -I /dev/ip0` tem 
+de TERMINAR em <= 4 s\n# 
+(dl_conf_probe); se ficar 
+preso no ioctl, o driver 
+nao corresponde a placa 
+e\n# derruba-se (inet + 
+driver) para passar ao 
+candidato seguinte.\n\n# 
+Aponta o inet a um driver: 
+escreve o /etc/inet.conf, 
+derruba o inet se\n# estava 
+de uma tentativa anterior e 
+sobe-o de novo.  O inet le 
+o\n# /etc/inet.conf no 
+arranque, logo a troca de 
+driver exige derrubar + 
+subir.\ninet_apontar()\n{\n 
+   inet_drv=$1\n    printf 
+\'eth0 %s 0 { default; 
+};\\n\' "$inet_drv" 
+>/etc/inet.conf\n    echo 
+"inet.conf: $(cat 
+/etc/inet.conf 
+2>/dev/null)"\n    if [ -f /
+var/run/girotron-inet.starte
+d ]; then\n        bounded 
+2 /bin/service down inet 
+>/dev/null 2>&1 || :\n      
+  rm -f /var/run/girotron-in
+et.started 2>/dev/null\n    
+fi\n    # TECTO CURTO 
+(2026-12-20): 8 s (era 15) 
+para o rato nao ficar preso 
+no VFS.\n    if ! bounded 8 
+/bin/service -c up 
+/service/inet -dev /dev/ip; 
+then\n        echo 
+"INET-FALHOU: o inet nao 
+subiu com $inet_drv"\n      
+  return 1\n    fi\n    : >/
+var/run/girotron-inet.starte
+d\n    echo "inet ativo com 
+$inet_drv"\n    return 
+0\n}\n\n# A prova do 
+driver: com o inet apontado 
+a ele, o ifconfig -I 
+/dev/ip0 TEM de\n# 
+terminar.  Se ficar preso 
+no ioctl (o inet a\' espera 
+do DL_CONF de um driver\n# 
+que nao tem placa), o 
+driver nao serve.\ndl_conf_p
+robe()\n{\n    rm -f 
+/tmp/girotron-drvprobe.log 
+2>/dev/null\n    
+/usr/bin/ifconfig -I 
+/dev/ip0 
+>/tmp/girotron-drvprobe.log 
+2>&1 &\n    probe_pid=$!\n  
+  probe_i=0\n    while [ 
+"$probe_i" -lt 4 ]; do\n    
+    if ! kill -0 
+"$probe_pid" 2>/dev/null; 
+then\n            break\n   
+     fi\n        sleep 1\n  
+      probe_i=$((probe_i + 
+1))\n    done\n    if kill 
+-0 "$probe_pid" 
+2>/dev/null; then\n        
+kill -KILL "$probe_pid" 
+2>/dev/null\n        echo 
+"DL_CONF: ifconfig ficou 
+preso no ioctl (driver sem 
+placa?)"\n        return 
+1\n    fi\n    echo 
+"DL_CONF: ifconfig 
+respondeu ($(head -n 1 
+/tmp/girotron-drvprobe.log 
+2>/dev/null))"\n    return 
+0\n}\n\n# Derruba o que 
+ficou de uma tentativa 
+falhada (o inet primeiro: o 
+driver nao\n# pode sair com 
+o inet pendurado no DL_CONF)
+.\nderrubar_driver()\n{\n   
+ net_driver=\n    rm -f /var
+/run/girotron-net.driver 
+2>/dev/null\n    rm -f /var/
+run/girotron-inet.started 
+2>/dev/null\n    bounded 2 
+/bin/service down inet 
+>/dev/null 2>&1 || :\n    
+bounded 2 /bin/service down 
+"$1" >/dev/null 2>&1 || 
+:\n}\n\ndrv=\nif [ -r /var/r
+un/girotron-net.driver ]; 
+then\n    drv=$(cat /var/run
+/girotron-net.driver 
+2>/dev/null)\n    case 
+"$drv" in\n    e1000|virtio_
+net|rtl8169|rtl8139) ;;\n   
+ *) drv= ;;\n    
+esac\nfi\n# Inventario PCI 
+(quando existe): casa pelo 
+ID do dispositivo 
+(vendor:device)\n# onde ele 
+estiver na linha.  O procfs 
+imprime o ID em MAIUSCULAS 
+e o\n# 
+/etc/girotron-net-pci em 
+minusculas -- por isso 
+`grep -qi` (com `grep -q` 
+o\n# 10ec:8168 nunca casava 
+com o 10EC:8168 e o 
+resultado era SEM-DRIVER em 
+todas\n# as maquinas, com a 
+placa presente; 
+2026-12-09).\nif [ -s /var/r
+un/girotron-net-pci.log ]; 
+then\n    inv=\n    while 
+read -r pci_id pci_driver; 
+do\n        [ -n "$pci_id" 
+] || continue\n        [ -n 
+"$pci_driver" ] || 
+continue\n        if grep 
+-qi "$pci_id" /var/run/girot
+ron-net-pci.log 
+2>/dev/null; then\n         
+   inv=$pci_driver\n        
+    break\n        fi\n    
+done 
+</etc/girotron-net-pci\n    
+[ -n "$inv" ] && 
+drv=$inv\nfi\nif [ -n 
+"$drv" ] && [ ! -x 
+"/service/$drv" ]; then\n   
+ echo "aviso: /service/$drv 
+nao existe; a ignorar o 
+candidato conhecido"\n    
+drv=\nfi\n\nnet_driver=\n# 
+1a. o candidato conhecido 
+(lembrado da ultima vez ou 
+do inventario PCI).\nif [ 
+-n "$drv" ]; then\n    
+net_progress "driver 
+$drv"\n    echo "a testar 
+/service/$drv"\n    if 
+try_driver "$drv" && 
+inet_apontar "$drv" && 
+dl_conf_probe; then\n       
+ net_driver=$drv\n    
+else\n        echo 
+"DRIVER-FALHOU driver=$drv 
+(DL_CONF nao fechou)"\n     
+   net_progress "driver 
+$drv falhou"\n        
+derrubar_driver "$drv"\n    
+fi\nfi\n# 1b. lista cega: 
+sem inventario PCI (procfs 
+indisponivel), ou depois de 
+o\n# candidato conhecido 
+falhar.  A ordem mantem-se 
+(o Realtek do HP em 
+primeiro).\nif [ -z 
+"$net_driver" ]; then\n    
+i=0\n    for cand in 
+rtl8169 e1000 rtl8139 
+virtio_net; do\n        
+i=$((i + 1))\n        [ 
+"$cand" = "$drv" ] && 
+continue\n        [ -x 
+"/service/$cand" ] || 
+continue\n        
+net_progress "driver $cand 
+($i/4)"\n        echo "a 
+testar /service/$cand"\n    
+    if try_driver "$cand" 
+&& inet_apontar "$cand" && 
+dl_conf_probe; then\n       
+     net_driver=$cand\n     
+       break\n        fi\n  
+      echo "DRIVER-FALHOU 
+driver=$cand (DL_CONF nao 
+fechou)"\n        
+derrubar_driver "$cand"\n   
+ done\nfi\nif [ -z 
+"$net_driver" ]; then\n    
+# Nao basta dizer "sem 
+driver": o inventario bruto 
+do /proc/pci fica\n    # 
+guardado e uma copia curta 
+vai para o ficheiro que a 
+sonda mostra.\n    echo 
+"SEM-DRIVER: nenhum driver 
+ethernet passou o 
+DL_CONF"\n    head -10 /var/
+run/girotron-net-pci.log >/v
+ar/run/girotron-net-devices.
+log \\\n        2>/dev/null 
+|| :\n    if [ -s /var/run/g
+irotron-net-devices.log ]; 
+then\n        echo 
+"SEM-DRIVER: o /proc/pci 
+diz isto (inventario 
+completo em /var/run/girotro
+n-net-pci.log):"\n        
+cat /var/run/girotron-net-de
+vices.log\n    else\n       
+ echo "SEM-DRIVER: sem 
+inventario PCI (procfs nao 
+montado); a lista cega nao 
+validou nenhum driver"\n    
+fi\n    echo "SEM-DRIVER 
+(ver /var/run/girotron-net-p
+ci.log)" >"$net_status"\n   
+ net_console "SEM-DRIVER: 
+nenhum driver validou o 
+DL_CONF"\n    exit 
+1\nfi\necho "$net_driver" >/
+var/run/girotron-net.driver\
+necho "driver=$net_driver 
+VALIDADO (DL_CONF 
+ok)"\nnet_console "driver 
+$net_driver activo"\n\n# 4. 
+endereco -------------------
+----------------------------
+--------------\nif [ 
+"$net_mode" = "estatico" ] 
+&& [ -n "$net_cfg_ip" ]; 
+then\n    if [ -r 
+/var/run/girotron-dhcp.pid 
+]; then\n        
+dhcp_pid=$(cat /var/run/giro
+tron-dhcp.pid)\n        
+case "$dhcp_pid" in\n       
+ \'\'|*[!0-9]*) ;;\n        
+*) kill "$dhcp_pid" 
+2>/dev/null || true ;;\n    
+    esac\n        rm -f /var
+/run/girotron-dhcp.pid\n    
+fi\n    # IP estatico 
+escolhido no modal 
+CONFIGURAR INTERNET 
+(CTRL+ALT+N).\n    echo 
+"modo estatico: 
+ip=$net_cfg_ip mascara=${net
+_cfg_mask:-255.255.255.0} 
+gw=${net_cfg_gw:-sem}"\n    
+if bounded 8 ifconfig -I 
+/dev/ip0 -h "$net_cfg_ip" 
+-n "${net_cfg_mask:-255.255.
+255.0}"; then\n        
+net_ip=$net_cfg_ip\n        
+echo "ifconfig: address 
+$net_ip"\n        if [ -n 
+"$net_cfg_gw" ]; then\n     
+       if bounded 8 
+add_route -g "$net_cfg_gw"; 
+then\n                echo 
+"gateway por omissao: 
+$net_cfg_gw"\n            
+else\n                echo 
+"aviso: add_route 
+($net_cfg_gw) falhou"\n     
+           echo "SEM-ROTA 
+driver=$net_driver 
+ip=$net_ip gw=$net_cfg_gw" 
+>"$net_status"\n            
+    exit 1\n            
+fi\n        fi\n    else\n  
+      echo "aviso: ifconfig 
+(ip estatico $net_cfg_ip) 
+falhou"\n    fi\nelse\n    
+# DHCP: o ifconfig do MINIX 
+escreve "address <ip>" (nao 
+"inet <ip>").\n    # Espera 
+ate ~15 s pelo endereco (o 
+DHCP pode demorar).\n    
+dhcp_pid=\n    if [ -r 
+/var/run/girotron-dhcp.pid 
+]; then\n        
+dhcp_pid=$(cat /var/run/giro
+tron-dhcp.pid)\n    fi\n    
+case "$dhcp_pid" in 
+\'\'|*[!0-9]*) dhcp_pid= ;; 
+esac\n    if [ -z 
+"$dhcp_pid" ] || ! kill -0 
+"$dhcp_pid" 2>/dev/null; 
+then\n        dhcpd &\n     
+   dhcp_pid=$!\n        
+echo "$dhcp_pid" >/var/run/g
+irotron-dhcp.pid\n        
+echo "dhcpd lancado (pid 
+$dhcp_pid)"\n    fi\n    
+net_ip=\n    net_progress 
+"dhcp"\n    tries=0\n    # 
+2026-12-21 (S43): 8 
+tentativas com tecto de 2 s 
+(era 15 x 3 s). Quando o\n  
+  # driver nao corresponde 
+a\' placa o `ifconfig -I 
+/dev/ip0` fica preso no\n   
+ # ioctl (o inet espera 
+pelo DL_CONF de um driver 
+que morreu): 15 x 3 s\n    
+# seguravam o VFS quase um 
+minuto e o estado ficava em 
+"A-LIGAR" -- era a\n    # 
+queixa do operador ("o 
+drive fica em estado de 
+ativacao"). Agora o laco\n  
+  # termina em ~16 s e 
+publica SEM-IP, que e\' o 
+que a sonda/modal 
+mostram.\n    while [ 
+"$tries" -lt 8 ]; do\n      
+  # 2026-12-21 (S43): o 
+`ifconfig` corre em SEGUNDO 
+PLANO e o script\n        # 
+espera 2 s. Quando o driver 
+nao corresponde a\' placa, 
+o ioctl em\n        # 
+/dev/ip0 fica preso (o inet 
+espera pelo DL_CONF de um 
+driver que\n        # 
+morreu): um `ifconfig` 
+sincrono -- mesmo com 
+`bounded` -- prendia o\n    
+    # netinit no estado 
+"A-LIGAR" para sempre. Aqui 
+o script segue sempre.\n    
+    ifconfig -I /dev/ip0 >/v
+ar/run/girotron-ifconfig.log
+ 2>&1 &\n        
+ifconfig_pid=$!\n        
+sleep 2\n        kill -KILL 
+"$ifconfig_pid" 2>/dev/null 
+|| true\n        
+net_ip=$(sed -n 
+\'s/.*address \\([0-9][0-9.]
+*\\).*/\\1/p\' \\\n         
+   /var/run/girotron-ifconfi
+g.log 2>/dev/null | head -n 
+1)\n        case "$net_ip" 
+in\n        \'\'|0.0.0.0|127
+.*|255.255.255.255) net_ip= 
+;;\n        *) break ;;\n   
+     esac\n        
+tries=$((tries + 1))\n    
+done\nfi\nifconfig -a >/var/
+run/girotron-ifconfig.log 
+2>&1 &\nifconfig_all_pid=$!\
+nsleep 2\nkill -KILL 
+"$ifconfig_all_pid" 
+2>/dev/null || true\nif [ 
+-z "$net_ip" ]; then\n    
+echo "SEM-IP 
+driver=$net_driver 
+modo=$net_mode" 
+>"$net_status"\n    echo 
+"sem endereco utilizavel; 
+nao anunciar rede ativa"\n  
+  net_console "SEM-IP 
+driver=$net_driver 
+modo=$net_mode (sem 
+endereco)"\n    # 
+2026-12-21 (S43): o inet 
+ficou preso no ioctl (o 
+driver nao corresponde\n    
+# a\' placa) e o marcador 
+`girotron-inet.started` 
+impedia um pedido\n    # 
+seguinte de voltar a subir 
+o inet -- o operador 
+repetia `inet` e nada\n    
+# mudava. Limpa-se o 
+marcador e derrubam-se os 
+servicos, para o proximo\n  
+  # pedido comecar do 
+zero.\n    rm -f /var/run/gi
+rotron-inet.started 
+2>/dev/null\n    bounded 2 
+/bin/service down inet 
+>/dev/null 2>&1 || :\n    
+bounded 2 /bin/service down 
+"$net_driver" >/dev/null 
+2>&1 || :\n    exit 
+1\nfi\necho "CONFIGURADO 
+driver=$net_driver 
+ip=$net_ip 
+internet=nao-verificada" 
+>"$net_status"\nnet_console 
+"ip=$net_ip 
+driver=$net_driver; a 
+verificar a internet"\n\n# 
+4b. Prova de conectividade -
+----------------------------
+--------------------\n# Um 
+endereco local nao prova 
+acesso a Internet. Faz-se 
+um ping curto ao\n# router 
+(gateway) e, se ele 
+responder, ao 8.8.8.8. E 
+isto que distingue\n# "tem 
+endereco" de "conecta" -- 
+era a queixa "nao consegue c
+onectar".\nping_ok=nao\ngw=\
+nif [ -r /var/run/girotron-i
+fconfig.log ]; then\n    
+gw=$(sed -n \'s/.*gateway \\
+([0-9][0-9.]*\\).*/\\1/p\' 
+\\\n        /var/run/girotro
+n-ifconfig.log 2>/dev/null 
+| head -n 1)\nfi\nif [ -z 
+"$gw" ]; then\n    # O 
+dhcpd do MINIX deixa a rota 
+por omissao na tabela: o 
+`netstat -rn`\n    # 
+mostra-a. Sem gateway 
+conhecido tenta-se so o 
+endereco publico.\n    
+gw=$(bounded 4 netstat -rn 
+2>/dev/null |\n        sed 
+-n \'s/^default[ \t]*\\([0-9
+][0-9.]*\\).*/\\1/p\' | 
+head -n 1)\nfi\nif [ -n 
+"$gw" ]; then\n    if 
+bounded 6 ping -c 1 "$gw" 
+>/var/run/girotron-ping.log 
+2>&1; then\n        
+ping_ok=gw\n    fi\nfi\nif 
+[ "$ping_ok" != "nao" ] 
+&&\n        bounded 6 ping 
+-c 1 8.8.8.8 
+>/var/run/girotron-ping.log 
+2>&1; then\n    
+ping_ok=internet\nfi\necho 
+"conectividade: $ping_ok (gw
+=${gw:-desconhecido})"\necho
+ "CONFIGURADO 
+driver=$net_driver 
+ip=$net_ip 
+internet=$ping_ok" 
+>"$net_status"\nnet_console 
+"CONFIGURADO ip=$net_ip 
+internet=$ping_ok"\n\n# 5. 
+ai_netd (Master/Slave em 
+TCP puro, 8080) ------------
+-----------------\n# Um 
+endereco local nao prova 
+acesso a Internet nem 
+disponibilidade de 
+sockets.\nif [ -z "$net_ip" 
+]; then\n    echo "ai_netd: 
+sem IP (modo=$net_mode); 
+nao arranca -- configure a 
+rede"\nelif [ -x 
+/service/ai_netd ] && [ ! 
+-f /var/run/girotron-ai-netd
+.pid ]; then\n    
+role=$(/bin/sysenv 
+girotron_ai_role 
+2>/dev/null) || role=\n    
+[ -n "$role" ] || 
+role=off\n    
+port=$(/bin/sysenv 
+girotron_ai_port 
+2>/dev/null) || port=\n    
+[ -n "$port" ] || 
+port=8080\n    case "$role" 
+in\n    master|slave|off) 
+;;\n    *)\n        echo 
+"ai_netd: papel invalido 
+\'$role\'; nao arranca"\n   
+     role=off\n        ;;\n 
+   esac\n    if [ "$role" 
+!= off ]; then\n        
+/service/ai_netd --role 
+"$role" --port "$port" \\\n 
+           --nodes 2 
+--rounds 200 >>/var/run/giro
+tron-ai-netd.log 2>&1 &\n   
+     echo "$!" >/var/run/gir
+otron-ai-netd.pid\n        
+echo "ai_netd lancado 
+(papel=$role porta=$port 
+pid=$!)"\n    fi\nfi\necho 
+"estado: $(cat 
+"$net_status" 
+2>/dev/null)"\nexit 0'
+
+============================
+============================
+==============
+FAIL: test_realtek_not_first
+_binary_e1000 (test_girotron
+_net_pci.PciSelectionTests.t
+est_realtek_not_first_binary
+_e1000)
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 44, in t
+est_realtek_not_first_binary
+_e1000
+    self.select("0.2.0 
+2/0/0 10EC:8168 
+Realtek\n"), "rtl8169")
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 24, in 
+select
+    self.assertIn(START, 
+text)
+AssertionError: 
+'drv=\nwhile read -r pci_id 
+pci_driver; do' not found 
+in '#!/bin/sh\n# Arranque 
+da rede do GiroTron -- 
+corrido DEPOIS do desktop, 
+nunca durante o\n# 
+arranque.\n#\n# Porque aqui 
+e nao no rc: em arranque o 
+RS esta saturado pelos 
+workers do\n# USB/HDC 
+(visto no ui11: o `service 
+up /service/e1000` ficava 
+preso e o\n# 
+`run_with_timeout` acabava 
+por matar o que nao devia). 
+Depois do desktop o\n# 
+sistema esta calmo e o 
+mesmo comando responde em 
+menos de um segundo.\n#\n# 
+O que faz:\n#   1. escolhe 
+o primeiro driver ethernet 
+que responde ao PCI\n#   2. 
+escreve /etc/inet.conf com 
+esse driver\n#   3. inicia 
+inet uma vez (nao reinicia 
+servicos ja ativos)\n#   4. 
+pede endereco ao dhcpd e 
+publica o estado\n#   5. 
+sobe o ai_netd 
+(Master/Slave em TCP 8080) 
+quando ha rede\n#\n# Estado 
+em /var/run/girotron-net.sta
+tus; registo em /var/run/gir
+otron-net.log.\n\nnet_log=/v
+ar/run/girotron-net.log\nnet
+_status=/var/run/girotron-ne
+t.status\nnet_driver=\nnet_i
+p=\n# Eco no console serial 
+(2026-12-21): sem isto o 
+log da rede so\' existe 
+em\n# 
+/var/run/girotron-net.log 
+e, quando o script fica 
+preso ou falha, o 
+operador\n# ve\' apenas o 
+estado "A-LIGAR" no 
+icone/modal e nao tem onde 
+olhar. A escrita\n# e\' em 
+background e com tecto 
+(como o boot_status do 
+rc.local): um terminal\n# 
+sem leitor nunca pode 
+prender o netinit.\nnet_cons
+ole()\n{\n    # O canal de 
+eco do arranque e\' o 
+/dev/tty00 (serie) -- o 
+mesmo que o\n    # rc.local 
+usa em terminal_echo; o 
+/dev/console e\' o VGA e, 
+com o modo\n    # grafico 
+posto (o desktop), ninguem 
+o le.\n    [ -w /dev/tty00 
+] || return 0\n    ( printf 
+\'rede: %s\\n\' "$*" 
+>/dev/tty00 2>/dev/null ) 
+&\n}\n# 2026-12-23 (S45): 
+PROGRESSO VISIVEL.  O 
+operador via so\' "A-LIGAR" 
+durante\n# ~1 minuto sem 
+saber em que passo o 
+netinit estava (ou se 
+estava pendurado).\n# Cada 
+passo publica "A-LIGAR 
+<passo>" no /var/run/girotro
+n-net.status (o\n# desktop 
+classifica A-LIGAR* como 
+amarelo) e ecoa no serial.  
+O estado final\n# 
+(CONFIGURADO / SEM-IP / 
+...) continua a ser escrito 
+pelos passos seguintes.\nnet
+_progress()\n{\n    echo 
+"A-LIGAR $*" >"$net_status" 
+2>/dev/null\n    
+net_console "$*"\n}\n# 
+Configuracao vinda do modal 
+"CONFIGURAR INTERNET" (modo=
+dhcp|estatico).\nnet_cfg_fil
+e=/var/run/girotron-netcfg\n
+net_mode=dhcp\nnet_cfg_ip=\n
+net_cfg_mask=\nnet_cfg_gw=\n
+if [ -r "$net_cfg_file" ]; 
+then\n    net_mode=$(sed -n 
+\'s/^MODO=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_ip=$(sed -n 
+\'s/^IP=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_mask=$(sed -n 
+\'s/^MASCARA=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_gw=$(sed -n 
+\'s/^GATEWAY=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    [ -n 
+"$net_mode" ] || 
+net_mode=dhcp\nfi\n\nexec 
+>>"$net_log" 2>&1\n#\n# 
+POLITICA (2026-12-20): a 
+rede arranca SO\' A PEDIDO, 
+nunca na inicializacao.\n# 
+O unico caminho autorizado 
+e\' o desktop 
+(net_activate, que 
+define\n# 
+GIROTRON_NET_REQUEST=1) -- 
+o comando `inet`/`rede` no 
+console, o botao INET\n# do 
+modal de drivers e o 
+APLICAR do modal de 
+internet. O caminho de 
+teste sem\n# teclado (bloco 
+girotron_net_auto do 
+rc.local) tem de definir\n# 
+GIROTRON_NET_TEST=1 a\' 
+mao. Sem uma destas marcas, 
+uma chamada automatica\n# 
+(ex.: um 
+`girotron_net_auto=yes` 
+esquecido no arranque) e\' 
+recusada aqui.\nif [ "${GIRO
+TRON_NET_REQUEST:-0}" != 
+"1" ] && \\\n        [ 
+"${GIROTRON_NET_TEST:-0}" 
+!= "1" ]; then\n    echo 
+"rede: ativacao automatica 
+RECUSADA (a pedido: 
+inet/rede no console"\n    
+echo "rede: ou o botao INET 
+do modal de drivers)"\n    
+echo "DESATIVADA (a pedido: 
+inet/rede no console)" 
+>"$net_status" 
+2>/dev/null\n    exit 
+0\nfi\n# mkdir is atomic: 
+repeated clicks must not 
+run competing service 
+commands.\n#\n# 2026-12-23 
+(S45): LOCK OBSOLETO.  Um 
+netinit que morre a meio 
+(SIGKILL, ou\n# um 
+`service` que o tecto manda 
+matar) deixava o\n# 
+/var/run/girotron-net.lock 
+para tras e, a partir 
+dai\', TODOS os 
+`rede`/`inet`\n# respondiam 
+"ativacao ja em curso" -- o 
+operador repetia o comando 
+e o estado\n# ficava sempre 
+em "A-LIGAR".  O netinit 
+grava agora o seu PID em\n# 
+/var/run/girotron-net.pid: 
+se o lock existir e o PID 
+desse lock ja\' nao\n# 
+existir, o lock e\' 
+obsoleto e e\' removido 
+aqui.  Sem ficheiro de PID 
+(lock\n# de outra origem) 
+mantem-se o comportamento 
+conservador: nao se mexe.\nn
+et_lock=/var/run/girotron-ne
+t.lock\nnet_lock_pid=/var/ru
+n/girotron-net.pid\nif ! 
+mkdir "$net_lock" 
+2>/dev/null; then\n    
+lock_pid=$(cat 
+"$net_lock_pid" 
+2>/dev/null)\n    case 
+"$lock_pid" in 
+\'\'|*[!0-9]*) lock_pid= ;; 
+esac\n    if [ -n 
+"$lock_pid" ] && ! kill -0 
+"$lock_pid" 2>/dev/null; 
+then\n        echo "lock 
+obsoleto (pid $lock_pid 
+ja\' nao existe): removido; 
+a seguir"\n        rmdir 
+"$net_lock" 2>/dev/null\n   
+     if ! mkdir "$net_lock" 
+2>/dev/null; then\n         
+   echo "ativacao ja em 
+curso (lock novo); consulte 
+$net_log"\n            exit 
+1\n        fi\n    else\n   
+     echo "ativacao ja em 
+curso (ou lock pendente); 
+consulte $net_log"\n        
+exit 1\n    fi\nfi\necho 
+"$$" >"$net_lock_pid" 
+2>/dev/null\ntrap \'rmdir 
+"$net_lock" 2>/dev/null; rm 
+-f "$net_lock_pid" 
+2>/dev/null\' 0\ntrap 
+\'exit 1\' 1 2 15\necho "== 
+rede (pos-desktop): $(date) 
+=="\necho "A-LIGAR" 
+>"$net_status" 
+2>/dev/null\nnet_console "a 
+ligar (pedido explicito) - 
+log em /var/run/girotron-net
+.log"\n\n# Reject invalid 
+input even when the 
+configuration was not 
+written by the 
+UI.\nvalid_ip()\n{\n    
+echo "$1" | awk -F. \'\n    
+    NF != 4 { exit 1 }\n    
+    { for (i = 1; i <= 4; 
+i++)\n            if ($i !~ 
+/^[0-9]+$/ || length($i) > 
+3 || $i + 0 > 255)\n        
+        exit 1 }\n    
+\'\n}\ncase "$net_mode" 
+in\ndhcp) ;;\nestatico)\n   
+ if ! valid_ip 
+"$net_cfg_ip" ||\n          
+  ! valid_ip "${net_cfg_mask
+:-255.255.255.0}" ||\n      
+      { [ -n "$net_cfg_gw" 
+] && ! valid_ip 
+"$net_cfg_gw"; }; then\n    
+    echo "CONFIG-INVALIDA" 
+>"$net_status"\n        
+exit 1\n    fi\n    ;;\n*) 
+echo "CONFIG-INVALIDA 
+modo=$net_mode" 
+>"$net_status"; exit 1 
+;;\nesac\n\n# Finite wait 
+for service commands. The 
+timer is cancelled 
+immediately when\n# the 
+child ends, rather than 
+remaining alive to signal a 
+recycled PID.\n#\n# 
+2026-12-21 (S43): o `wait` 
+do shell ficava pendurado 
+para sempre quando o\n# 
+`service -c up` ficava 
+bloqueado no IPC do RS e o 
+SIGKILL nao o matava -- 
+era\n# o estado "A-LIGAR" 
+eterno que o operador via 
+(o netinit nunca chegava 
+a\n# escrever 
+CONFIGURADO/SEM-IP). Agora 
+o tecto e\' verificado no 
+proprio shell\n# com `kill 
+-0`: ao fim de `limit` 
+segundos o script SEGUE, 
+mesmo que o filho\n# nao 
+tenha morrido. `wait` so\' 
+e\' chamado quando o filho 
+ja\' nao existe.\n# 
+2026-12-21 (S43): o `wait` 
+do ash do MINIX NAO devolve 
+o status em `$?`\n# (medido 
+no ensaio: `wait "$pid"; 
+echo "status=$?"` imprime 
+`status=` vazio).\n# Com 
+`result=$?` o `return 
+"$result"` ficava com uma 
+string vazia, o ash\n# 
+respondia "Illegal number" 
+e o driver era dado como 
+falhado com exit=127 --\n# 
+TODOS os drivers falhavam e 
+o estado final era 
+PCI-INDISPONIVEL, mesmo com 
+a\n# placa e o driver 
+certos. O status passa a 
+ser escrito pelo proprio 
+filho num\n# ficheiro: `( 
+"$@" ; echo "$?" > ficheiro 
+) &`.\nbounded()\n{\n    
+limit=$1\n    shift\n    bou
+nded_status=/tmp/girotron-bo
+unded.$$\n    rm -f 
+"$bounded_status" 
+2>/dev/null\n    ( "$@"; 
+echo "$?" 
+>"$bounded_status" ) &\n    
+command_pid=$!\n    
+elapsed=0\n    while [ 
+"$elapsed" -lt "$limit" ]; 
+do\n        if [ -s 
+"$bounded_status" ]; then\n 
+           break\n        
+fi\n        sleep 1\n       
+ elapsed=$((elapsed + 1))\n 
+   done\n    result=\n    
+if [ -s "$bounded_status" 
+]; then\n        
+result=$(cat 
+"$bounded_status" 
+2>/dev/null)\n    fi\n    
+rm -f "$bounded_status" 
+2>/dev/null\n    case 
+"$result" in\n    
+\'\'|*[!0-9]*)\n        # 
+Tecto esgotado: o filho 
+ainda nao escreveu o 
+status. Mata-se e\n        
+# SEGUE-SE -- e\' o que 
+impede o estado "A-LIGAR" 
+eterno quando o\n        # 
+`service -c up` fica 
+bloqueado no IPC do RS.\n   
+     kill -TERM 
+"$command_pid" 2>/dev/null 
+|| true\n        kill -KILL 
+"$command_pid" 2>/dev/null 
+|| true\n        
+result=124\n        echo 
+"comando: $* tempo esgotado 
+(${limit}s); a seguir"\n    
+    ;;\n    *)\n        
+echo "comando: $* 
+exit=$result"\n        ;;\n 
+   esac\n    return 
+"$result"\n}\n\n# Sobe um 
+driver de rede e diz se 
+ficou ACTIVO.\n#\n# 
+2026-12-21 (S43): 0 e 16 
+(servico ja\' a correr) sao 
+sucesso; **215 NAO 
+e\'**.\n# "specified 
+endpoint is not alive" e\' 
+o codigo que o RS devolve 
+quando o\n# servico morreu 
+-- e\' exactamente o caso 
+de um driver que nao 
+encontrou a\n# placa. 
+Aceitar 215 como sucesso 
+fazia o script escolher o 
+rtl8169 num QEMU\n# com 
+e1000: o inet subia 
+apontado a um driver morto, 
+o `ifconfig` dava 244 e\n# 
+o estado final era SEM-IP 
+(o operador via o icone 
+amarelo para 
+sempre).\ntry_driver()\n{\n 
+   cand=$1\n    [ -x 
+"/service/$cand" ] || 
+return 1\n    # SEM 
+`-label`: o RS so\' aceita 
+labels que existam em 
+/etc/system.conf\n    # (ou 
+em /etc/system.conf.d/<label
+>). O label por omissao e\' 
+o nome do\n    # binario 
+(rtl8169), que existe em /et
+c/system.conf.d/rtl8169.\n  
+  # TECTO CURTO: 4 s por 
+driver -- um driver que nao 
+encontra a placa morre\n    
+# logo; o tecto so\' existe 
+para o caso de ficar 
+preso.\n    if bounded 4 
+/bin/service -c up 
+"/service/$cand" -args 
+instance=0 \\\n            
+>/dev/null 2>&1; then\n     
+   cand_exit=0\n    else\n  
+      cand_exit=$?\n    
+fi\n    echo "driver $cand: 
+exit=$cand_exit"\n    case 
+"$cand_exit" in\n    
+0|16)\n        # 2026-12-23 
+(S45): o 0/16 so\' quer 
+dizer que o servico 
+ANUNCIOU.\n        # Um 
+driver de rede do MINIX 
+anuncia-se sem tocar no 
+hardware -- quem\n        # 
+decide e\' o DL_CONF 
+(inet_apontar + 
+dl_conf_probe).  O\n        
+# /var/run/girotron-net.driv
+er so\' e\' escrito depois 
+de VALIDADO.\n        echo 
+"driver=$cand anunciou-se 
+(exit=$cand_exit)"\n        
+net_console "driver $cand 
+activo"\n        return 0\n 
+       ;;\n    esac\n    
+return 1\n}\n\n# 1. driver -
+----------------------------
+----------------------------
+------\n# /proc/pci: o 
+servico pci publica-o no 
+procfs. O rc de ARRANQUE 
+nao monta o\n# procfs de 
+proposito (mexer nos mounts 
+no boot quebra as particoes 
+do HD real).\n#\n# LENTIDAO 
+(2026-12-20): aqui 
+montava-se o procfs A 
+PEDIDO (service -c up\n# 
+/service/procfs + mount -t 
+procfs, duas tentativas, 
+com um `sleep 1` e um\n# 
+laco de espera do 
+inventario). No HP o mount 
+falha (215/`fs_106_29f`) 
+e\n# `service up` + `mount` 
+sao IPC no RS/VFS -- que no 
+MINIX sao servidores\n# 
+unicos: enquanto decorrem, 
+o rato (lido por 
+/dev/mousemux) fica lento e 
+a\n# montagem das particoes 
+do HD espera. O inventario 
+PCI NAO e\' necessario: 
+sem\n# /proc/pci os drivers 
+sao tentados directamente 
+(ver abaixo) e, se houver 
+um\n# inventario de uma 
+execucao anterior, ele e\' 
+reaproveitado.\nif [ ! -r 
+/proc/pci ] && [ ! -s /var/r
+un/girotron-net-pci.log ]; 
+then\n    # O pci NAO e\' 
+refrescado (`service 
+refresh pci` derrubava o 
+devmand/USB:\n    # o 
+devmand perdia /sys/events 
+e parava os drivers do USB, 
+deixando o\n    # teclado e 
+o rato instaveis -- causa 
+medida em 2026-12-18).\n    
+echo "ETAPA PCI: /proc/pci 
+ausente e sem inventario 
+anterior; pci NAO e\' 
+refrescado; sem montar 
+procfs (lentidao); 
+tentativa directa de 
+drivers"\nfi\nif [ -r 
+/proc/pci ]; then\n    # 
+Nunca mais de uma leitura e 
+com tecto curto: cada `cat` 
+e\' I/O no VFS.\n    
+bounded 5 cat /proc/pci >/va
+r/run/girotron-net-pci.log 
+2>&1 || :\nfi\n\n# 
+2026-12-23 (S45): ESCOLHA 
+DO DRIVER COM PROVA DE 
+DL_CONF.\n#\n# O que estava 
+mal: sem /proc/pci (o 
+procfs nao e\' montado 
+nesta imagem) o\n# netinit 
+tentava os drivers pela 
+lista cega, comecando pelo 
+rtl8169.  Mas um\n# driver 
+de rede do MINIX ANUNCIA-SE 
+antes de tocar no hardware 
+-- o\n# `service -c up` 
+devolve 0 mesmo numa placa 
+que nao existe (o driver 
+fica em\n# 
+netdriver_receive a\' 
+espera do DL_CONF do inet). 
+ O netinit aceitava esse 
+0\n# como "driver 
+activo":\n#   - num QEMU 
+com e1000 escolhia o 
+rtl8169 (errado);\n#   - o 
+inet ficava preso no 
+DL_CONF e o `ifconfig -I 
+/dev/ip0` bloqueava no\n#   
+  ioctl;\n#   - o estado 
+acabava em `SEM-IP 
+driver=rtl8169` ao fim de 
+~1 minuto; e,\n#     nesse 
+intervalo, o operador que 
+repetia `rede`/`inet` via o 
+lock a\n#     ignorar os 
+pedidos e o estado sempre 
+em "A-LIGAR".\n#\n# Agora 
+cada candidato so\' fica 
+escolhido se o DL_CONF 
+FECHAR: com o inet\n# 
+apontado ao driver, o 
+`ifconfig -I /dev/ip0` tem 
+de TERMINAR em <= 4 s\n# 
+(dl_conf_probe); se ficar 
+preso no ioctl, o driver 
+nao corresponde a placa 
+e\n# derruba-se (inet + 
+driver) para passar ao 
+candidato seguinte.\n\n# 
+Aponta o inet a um driver: 
+escreve o /etc/inet.conf, 
+derruba o inet se\n# estava 
+de uma tentativa anterior e 
+sobe-o de novo.  O inet le 
+o\n# /etc/inet.conf no 
+arranque, logo a troca de 
+driver exige derrubar + 
+subir.\ninet_apontar()\n{\n 
+   inet_drv=$1\n    printf 
+\'eth0 %s 0 { default; 
+};\\n\' "$inet_drv" 
+>/etc/inet.conf\n    echo 
+"inet.conf: $(cat 
+/etc/inet.conf 
+2>/dev/null)"\n    if [ -f /
+var/run/girotron-inet.starte
+d ]; then\n        bounded 
+2 /bin/service down inet 
+>/dev/null 2>&1 || :\n      
+  rm -f /var/run/girotron-in
+et.started 2>/dev/null\n    
+fi\n    # TECTO CURTO 
+(2026-12-20): 8 s (era 15) 
+para o rato nao ficar preso 
+no VFS.\n    if ! bounded 8 
+/bin/service -c up 
+/service/inet -dev /dev/ip; 
+then\n        echo 
+"INET-FALHOU: o inet nao 
+subiu com $inet_drv"\n      
+  return 1\n    fi\n    : >/
+var/run/girotron-inet.starte
+d\n    echo "inet ativo com 
+$inet_drv"\n    return 
+0\n}\n\n# A prova do 
+driver: com o inet apontado 
+a ele, o ifconfig -I 
+/dev/ip0 TEM de\n# 
+terminar.  Se ficar preso 
+no ioctl (o inet a\' espera 
+do DL_CONF de um driver\n# 
+que nao tem placa), o 
+driver nao serve.\ndl_conf_p
+robe()\n{\n    rm -f 
+/tmp/girotron-drvprobe.log 
+2>/dev/null\n    
+/usr/bin/ifconfig -I 
+/dev/ip0 
+>/tmp/girotron-drvprobe.log 
+2>&1 &\n    probe_pid=$!\n  
+  probe_i=0\n    while [ 
+"$probe_i" -lt 4 ]; do\n    
+    if ! kill -0 
+"$probe_pid" 2>/dev/null; 
+then\n            break\n   
+     fi\n        sleep 1\n  
+      probe_i=$((probe_i + 
+1))\n    done\n    if kill 
+-0 "$probe_pid" 
+2>/dev/null; then\n        
+kill -KILL "$probe_pid" 
+2>/dev/null\n        echo 
+"DL_CONF: ifconfig ficou 
+preso no ioctl (driver sem 
+placa?)"\n        return 
+1\n    fi\n    echo 
+"DL_CONF: ifconfig 
+respondeu ($(head -n 1 
+/tmp/girotron-drvprobe.log 
+2>/dev/null))"\n    return 
+0\n}\n\n# Derruba o que 
+ficou de uma tentativa 
+falhada (o inet primeiro: o 
+driver nao\n# pode sair com 
+o inet pendurado no DL_CONF)
+.\nderrubar_driver()\n{\n   
+ net_driver=\n    rm -f /var
+/run/girotron-net.driver 
+2>/dev/null\n    rm -f /var/
+run/girotron-inet.started 
+2>/dev/null\n    bounded 2 
+/bin/service down inet 
+>/dev/null 2>&1 || :\n    
+bounded 2 /bin/service down 
+"$1" >/dev/null 2>&1 || 
+:\n}\n\ndrv=\nif [ -r /var/r
+un/girotron-net.driver ]; 
+then\n    drv=$(cat /var/run
+/girotron-net.driver 
+2>/dev/null)\n    case 
+"$drv" in\n    e1000|virtio_
+net|rtl8169|rtl8139) ;;\n   
+ *) drv= ;;\n    
+esac\nfi\n# Inventario PCI 
+(quando existe): casa pelo 
+ID do dispositivo 
+(vendor:device)\n# onde ele 
+estiver na linha.  O procfs 
+imprime o ID em MAIUSCULAS 
+e o\n# 
+/etc/girotron-net-pci em 
+minusculas -- por isso 
+`grep -qi` (com `grep -q` 
+o\n# 10ec:8168 nunca casava 
+com o 10EC:8168 e o 
+resultado era SEM-DRIVER em 
+todas\n# as maquinas, com a 
+placa presente; 
+2026-12-09).\nif [ -s /var/r
+un/girotron-net-pci.log ]; 
+then\n    inv=\n    while 
+read -r pci_id pci_driver; 
+do\n        [ -n "$pci_id" 
+] || continue\n        [ -n 
+"$pci_driver" ] || 
+continue\n        if grep 
+-qi "$pci_id" /var/run/girot
+ron-net-pci.log 
+2>/dev/null; then\n         
+   inv=$pci_driver\n        
+    break\n        fi\n    
+done 
+</etc/girotron-net-pci\n    
+[ -n "$inv" ] && 
+drv=$inv\nfi\nif [ -n 
+"$drv" ] && [ ! -x 
+"/service/$drv" ]; then\n   
+ echo "aviso: /service/$drv 
+nao existe; a ignorar o 
+candidato conhecido"\n    
+drv=\nfi\n\nnet_driver=\n# 
+1a. o candidato conhecido 
+(lembrado da ultima vez ou 
+do inventario PCI).\nif [ 
+-n "$drv" ]; then\n    
+net_progress "driver 
+$drv"\n    echo "a testar 
+/service/$drv"\n    if 
+try_driver "$drv" && 
+inet_apontar "$drv" && 
+dl_conf_probe; then\n       
+ net_driver=$drv\n    
+else\n        echo 
+"DRIVER-FALHOU driver=$drv 
+(DL_CONF nao fechou)"\n     
+   net_progress "driver 
+$drv falhou"\n        
+derrubar_driver "$drv"\n    
+fi\nfi\n# 1b. lista cega: 
+sem inventario PCI (procfs 
+indisponivel), ou depois de 
+o\n# candidato conhecido 
+falhar.  A ordem mantem-se 
+(o Realtek do HP em 
+primeiro).\nif [ -z 
+"$net_driver" ]; then\n    
+i=0\n    for cand in 
+rtl8169 e1000 rtl8139 
+virtio_net; do\n        
+i=$((i + 1))\n        [ 
+"$cand" = "$drv" ] && 
+continue\n        [ -x 
+"/service/$cand" ] || 
+continue\n        
+net_progress "driver $cand 
+($i/4)"\n        echo "a 
+testar /service/$cand"\n    
+    if try_driver "$cand" 
+&& inet_apontar "$cand" && 
+dl_conf_probe; then\n       
+     net_driver=$cand\n     
+       break\n        fi\n  
+      echo "DRIVER-FALHOU 
+driver=$cand (DL_CONF nao 
+fechou)"\n        
+derrubar_driver "$cand"\n   
+ done\nfi\nif [ -z 
+"$net_driver" ]; then\n    
+# Nao basta dizer "sem 
+driver": o inventario bruto 
+do /proc/pci fica\n    # 
+guardado e uma copia curta 
+vai para o ficheiro que a 
+sonda mostra.\n    echo 
+"SEM-DRIVER: nenhum driver 
+ethernet passou o 
+DL_CONF"\n    head -10 /var/
+run/girotron-net-pci.log >/v
+ar/run/girotron-net-devices.
+log \\\n        2>/dev/null 
+|| :\n    if [ -s /var/run/g
+irotron-net-devices.log ]; 
+then\n        echo 
+"SEM-DRIVER: o /proc/pci 
+diz isto (inventario 
+completo em /var/run/girotro
+n-net-pci.log):"\n        
+cat /var/run/girotron-net-de
+vices.log\n    else\n       
+ echo "SEM-DRIVER: sem 
+inventario PCI (procfs nao 
+montado); a lista cega nao 
+validou nenhum driver"\n    
+fi\n    echo "SEM-DRIVER 
+(ver /var/run/girotron-net-p
+ci.log)" >"$net_status"\n   
+ net_console "SEM-DRIVER: 
+nenhum driver validou o 
+DL_CONF"\n    exit 
+1\nfi\necho "$net_driver" >/
+var/run/girotron-net.driver\
+necho "driver=$net_driver 
+VALIDADO (DL_CONF 
+ok)"\nnet_console "driver 
+$net_driver activo"\n\n# 4. 
+endereco -------------------
+----------------------------
+--------------\nif [ 
+"$net_mode" = "estatico" ] 
+&& [ -n "$net_cfg_ip" ]; 
+then\n    if [ -r 
+/var/run/girotron-dhcp.pid 
+]; then\n        
+dhcp_pid=$(cat /var/run/giro
+tron-dhcp.pid)\n        
+case "$dhcp_pid" in\n       
+ \'\'|*[!0-9]*) ;;\n        
+*) kill "$dhcp_pid" 
+2>/dev/null || true ;;\n    
+    esac\n        rm -f /var
+/run/girotron-dhcp.pid\n    
+fi\n    # IP estatico 
+escolhido no modal 
+CONFIGURAR INTERNET 
+(CTRL+ALT+N).\n    echo 
+"modo estatico: 
+ip=$net_cfg_ip mascara=${net
+_cfg_mask:-255.255.255.0} 
+gw=${net_cfg_gw:-sem}"\n    
+if bounded 8 ifconfig -I 
+/dev/ip0 -h "$net_cfg_ip" 
+-n "${net_cfg_mask:-255.255.
+255.0}"; then\n        
+net_ip=$net_cfg_ip\n        
+echo "ifconfig: address 
+$net_ip"\n        if [ -n 
+"$net_cfg_gw" ]; then\n     
+       if bounded 8 
+add_route -g "$net_cfg_gw"; 
+then\n                echo 
+"gateway por omissao: 
+$net_cfg_gw"\n            
+else\n                echo 
+"aviso: add_route 
+($net_cfg_gw) falhou"\n     
+           echo "SEM-ROTA 
+driver=$net_driver 
+ip=$net_ip gw=$net_cfg_gw" 
+>"$net_status"\n            
+    exit 1\n            
+fi\n        fi\n    else\n  
+      echo "aviso: ifconfig 
+(ip estatico $net_cfg_ip) 
+falhou"\n    fi\nelse\n    
+# DHCP: o ifconfig do MINIX 
+escreve "address <ip>" (nao 
+"inet <ip>").\n    # Espera 
+ate ~15 s pelo endereco (o 
+DHCP pode demorar).\n    
+dhcp_pid=\n    if [ -r 
+/var/run/girotron-dhcp.pid 
+]; then\n        
+dhcp_pid=$(cat /var/run/giro
+tron-dhcp.pid)\n    fi\n    
+case "$dhcp_pid" in 
+\'\'|*[!0-9]*) dhcp_pid= ;; 
+esac\n    if [ -z 
+"$dhcp_pid" ] || ! kill -0 
+"$dhcp_pid" 2>/dev/null; 
+then\n        dhcpd &\n     
+   dhcp_pid=$!\n        
+echo "$dhcp_pid" >/var/run/g
+irotron-dhcp.pid\n        
+echo "dhcpd lancado (pid 
+$dhcp_pid)"\n    fi\n    
+net_ip=\n    net_progress 
+"dhcp"\n    tries=0\n    # 
+2026-12-21 (S43): 8 
+tentativas com tecto de 2 s 
+(era 15 x 3 s). Quando o\n  
+  # driver nao corresponde 
+a\' placa o `ifconfig -I 
+/dev/ip0` fica preso no\n   
+ # ioctl (o inet espera 
+pelo DL_CONF de um driver 
+que morreu): 15 x 3 s\n    
+# seguravam o VFS quase um 
+minuto e o estado ficava em 
+"A-LIGAR" -- era a\n    # 
+queixa do operador ("o 
+drive fica em estado de 
+ativacao"). Agora o laco\n  
+  # termina em ~16 s e 
+publica SEM-IP, que e\' o 
+que a sonda/modal 
+mostram.\n    while [ 
+"$tries" -lt 8 ]; do\n      
+  # 2026-12-21 (S43): o 
+`ifconfig` corre em SEGUNDO 
+PLANO e o script\n        # 
+espera 2 s. Quando o driver 
+nao corresponde a\' placa, 
+o ioctl em\n        # 
+/dev/ip0 fica preso (o inet 
+espera pelo DL_CONF de um 
+driver que\n        # 
+morreu): um `ifconfig` 
+sincrono -- mesmo com 
+`bounded` -- prendia o\n    
+    # netinit no estado 
+"A-LIGAR" para sempre. Aqui 
+o script segue sempre.\n    
+    ifconfig -I /dev/ip0 >/v
+ar/run/girotron-ifconfig.log
+ 2>&1 &\n        
+ifconfig_pid=$!\n        
+sleep 2\n        kill -KILL 
+"$ifconfig_pid" 2>/dev/null 
+|| true\n        
+net_ip=$(sed -n 
+\'s/.*address \\([0-9][0-9.]
+*\\).*/\\1/p\' \\\n         
+   /var/run/girotron-ifconfi
+g.log 2>/dev/null | head -n 
+1)\n        case "$net_ip" 
+in\n        \'\'|0.0.0.0|127
+.*|255.255.255.255) net_ip= 
+;;\n        *) break ;;\n   
+     esac\n        
+tries=$((tries + 1))\n    
+done\nfi\nifconfig -a >/var/
+run/girotron-ifconfig.log 
+2>&1 &\nifconfig_all_pid=$!\
+nsleep 2\nkill -KILL 
+"$ifconfig_all_pid" 
+2>/dev/null || true\nif [ 
+-z "$net_ip" ]; then\n    
+echo "SEM-IP 
+driver=$net_driver 
+modo=$net_mode" 
+>"$net_status"\n    echo 
+"sem endereco utilizavel; 
+nao anunciar rede ativa"\n  
+  net_console "SEM-IP 
+driver=$net_driver 
+modo=$net_mode (sem 
+endereco)"\n    # 
+2026-12-21 (S43): o inet 
+ficou preso no ioctl (o 
+driver nao corresponde\n    
+# a\' placa) e o marcador 
+`girotron-inet.started` 
+impedia um pedido\n    # 
+seguinte de voltar a subir 
+o inet -- o operador 
+repetia `inet` e nada\n    
+# mudava. Limpa-se o 
+marcador e derrubam-se os 
+servicos, para o proximo\n  
+  # pedido comecar do 
+zero.\n    rm -f /var/run/gi
+rotron-inet.started 
+2>/dev/null\n    bounded 2 
+/bin/service down inet 
+>/dev/null 2>&1 || :\n    
+bounded 2 /bin/service down 
+"$net_driver" >/dev/null 
+2>&1 || :\n    exit 
+1\nfi\necho "CONFIGURADO 
+driver=$net_driver 
+ip=$net_ip 
+internet=nao-verificada" 
+>"$net_status"\nnet_console 
+"ip=$net_ip 
+driver=$net_driver; a 
+verificar a internet"\n\n# 
+4b. Prova de conectividade -
+----------------------------
+--------------------\n# Um 
+endereco local nao prova 
+acesso a Internet. Faz-se 
+um ping curto ao\n# router 
+(gateway) e, se ele 
+responder, ao 8.8.8.8. E 
+isto que distingue\n# "tem 
+endereco" de "conecta" -- 
+era a queixa "nao consegue c
+onectar".\nping_ok=nao\ngw=\
+nif [ -r /var/run/girotron-i
+fconfig.log ]; then\n    
+gw=$(sed -n \'s/.*gateway \\
+([0-9][0-9.]*\\).*/\\1/p\' 
+\\\n        /var/run/girotro
+n-ifconfig.log 2>/dev/null 
+| head -n 1)\nfi\nif [ -z 
+"$gw" ]; then\n    # O 
+dhcpd do MINIX deixa a rota 
+por omissao na tabela: o 
+`netstat -rn`\n    # 
+mostra-a. Sem gateway 
+conhecido tenta-se so o 
+endereco publico.\n    
+gw=$(bounded 4 netstat -rn 
+2>/dev/null |\n        sed 
+-n \'s/^default[ \t]*\\([0-9
+][0-9.]*\\).*/\\1/p\' | 
+head -n 1)\nfi\nif [ -n 
+"$gw" ]; then\n    if 
+bounded 6 ping -c 1 "$gw" 
+>/var/run/girotron-ping.log 
+2>&1; then\n        
+ping_ok=gw\n    fi\nfi\nif 
+[ "$ping_ok" != "nao" ] 
+&&\n        bounded 6 ping 
+-c 1 8.8.8.8 
+>/var/run/girotron-ping.log 
+2>&1; then\n    
+ping_ok=internet\nfi\necho 
+"conectividade: $ping_ok (gw
+=${gw:-desconhecido})"\necho
+ "CONFIGURADO 
+driver=$net_driver 
+ip=$net_ip 
+internet=$ping_ok" 
+>"$net_status"\nnet_console 
+"CONFIGURADO ip=$net_ip 
+internet=$ping_ok"\n\n# 5. 
+ai_netd (Master/Slave em 
+TCP puro, 8080) ------------
+-----------------\n# Um 
+endereco local nao prova 
+acesso a Internet nem 
+disponibilidade de 
+sockets.\nif [ -z "$net_ip" 
+]; then\n    echo "ai_netd: 
+sem IP (modo=$net_mode); 
+nao arranca -- configure a 
+rede"\nelif [ -x 
+/service/ai_netd ] && [ ! 
+-f /var/run/girotron-ai-netd
+.pid ]; then\n    
+role=$(/bin/sysenv 
+girotron_ai_role 
+2>/dev/null) || role=\n    
+[ -n "$role" ] || 
+role=off\n    
+port=$(/bin/sysenv 
+girotron_ai_port 
+2>/dev/null) || port=\n    
+[ -n "$port" ] || 
+port=8080\n    case "$role" 
+in\n    master|slave|off) 
+;;\n    *)\n        echo 
+"ai_netd: papel invalido 
+\'$role\'; nao arranca"\n   
+     role=off\n        ;;\n 
+   esac\n    if [ "$role" 
+!= off ]; then\n        
+/service/ai_netd --role 
+"$role" --port "$port" \\\n 
+           --nodes 2 
+--rounds 200 >>/var/run/giro
+tron-ai-netd.log 2>&1 &\n   
+     echo "$!" >/var/run/gir
+otron-ai-netd.pid\n        
+echo "ai_netd lancado 
+(papel=$role porta=$port 
+pid=$!)"\n    fi\nfi\necho 
+"estado: $(cat 
+"$net_status" 
+2>/dev/null)"\nexit 0'
+
+============================
+============================
+==============
+FAIL: test_virtio (test_giro
+tron_net_pci.PciSelectionTes
+ts.test_virtio)
+----------------------------
+----------------------------
+--------------
+Traceback (most recent call 
+last):
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 54, in 
+test_virtio
+    self.assertEqual(self.se
+lect("0.3.0 2/0/0 1AF4:1000 
+Virtio\n"),
+                     ^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^
+  File "C:\Users\Windows\Dow
+nloads\projetos\girotron-min
+ix\_tools\tests\test_girotro
+n_net_pci.py", line 24, in 
+select
+    self.assertIn(START, 
+text)
+AssertionError: 
+'drv=\nwhile read -r pci_id 
+pci_driver; do' not found 
+in '#!/bin/sh\n# Arranque 
+da rede do GiroTron -- 
+corrido DEPOIS do desktop, 
+nunca durante o\n# 
+arranque.\n#\n# Porque aqui 
+e nao no rc: em arranque o 
+RS esta saturado pelos 
+workers do\n# USB/HDC 
+(visto no ui11: o `service 
+up /service/e1000` ficava 
+preso e o\n# 
+`run_with_timeout` acabava 
+por matar o que nao devia). 
+Depois do desktop o\n# 
+sistema esta calmo e o 
+mesmo comando responde em 
+menos de um segundo.\n#\n# 
+O que faz:\n#   1. escolhe 
+o primeiro driver ethernet 
+que responde ao PCI\n#   2. 
+escreve /etc/inet.conf com 
+esse driver\n#   3. inicia 
+inet uma vez (nao reinicia 
+servicos ja ativos)\n#   4. 
+pede endereco ao dhcpd e 
+publica o estado\n#   5. 
+sobe o ai_netd 
+(Master/Slave em TCP 8080) 
+quando ha rede\n#\n# Estado 
+em /var/run/girotron-net.sta
+tus; registo em /var/run/gir
+otron-net.log.\n\nnet_log=/v
+ar/run/girotron-net.log\nnet
+_status=/var/run/girotron-ne
+t.status\nnet_driver=\nnet_i
+p=\n# Eco no console serial 
+(2026-12-21): sem isto o 
+log da rede so\' existe 
+em\n# 
+/var/run/girotron-net.log 
+e, quando o script fica 
+preso ou falha, o 
+operador\n# ve\' apenas o 
+estado "A-LIGAR" no 
+icone/modal e nao tem onde 
+olhar. A escrita\n# e\' em 
+background e com tecto 
+(como o boot_status do 
+rc.local): um terminal\n# 
+sem leitor nunca pode 
+prender o netinit.\nnet_cons
+ole()\n{\n    # O canal de 
+eco do arranque e\' o 
+/dev/tty00 (serie) -- o 
+mesmo que o\n    # rc.local 
+usa em terminal_echo; o 
+/dev/console e\' o VGA e, 
+com o modo\n    # grafico 
+posto (o desktop), ninguem 
+o le.\n    [ -w /dev/tty00 
+] || return 0\n    ( printf 
+\'rede: %s\\n\' "$*" 
+>/dev/tty00 2>/dev/null ) 
+&\n}\n# 2026-12-23 (S45): 
+PROGRESSO VISIVEL.  O 
+operador via so\' "A-LIGAR" 
+durante\n# ~1 minuto sem 
+saber em que passo o 
+netinit estava (ou se 
+estava pendurado).\n# Cada 
+passo publica "A-LIGAR 
+<passo>" no /var/run/girotro
+n-net.status (o\n# desktop 
+classifica A-LIGAR* como 
+amarelo) e ecoa no serial.  
+O estado final\n# 
+(CONFIGURADO / SEM-IP / 
+...) continua a ser escrito 
+pelos passos seguintes.\nnet
+_progress()\n{\n    echo 
+"A-LIGAR $*" >"$net_status" 
+2>/dev/null\n    
+net_console "$*"\n}\n# 
+Configuracao vinda do modal 
+"CONFIGURAR INTERNET" (modo=
+dhcp|estatico).\nnet_cfg_fil
+e=/var/run/girotron-netcfg\n
+net_mode=dhcp\nnet_cfg_ip=\n
+net_cfg_mask=\nnet_cfg_gw=\n
+if [ -r "$net_cfg_file" ]; 
+then\n    net_mode=$(sed -n 
+\'s/^MODO=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_ip=$(sed -n 
+\'s/^IP=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_mask=$(sed -n 
+\'s/^MASCARA=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    
+net_cfg_gw=$(sed -n 
+\'s/^GATEWAY=//p\' 
+"$net_cfg_file" 2>/dev/null 
+| head -n 1)\n    [ -n 
+"$net_mode" ] || 
+net_mode=dhcp\nfi\n\nexec 
+>>"$net_log" 2>&1\n#\n# 
+POLITICA (2026-12-20): a 
+rede arranca SO\' A PEDIDO, 
+nunca na inicializacao.\n# 
+O unico caminho autorizado 
+e\' o desktop 
+(net_activate, que 
+define\n# 
+GIROTRON_NET_REQUEST=1) -- 
+o comando `inet`/`rede` no 
+console, o botao INET\n# do 
+modal de drivers e o 
+APLICAR do modal de 
+internet. O caminho de 
+teste sem\n# teclado (bloco 
+girotron_net_auto do 
+rc.local) tem de definir\n# 
+GIROTRON_NET_TEST=1 a\' 
+mao. Sem uma destas marcas, 
+uma chamada automatica\n# 
+(ex.: um 
+`girotron_net_auto=yes` 
+esquecido no arranque) e\' 
+recusada aqui.\nif [ "${GIRO
+TRON_NET_REQUEST:-0}" != 
+"1" ] && \\\n        [ 
+"${GIROTRON_NET_TEST:-0}" 
+!= "1" ]; then\n    echo 
+"rede: ativacao automatica 
+RECUSADA (a pedido: 
+inet/rede no console"\n    
+echo "rede: ou o botao INET 
+do modal de drivers)"\n    
+echo "DESATIVADA (a pedido: 
+inet/rede no console)" 
+>"$net_status" 
+2>/dev/null\n    exit 
+0\nfi\n# mkdir is atomic: 
+repeated clicks must not 
+run competing service 
+commands.\n#\n# 2026-12-23 
+(S45): LOCK OBSOLETO.  Um 
+netinit que morre a meio 
+(SIGKILL, ou\n# um 
+`service` que o tecto manda 
+matar) deixava o\n# 
+/var/run/girotron-net.lock 
+para tras e, a partir 
+dai\', TODOS os 
+`rede`/`inet`\n# respondiam 
+"ativacao ja em curso" -- o 
+operador repetia o comando 
+e o estado\n# ficava sempre 
+em "A-LIGAR".  O netinit 
+grava agora o seu PID em\n# 
+/var/run/girotron-net.pid: 
+se o lock existir e o PID 
+desse lock ja\' nao\n# 
+existir, o lock e\' 
+obsoleto e e\' removido 
+aqui.  Sem ficheiro de PID 
+(lock\n# de outra origem) 
+mantem-se o comportamento 
+conservador: nao se mexe.\nn
+et_lock=/var/run/girotron-ne
+t.lock\nnet_lock_pid=/var/ru
+n/girotron-net.pid\nif ! 
+mkdir "$net_lock" 
+2>/dev/null; then\n    
+lock_pid=$(cat 
+"$net_lock_pid" 
+2>/dev/null)\n    case 
+"$lock_pid" in 
+\'\'|*[!0-9]*) lock_pid= ;; 
+esac\n    if [ -n 
+"$lock_pid" ] && ! kill -0 
+"$lock_pid" 2>/dev/null; 
+then\n        echo "lock 
+obsoleto (pid $lock_pid 
+ja\' nao existe): removido; 
+a seguir"\n        rmdir 
+"$net_lock" 2>/dev/null\n   
+     if ! mkdir "$net_lock" 
+2>/dev/null; then\n         
+   echo "ativacao ja em 
+curso (lock novo); consulte 
+$net_log"\n            exit 
+1\n        fi\n    else\n   
+     echo "ativacao ja em 
+curso (ou lock pendente); 
+consulte $net_log"\n        
+exit 1\n    fi\nfi\necho 
+"$$" >"$net_lock_pid" 
+2>/dev/null\ntrap \'rmdir 
+"$net_lock" 2>/dev/null; rm 
+-f "$net_lock_pid" 
+2>/dev/null\' 0\ntrap 
+\'exit 1\' 1 2 15\necho "== 
+rede (pos-desktop): $(date) 
+=="\necho "A-LIGAR" 
+>"$net_status" 
+2>/dev/null\nnet_console "a 
+ligar (pedido explicito) - 
+log em /var/run/girotron-net
+.log"\n\n# Reject invalid 
+input even when the 
+configuration was not 
+written by the 
+UI.\nvalid_ip()\n{\n    
+echo "$1" | awk -F. \'\n    
+    NF != 4 { exit 1 }\n    
+    { for (i = 1; i <= 4; 
+i++)\n            if ($i !~ 
+/^[0-9]+$/ || length($i) > 
+3 || $i + 0 > 255)\n        
+        exit 1 }\n    
+\'\n}\ncase "$net_mode" 
+in\ndhcp) ;;\nestatico)\n   
+ if ! valid_ip 
+"$net_cfg_ip" ||\n          
+  ! valid_ip "${net_cfg_mask
+:-255.255.255.0}" ||\n      
+      { [ -n "$net_cfg_gw" 
+] && ! valid_ip 
+"$net_cfg_gw"; }; then\n    
+    echo "CONFIG-INVALIDA" 
+>"$net_status"\n        
+exit 1\n    fi\n    ;;\n*) 
+echo "CONFIG-INVALIDA 
+modo=$net_mode" 
+>"$net_status"; exit 1 
+;;\nesac\n\n# Finite wait 
+for service commands. The 
+timer is cancelled 
+immediately when\n# the 
+child ends, rather than 
+remaining alive to signal a 
+recycled PID.\n#\n# 
+2026-12-21 (S43): o `wait` 
+do shell ficava pendurado 
+para sempre quando o\n# 
+`service -c up` ficava 
+bloqueado no IPC do RS e o 
+SIGKILL nao o matava -- 
+era\n# o estado "A-LIGAR" 
+eterno que o operador via 
+(o netinit nunca chegava 
+a\n# escrever 
+CONFIGURADO/SEM-IP). Agora 
+o tecto e\' verificado no 
+proprio shell\n# com `kill 
+-0`: ao fim de `limit` 
+segundos o script SEGUE, 
+mesmo que o filho\n# nao 
+tenha morrido. `wait` so\' 
+e\' chamado quando o filho 
+ja\' nao existe.\n# 
+2026-12-21 (S43): o `wait` 
+do ash do MINIX NAO devolve 
+o status em `$?`\n# (medido 
+no ensaio: `wait "$pid"; 
+echo "status=$?"` imprime 
+`status=` vazio).\n# Com 
+`result=$?` o `return 
+"$result"` ficava com uma 
+string vazia, o ash\n# 
+respondia "Illegal number" 
+e o driver era dado como 
+falhado com exit=127 --\n# 
+TODOS os drivers falhavam e 
+o estado final era 
+PCI-INDISPONIVEL, mesmo com 
+a\n# placa e o driver 
+certos. O status passa a 
+ser escrito pelo proprio 
+filho num\n# ficheiro: `( 
+"$@" ; echo "$?" > ficheiro 
+) &`.\nbounded()\n{\n    
+limit=$1\n    shift\n    bou
+nded_status=/tmp/girotron-bo
+unded.$$\n    rm -f 
+"$bounded_status" 
+2>/dev/null\n    ( "$@"; 
+echo "$?" 
+>"$bounded_status" ) &\n    
+command_pid=$!\n    
+elapsed=0\n    while [ 
+"$elapsed" -lt "$limit" ]; 
+do\n        if [ -s 
+"$bounded_status" ]; then\n 
+           break\n        
+fi\n        sleep 1\n       
+ elapsed=$((elapsed + 1))\n 
+   done\n    result=\n    
+if [ -s "$bounded_status" 
+]; then\n        
+result=$(cat 
+"$bounded_status" 
+2>/dev/null)\n    fi\n    
+rm -f "$bounded_status" 
+2>/dev/null\n    case 
+"$result" in\n    
+\'\'|*[!0-9]*)\n        # 
+Tecto esgotado: o filho 
+ainda nao escreveu o 
+status. Mata-se e\n        
+# SEGUE-SE -- e\' o que 
+impede o estado "A-LIGAR" 
+eterno quando o\n        # 
+`service -c up` fica 
+bloqueado no IPC do RS.\n   
+     kill -TERM 
+"$command_pid" 2>/dev/null 
+|| true\n        kill -KILL 
+"$command_pid" 2>/dev/null 
+|| true\n        
+result=124\n        echo 
+"comando: $* tempo esgotado 
+(${limit}s); a seguir"\n    
+    ;;\n    *)\n        
+echo "comando: $* 
+exit=$result"\n        ;;\n 
+   esac\n    return 
+"$result"\n}\n\n# Sobe um 
+driver de rede e diz se 
+ficou ACTIVO.\n#\n# 
+2026-12-21 (S43): 0 e 16 
+(servico ja\' a correr) sao 
+sucesso; **215 NAO 
+e\'**.\n# "specified 
+endpoint is not alive" e\' 
+o codigo que o RS devolve 
+quando o\n# servico morreu 
+-- e\' exactamente o caso 
+de um driver que nao 
+encontrou a\n# placa. 
+Aceitar 215 como sucesso 
+fazia o script escolher o 
+rtl8169 num QEMU\n# com 
+e1000: o inet subia 
+apontado a um driver morto, 
+o `ifconfig` dava 244 e\n# 
+o estado final era SEM-IP 
+(o operador via o icone 
+amarelo para 
+sempre).\ntry_driver()\n{\n 
+   cand=$1\n    [ -x 
+"/service/$cand" ] || 
+return 1\n    # SEM 
+`-label`: o RS so\' aceita 
+labels que existam em 
+/etc/system.conf\n    # (ou 
+em /etc/system.conf.d/<label
+>). O label por omissao e\' 
+o nome do\n    # binario 
+(rtl8169), que existe em /et
+c/system.conf.d/rtl8169.\n  
+  # TECTO CURTO: 4 s por 
+driver -- um driver que nao 
+encontra a placa morre\n    
+# logo; o tecto so\' existe 
+para o caso de ficar 
+preso.\n    if bounded 4 
+/bin/service -c up 
+"/service/$cand" -args 
+instance=0 \\\n            
+>/dev/null 2>&1; then\n     
+   cand_exit=0\n    else\n  
+      cand_exit=$?\n    
+fi\n    echo "driver $cand: 
+exit=$cand_exit"\n    case 
+"$cand_exit" in\n    
+0|16)\n        # 2026-12-23 
+(S45): o 0/16 so\' quer 
+dizer que o servico 
+ANUNCIOU.\n        # Um 
+driver de rede do MINIX 
+anuncia-se sem tocar no 
+hardware -- quem\n        # 
+decide e\' o DL_CONF 
+(inet_apontar + 
+dl_conf_probe).  O\n        
+# /var/run/girotron-net.driv
+er so\' e\' escrito depois 
+de VALIDADO.\n        echo 
+"driver=$cand anunciou-se 
+(exit=$cand_exit)"\n        
+net_console "driver $cand 
+activo"\n        return 0\n 
+       ;;\n    esac\n    
+return 1\n}\n\n# 1. driver -
+----------------------------
+----------------------------
+------\n# /proc/pci: o 
+servico pci publica-o no 
+procfs. O rc de ARRANQUE 
+nao monta o\n# procfs de 
+proposito (mexer nos mounts 
+no boot quebra as particoes 
+do HD real).\n#\n# LENTIDAO 
+(2026-12-20): aqui 
+montava-se o procfs A 
+PEDIDO (service -c up\n# 
+/service/procfs + mount -t 
+procfs, duas tentativas, 
+com um `sleep 1` e um\n# 
+laco de espera do 
+inventario). No HP o mount 
+falha (215/`fs_106_29f`) 
+e\n# `service up` + `mount` 
+sao IPC no RS/VFS -- que no 
+MINIX sao servidores\n# 
+unicos: enquanto decorrem, 
+o rato (lido por 
+/dev/mousemux) fica lento e 
+a\n# montagem das particoes 
+do HD espera. O inventario 
+PCI NAO e\' necessario: 
+sem\n# /proc/pci os drivers 
+sao tentados directamente 
+(ver abaixo) e, se houver 
+um\n# inventario de uma 
+execucao anterior, ele e\' 
+reaproveitado.\nif [ ! -r 
+/proc/pci ] && [ ! -s /var/r
+un/girotron-net-pci.log ]; 
+then\n    # O pci NAO e\' 
+refrescado (`service 
+refresh pci` derrubava o 
+devmand/USB:\n    # o 
+devmand perdia /sys/events 
+e parava os drivers do USB, 
+deixando o\n    # teclado e 
+o rato instaveis -- causa 
+medida em 2026-12-18).\n    
+echo "ETAPA PCI: /proc/pci 
+ausente e sem inventario 
+anterior; pci NAO e\' 
+refrescado; sem montar 
+procfs (lentidao); 
+tentativa directa de 
+drivers"\nfi\nif [ -r 
+/proc/pci ]; then\n    # 
+Nunca mais de uma leitura e 
+com tecto curto: cada `cat` 
+e\' I/O no VFS.\n    
+bounded 5 cat /proc/pci >/va
+r/run/girotron-net-pci.log 
+2>&1 || :\nfi\n\n# 
+2026-12-23 (S45): ESCOLHA 
+DO DRIVER COM PROVA DE 
+DL_CONF.\n#\n# O que estava 
+mal: sem /proc/pci (o 
+procfs nao e\' montado 
+nesta imagem) o\n# netinit 
+tentava os drivers pela 
+lista cega, comecando pelo 
+rtl8169.  Mas um\n# driver 
+de rede do MINIX ANUNCIA-SE 
+antes de tocar no hardware 
+-- o\n# `service -c up` 
+devolve 0 mesmo numa placa 
+que nao existe (o driver 
+fica em\n# 
+netdriver_receive a\' 
+espera do DL_CONF do inet). 
+ O netinit aceitava esse 
+0\n# como "driver 
+activo":\n#   - num QEMU 
+com e1000 escolhia o 
+rtl8169 (errado);\n#   - o 
+inet ficava preso no 
+DL_CONF e o `ifconfig -I 
+/dev/ip0` bloqueava no\n#   
+  ioctl;\n#   - o estado 
+acabava em `SEM-IP 
+driver=rtl8169` ao fim de 
+~1 minuto; e,\n#     nesse 
+intervalo, o operador que 
+repetia `rede`/`inet` via o 
+lock a\n#     ignorar os 
+pedidos e o estado sempre 
+em "A-LIGAR".\n#\n# Agora 
+cada candidato so\' fica 
+escolhido se o DL_CONF 
+FECHAR: com o inet\n# 
+apontado ao driver, o 
+`ifconfig -I /dev/ip0` tem 
+de TERMINAR em <= 4 s\n# 
+(dl_conf_probe); se ficar 
+preso no ioctl, o driver 
+nao corresponde a placa 
+e\n# derruba-se (inet + 
+driver) para passar ao 
+candidato seguinte.\n\n# 
+Aponta o inet a um driver: 
+escreve o /etc/inet.conf, 
+derruba o inet se\n# estava 
+de uma tentativa anterior e 
+sobe-o de novo.  O inet le 
+o\n# /etc/inet.conf no 
+arranque, logo a troca de 
+driver exige derrubar + 
+subir.\ninet_apontar()\n{\n 
+   inet_drv=$1\n    printf 
+\'eth0 %s 0 { default; 
+};\\n\' "$inet_drv" 
+>/etc/inet.conf\n    echo 
+"inet.conf: $(cat 
+/etc/inet.conf 
+2>/dev/null)"\n    if [ -f /
+var/run/girotron-inet.starte
+d ]; then\n        bounded 
+2 /bin/service down inet 
+>/dev/null 2>&1 || :\n      
+  rm -f /var/run/girotron-in
+et.started 2>/dev/null\n    
+fi\n    # TECTO CURTO 
+(2026-12-20): 8 s (era 15) 
+para o rato nao ficar preso 
+no VFS.\n    if ! bounded 8 
+/bin/service -c up 
+/service/inet -dev /dev/ip; 
+then\n        echo 
+"INET-FALHOU: o inet nao 
+subiu com $inet_drv"\n      
+  return 1\n    fi\n    : >/
+var/run/girotron-inet.starte
+d\n    echo "inet ativo com 
+$inet_drv"\n    return 
+0\n}\n\n# A prova do 
+driver: com o inet apontado 
+a ele, o ifconfig -I 
+/dev/ip0 TEM de\n# 
+terminar.  Se ficar preso 
+no ioctl (o inet a\' espera 
+do DL_CONF de um driver\n# 
+que nao tem placa), o 
+driver nao serve.\ndl_conf_p
+robe()\n{\n    rm -f 
+/tmp/girotron-drvprobe.log 
+2>/dev/null\n    
+/usr/bin/ifconfig -I 
+/dev/ip0 
+>/tmp/girotron-drvprobe.log 
+2>&1 &\n    probe_pid=$!\n  
+  probe_i=0\n    while [ 
+"$probe_i" -lt 4 ]; do\n    
+    if ! kill -0 
+"$probe_pid" 2>/dev/null; 
+then\n            break\n   
+     fi\n        sleep 1\n  
+      probe_i=$((probe_i + 
+1))\n    done\n    if kill 
+-0 "$probe_pid" 
+2>/dev/null; then\n        
+kill -KILL "$probe_pid" 
+2>/dev/null\n        echo 
+"DL_CONF: ifconfig ficou 
+preso no ioctl (driver sem 
+placa?)"\n        return 
+1\n    fi\n    echo 
+"DL_CONF: ifconfig 
+respondeu ($(head -n 1 
+/tmp/girotron-drvprobe.log 
+2>/dev/null))"\n    return 
+0\n}\n\n# Derruba o que 
+ficou de uma tentativa 
+falhada (o inet primeiro: o 
+driver nao\n# pode sair com 
+o inet pendurado no DL_CONF)
+.\nderrubar_driver()\n{\n   
+ net_driver=\n    rm -f /var
+/run/girotron-net.driver 
+2>/dev/null\n    rm -f /var/
+run/girotron-inet.started 
+2>/dev/null\n    bounded 2 
+/bin/service down inet 
+>/dev/null 2>&1 || :\n    
+bounded 2 /bin/service down 
+"$1" >/dev/null 2>&1 || 
+:\n}\n\ndrv=\nif [ -r /var/r
+un/girotron-net.driver ]; 
+then\n    drv=$(cat /var/run
+/girotron-net.driver 
+2>/dev/null)\n    case 
+"$drv" in\n    e1000|virtio_
+net|rtl8169|rtl8139) ;;\n   
+ *) drv= ;;\n    
+esac\nfi\n# Inventario PCI 
+(quando existe): casa pelo 
+ID do dispositivo 
+(vendor:device)\n# onde ele 
+estiver na linha.  O procfs 
+imprime o ID em MAIUSCULAS 
+e o\n# 
+/etc/girotron-net-pci em 
+minusculas -- por isso 
+`grep -qi` (com `grep -q` 
+o\n# 10ec:8168 nunca casava 
+com o 10EC:8168 e o 
+resultado era SEM-DRIVER em 
+todas\n# as maquinas, com a 
+placa presente; 
+2026-12-09).\nif [ -s /var/r
+un/girotron-net-pci.log ]; 
+then\n    inv=\n    while 
+read -r pci_id pci_driver; 
+do\n        [ -n "$pci_id" 
+] || continue\n        [ -n 
+"$pci_driver" ] || 
+continue\n        if grep 
+-qi "$pci_id" /var/run/girot
+ron-net-pci.log 
+2>/dev/null; then\n         
+   inv=$pci_driver\n        
+    break\n        fi\n    
+done 
+</etc/girotron-net-pci\n    
+[ -n "$inv" ] && 
+drv=$inv\nfi\nif [ -n 
+"$drv" ] && [ ! -x 
+"/service/$drv" ]; then\n   
+ echo "aviso: /service/$drv 
+nao existe; a ignorar o 
+candidato conhecido"\n    
+drv=\nfi\n\nnet_driver=\n# 
+1a. o candidato conhecido 
+(lembrado da ultima vez ou 
+do inventario PCI).\nif [ 
+-n "$drv" ]; then\n    
+net_progress "driver 
+$drv"\n    echo "a testar 
+/service/$drv"\n    if 
+try_driver "$drv" && 
+inet_apontar "$drv" && 
+dl_conf_probe; then\n       
+ net_driver=$drv\n    
+else\n        echo 
+"DRIVER-FALHOU driver=$drv 
+(DL_CONF nao fechou)"\n     
+   net_progress "driver 
+$drv falhou"\n        
+derrubar_driver "$drv"\n    
+fi\nfi\n# 1b. lista cega: 
+sem inventario PCI (procfs 
+indisponivel), ou depois de 
+o\n# candidato conhecido 
+falhar.  A ordem mantem-se 
+(o Realtek do HP em 
+primeiro).\nif [ -z 
+"$net_driver" ]; then\n    
+i=0\n    for cand in 
+rtl8169 e1000 rtl8139 
+virtio_net; do\n        
+i=$((i + 1))\n        [ 
+"$cand" = "$drv" ] && 
+continue\n        [ -x 
+"/service/$cand" ] || 
+continue\n        
+net_progress "driver $cand 
+($i/4)"\n        echo "a 
+testar /service/$cand"\n    
+    if try_driver "$cand" 
+&& inet_apontar "$cand" && 
+dl_conf_probe; then\n       
+     net_driver=$cand\n     
+       break\n        fi\n  
+      echo "DRIVER-FALHOU 
+driver=$cand (DL_CONF nao 
+fechou)"\n        
+derrubar_driver "$cand"\n   
+ done\nfi\nif [ -z 
+"$net_driver" ]; then\n    
+# Nao basta dizer "sem 
+driver": o inventario bruto 
+do /proc/pci fica\n    # 
+guardado e uma copia curta 
+vai para o ficheiro que a 
+sonda mostra.\n    echo 
+"SEM-DRIVER: nenhum driver 
+ethernet passou o 
+DL_CONF"\n    head -10 /var/
+run/girotron-net-pci.log >/v
+ar/run/girotron-net-devices.
+log \\\n        2>/dev/null 
+|| :\n    if [ -s /var/run/g
+irotron-net-devices.log ]; 
+then\n        echo 
+"SEM-DRIVER: o /proc/pci 
+diz isto (inventario 
+completo em /var/run/girotro
+n-net-pci.log):"\n        
+cat /var/run/girotron-net-de
+vices.log\n    else\n       
+ echo "SEM-DRIVER: sem 
+inventario PCI (procfs nao 
+montado); a lista cega nao 
+validou nenhum driver"\n    
+fi\n    echo "SEM-DRIVER 
+(ver /var/run/girotron-net-p
+ci.log)" >"$net_status"\n   
+ net_console "SEM-DRIVER: 
+nenhum driver validou o 
+DL_CONF"\n    exit 
+1\nfi\necho "$net_driver" >/
+var/run/girotron-net.driver\
+necho "driver=$net_driver 
+VALIDADO (DL_CONF 
+ok)"\nnet_console "driver 
+$net_driver activo"\n\n# 4. 
+endereco -------------------
+----------------------------
+--------------\nif [ 
+"$net_mode" = "estatico" ] 
+&& [ -n "$net_cfg_ip" ]; 
+then\n    if [ -r 
+/var/run/girotron-dhcp.pid 
+]; then\n        
+dhcp_pid=$(cat /var/run/giro
+tron-dhcp.pid)\n        
+case "$dhcp_pid" in\n       
+ \'\'|*[!0-9]*) ;;\n        
+*) kill "$dhcp_pid" 
+2>/dev/null || true ;;\n    
+    esac\n        rm -f /var
+/run/girotron-dhcp.pid\n    
+fi\n    # IP estatico 
+escolhido no modal 
+CONFIGURAR INTERNET 
+(CTRL+ALT+N).\n    echo 
+"modo estatico: 
+ip=$net_cfg_ip mascara=${net
+_cfg_mask:-255.255.255.0} 
+gw=${net_cfg_gw:-sem}"\n    
+if bounded 8 ifconfig -I 
+/dev/ip0 -h "$net_cfg_ip" 
+-n "${net_cfg_mask:-255.255.
+255.0}"; then\n        
+net_ip=$net_cfg_ip\n        
+echo "ifconfig: address 
+$net_ip"\n        if [ -n 
+"$net_cfg_gw" ]; then\n     
+       if bounded 8 
+add_route -g "$net_cfg_gw"; 
+then\n                echo 
+"gateway por omissao: 
+$net_cfg_gw"\n            
+else\n                echo 
+"aviso: add_route 
+($net_cfg_gw) falhou"\n     
+           echo "SEM-ROTA 
+driver=$net_driver 
+ip=$net_ip gw=$net_cfg_gw" 
+>"$net_status"\n            
+    exit 1\n            
+fi\n        fi\n    else\n  
+      echo "aviso: ifconfig 
+(ip estatico $net_cfg_ip) 
+falhou"\n    fi\nelse\n    
+# DHCP: o ifconfig do MINIX 
+escreve "address <ip>" (nao 
+"inet <ip>").\n    # Espera 
+ate ~15 s pelo endereco (o 
+DHCP pode demorar).\n    
+dhcp_pid=\n    if [ -r 
+/var/run/girotron-dhcp.pid 
+]; then\n        
+dhcp_pid=$(cat /var/run/giro
+tron-dhcp.pid)\n    fi\n    
+case "$dhcp_pid" in 
+\'\'|*[!0-9]*) dhcp_pid= ;; 
+esac\n    if [ -z 
+"$dhcp_pid" ] || ! kill -0 
+"$dhcp_pid" 2>/dev/null; 
+then\n        dhcpd &\n     
+   dhcp_pid=$!\n        
+echo "$dhcp_pid" >/var/run/g
+irotron-dhcp.pid\n        
+echo "dhcpd lancado (pid 
+$dhcp_pid)"\n    fi\n    
+net_ip=\n    net_progress 
+"dhcp"\n    tries=0\n    # 
+2026-12-21 (S43): 8 
+tentativas com tecto de 2 s 
+(era 15 x 3 s). Quando o\n  
+  # driver nao corresponde 
+a\' placa o `ifconfig -I 
+/dev/ip0` fica preso no\n   
+ # ioctl (o inet espera 
+pelo DL_CONF de um driver 
+que morreu): 15 x 3 s\n    
+# seguravam o VFS quase um 
+minuto e o estado ficava em 
+"A-LIGAR" -- era a\n    # 
+queixa do operador ("o 
+drive fica em estado de 
+ativacao"). Agora o laco\n  
+  # termina em ~16 s e 
+publica SEM-IP, que e\' o 
+que a sonda/modal 
+mostram.\n    while [ 
+"$tries" -lt 8 ]; do\n      
+  # 2026-12-21 (S43): o 
+`ifconfig` corre em SEGUNDO 
+PLANO e o script\n        # 
+espera 2 s. Quando o driver 
+nao corresponde a\' placa, 
+o ioctl em\n        # 
+/dev/ip0 fica preso (o inet 
+espera pelo DL_CONF de um 
+driver que\n        # 
+morreu): um `ifconfig` 
+sincrono -- mesmo com 
+`bounded` -- prendia o\n    
+    # netinit no estado 
+"A-LIGAR" para sempre. Aqui 
+o script segue sempre.\n    
+    ifconfig -I /dev/ip0 >/v
+ar/run/girotron-ifconfig.log
+ 2>&1 &\n        
+ifconfig_pid=$!\n        
+sleep 2\n        kill -KILL 
+"$ifconfig_pid" 2>/dev/null 
+|| true\n        
+net_ip=$(sed -n 
+\'s/.*address \\([0-9][0-9.]
+*\\).*/\\1/p\' \\\n         
+   /var/run/girotron-ifconfi
+g.log 2>/dev/null | head -n 
+1)\n        case "$net_ip" 
+in\n        \'\'|0.0.0.0|127
+.*|255.255.255.255) net_ip= 
+;;\n        *) break ;;\n   
+     esac\n        
+tries=$((tries + 1))\n    
+done\nfi\nifconfig -a >/var/
+run/girotron-ifconfig.log 
+2>&1 &\nifconfig_all_pid=$!\
+nsleep 2\nkill -KILL 
+"$ifconfig_all_pid" 
+2>/dev/null || true\nif [ 
+-z "$net_ip" ]; then\n    
+echo "SEM-IP 
+driver=$net_driver 
+modo=$net_mode" 
+>"$net_status"\n    echo 
+"sem endereco utilizavel; 
+nao anunciar rede ativa"\n  
+  net_console "SEM-IP 
+driver=$net_driver 
+modo=$net_mode (sem 
+endereco)"\n    # 
+2026-12-21 (S43): o inet 
+ficou preso no ioctl (o 
+driver nao corresponde\n    
+# a\' placa) e o marcador 
+`girotron-inet.started` 
+impedia um pedido\n    # 
+seguinte de voltar a subir 
+o inet -- o operador 
+repetia `inet` e nada\n    
+# mudava. Limpa-se o 
+marcador e derrubam-se os 
+servicos, para o proximo\n  
+  # pedido comecar do 
+zero.\n    rm -f /var/run/gi
+rotron-inet.started 
+2>/dev/null\n    bounded 2 
+/bin/service down inet 
+>/dev/null 2>&1 || :\n    
+bounded 2 /bin/service down 
+"$net_driver" >/dev/null 
+2>&1 || :\n    exit 
+1\nfi\necho "CONFIGURADO 
+driver=$net_driver 
+ip=$net_ip 
+internet=nao-verificada" 
+>"$net_status"\nnet_console 
+"ip=$net_ip 
+driver=$net_driver; a 
+verificar a internet"\n\n# 
+4b. Prova de conectividade -
+----------------------------
+--------------------\n# Um 
+endereco local nao prova 
+acesso a Internet. Faz-se 
+um ping curto ao\n# router 
+(gateway) e, se ele 
+responder, ao 8.8.8.8. E 
+isto que distingue\n# "tem 
+endereco" de "conecta" -- 
+era a queixa "nao consegue c
+onectar".\nping_ok=nao\ngw=\
+nif [ -r /var/run/girotron-i
+fconfig.log ]; then\n    
+gw=$(sed -n \'s/.*gateway \\
+([0-9][0-9.]*\\).*/\\1/p\' 
+\\\n        /var/run/girotro
+n-ifconfig.log 2>/dev/null 
+| head -n 1)\nfi\nif [ -z 
+"$gw" ]; then\n    # O 
+dhcpd do MINIX deixa a rota 
+por omissao na tabela: o 
+`netstat -rn`\n    # 
+mostra-a. Sem gateway 
+conhecido tenta-se so o 
+endereco publico.\n    
+gw=$(bounded 4 netstat -rn 
+2>/dev/null |\n        sed 
+-n \'s/^default[ \t]*\\([0-9
+][0-9.]*\\).*/\\1/p\' | 
+head -n 1)\nfi\nif [ -n 
+"$gw" ]; then\n    if 
+bounded 6 ping -c 1 "$gw" 
+>/var/run/girotron-ping.log 
+2>&1; then\n        
+ping_ok=gw\n    fi\nfi\nif 
+[ "$ping_ok" != "nao" ] 
+&&\n        bounded 6 ping 
+-c 1 8.8.8.8 
+>/var/run/girotron-ping.log 
+2>&1; then\n    
+ping_ok=internet\nfi\necho 
+"conectividade: $ping_ok (gw
+=${gw:-desconhecido})"\necho
+ "CONFIGURADO 
+driver=$net_driver 
+ip=$net_ip 
+internet=$ping_ok" 
+>"$net_status"\nnet_console 
+"CONFIGURADO ip=$net_ip 
+internet=$ping_ok"\n\n# 5. 
+ai_netd (Master/Slave em 
+TCP puro, 8080) ------------
+-----------------\n# Um 
+endereco local nao prova 
+acesso a Internet nem 
+disponibilidade de 
+sockets.\nif [ -z "$net_ip" 
+]; then\n    echo "ai_netd: 
+sem IP (modo=$net_mode); 
+nao arranca -- configure a 
+rede"\nelif [ -x 
+/service/ai_netd ] && [ ! 
+-f /var/run/girotron-ai-netd
+.pid ]; then\n    
+role=$(/bin/sysenv 
+girotron_ai_role 
+2>/dev/null) || role=\n    
+[ -n "$role" ] || 
+role=off\n    
+port=$(/bin/sysenv 
+girotron_ai_port 
+2>/dev/null) || port=\n    
+[ -n "$port" ] || 
+port=8080\n    case "$role" 
+in\n    master|slave|off) 
+;;\n    *)\n        echo 
+"ai_netd: papel invalido 
+\'$role\'; nao arranca"\n   
+     role=off\n        ;;\n 
+   esac\n    if [ "$role" 
+!= off ]; then\n        
+/service/ai_netd --role 
+"$role" --port "$port" \\\n 
+           --nodes 2 
+--rounds 200 >>/var/run/giro
+tron-ai-netd.log 2>&1 &\n   
+     echo "$!" >/var/run/gir
+otron-ai-netd.pid\n        
+echo "ai_netd lancado 
+(papel=$role porta=$port 
+pid=$!)"\n    fi\nfi\necho 
+"estado: $(cat 
+"$net_status" 
+2>/dev/null)"\nexit 0'
+
+----------------------------
+----------------------------
+--------------
+Ran 38 tests in 21.671s
+
+FAILED (failures=4)
+replace_girotron_ramroot: enabled girotron_usb_experimental=yes on the default entry
+replace_girotron_ramroot: boot config record updated to 1103 bytes
+replace_girotron_ramroot: mod06_memory preserved
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: kernel replaced at ISO LBA 18 (19 bytes)
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: PM boot module replaced at ISO LBA 19 (17 bytes)
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: module MOD07_TTY replaced at ISO LBA 23 (18 bytes)
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: module MOD05_VFS replaced at ISO LBA 25 (18 bytes)
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: mod06_memory preserved
+replace_girotron_ramroot: kernel replaced at ISO LBA 18 (10 bytes)
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: enabled girotron_usb_experimental=yes on the default entry
+replace_girotron_ramroot: boot config record updated to 1103 bytes
+replace_girotron_ramroot: kernel replaced at ISO LBA 52 (10240 bytes)
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: VM boot module replaced at ISO LBA 32 (4096 bytes)
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: BIOS boot monitor replaced at ISO LBA 24 (11 bytes)
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: enabled girotron_usb_experimental=yes on the default entry
+replace_girotron_ramroot: boot config record updated to 1103 bytes
+replace_girotron_ramroot: PM boot module replaced at ISO LBA 19 (21 bytes)
+replace_girotron_ramroot: BOOT.CFG preserved; partition geometry updated
+replace_girotron_ramroot: enabled girotron_usb_experimental=yes on the default entry
+replace_girotron_ramroot: boot config record updated to 1103 bytes

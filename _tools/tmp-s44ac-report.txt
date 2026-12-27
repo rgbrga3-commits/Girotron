@@ -1,0 +1,84 @@
+== 1. wrapper nbmake-i386 ==
+#! /usr/bin/sh
+# Set proper variables to allow easy "make" building of a NetBSD subtree.
+# Generated from:  $NetBSD: build.sh,v 1.273 2013/08/30 10:29:06 pooka Exp $
+# with these arguments: -U -m i386 -O /root/obj.i386 -T /root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64 -u -V MKGCC=yes -V MKLLVM=no -V MKLIBCXX=no -V MKLIBSTDCXX=yes -V MKATF=no -V MKKYUA=no distribution
+#
+
+# LSC We are cross compiling, so do not install to root!
+BSHELL='/usr/bin/sh'; export BSHELL
+BUILDSEED='MINIX-3.3.0'; export BUILDSEED
+CONFIG_SHELL='/usr/bin/sh'; export CONFIG_SHELL
+DESTDIR='/root/minix-src/obj/destdir.i386'; export DESTDIR
+HOST_SH='/usr/bin/sh'; export HOST_SH
+LC_ALL='C'; export LC_ALL
+MACHINE='i386'; export MACHINE
+MACHINE_ARCH='i386'; export MACHINE_ARCH
+MAKEFLAGS='-de -m /root/minix-nonpae-fix-ps2/share/mk MKOBJDIRS=yes'; export MAKEFLAGS
+MAKEOBJDIR='${.CURDIR:C,^/root/minix-nonpae-fix-ps2,/root/obj.i386-nonpae,}'; export MAKEOBJDIR
+MAKEWRAPPERMACHINE=i386; export MAKEWRAPPERMACHINE
+MKARZERO='yes'; export MKARZERO
+MKATF='no'; export MKATF
+MKGCC='yes'; export MKGCC
+MKINSTALLBOOT=no; export MKINSTALLBOOT
+MKKYUA='no'; export MKKYUA
+MKLIBCXX='no'; export MKLIBCXX
+MKLIBSTDCXX='yes'; export MKLIBSTDCXX
+MKLLVM='no'; export MKLLVM
+MKUNPRIVED='yes'; export MKUNPRIVED
+MKUPDATE='yes'; export MKUPDATE
+NETBSDSRCDIR='/root/minix-nonpae-fix-ps2'; export NETBSDSRCDIR
+RELEASEDIR='/root/obj.i386-nonpae/releasedir'; export RELEASEDIR
+TOOLDIR='/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64'; export TOOLDIR
+USETOOLS=yes; export USETOOLS
+unset INFODIR
+unset LESSCHARSET
+unset MAKEOBJDIRPREFIX
+unset TERMINFO
+
+exec "${TOOLDIR}/bin/nbmake" ${1+"$@"}
+== 2. topo do obj.i386-nonpae ==
+bin
+common
+distrib
+docs
+etc
+external
+games
+girotron-ps2-candidate.img
+gnu
+include
+lib
+libexec
+minix
+nbmake-i386
+nbmake-i386-girotron
+releasetools
+sbin
+share
+sys
+tests
+tools
+usr.bin
+usr.sbin
+== 3. destdir do nonpae? ==
+ls: cannot access '/root/obj.i386-nonpae/destdir*': No such file or directory
+ls: cannot access '/root/obj.i386-nonpae/destdir*/usr/lib/libsys.a': No such file or directory
+== 4. libsys.a do destdir do minix-src ==
+-rw-r--r-- 1 root root 188268 Dec  5 17:47 /root/minix-src/obj/destdir.i386/usr/lib/libsys.a
+00000000 <tsc_calibrate>:
+   0:	55                   	push   %ebp
+   1:	89 e5                	mov    %esp,%ebp
+   3:	83 ec 38             	sub    $0x38,%esp
+   6:	e8 fc ff ff ff       	call   7 <tsc_calibrate+0x7>
+   b:	a3 08 00 00 00       	mov    %eax,0x8
+  10:	c7 44 24 10 00 00 00 	movl   $0x0,0x10(%esp)
+  17:	00 
+  18:	c7 44 24 0c 00 00 00 	movl   $0x0,0xc(%esp)
+  1f:	00 
+== 5. build.sh / Makefile.inc do obj.i386-nonpae ==
+grep: /root/obj.i386-nonpae/Makefile.inc: No such file or directory
+grep: /root/obj.i386-nonpae/build.sh: No such file or directory
+== 6. sysroot no log do e1000 ==
+#      link  e1000/e1000
+/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc    --sysroot=/root/minix-src/obj/destdir.i386 -L /root/minix-src/obj/destdir.i386/usr/lib   -static  -o e1000  e1000.o  -nodefaultlibs -lnetdriver -lsys -ltimers -lsys -lminc    

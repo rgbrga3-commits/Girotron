@@ -1,0 +1,37 @@
+#! /usr/bin/sh
+# S57 (2026-12-25): wrapper para construir COMANDOS (ex.: commands/girotron) da
+# arvore /root/minix-src com o objdir /root/obj.i386 -- a linhagem que produziu
+# o /usr/bin/girotron da imagem (md5 b168beb954235ddb651a6463b6d28a58, 770788 B,
+# 22-12 21:37).  NAO usar para drivers/servicos: esses sao da arvore
+# /root/minix-nonpae-fix-ps2 com /root/obj.i386-nonpae (regra dura).
+BSHELL='/usr/bin/sh'; export BSHELL
+BUILDSEED='MINIX-3.3.0'; export BUILDSEED
+CONFIG_SHELL='/usr/bin/sh'; export CONFIG_SHELL
+DESTDIR='/root/obj.i386/destdir.i386'; export DESTDIR
+HOST_SH='/usr/bin/sh'; export HOST_SH
+LC_ALL='C'; export LC_ALL
+MACHINE='i386'; export MACHINE
+MACHINE_ARCH='i386'; export MACHINE_ARCH
+MAKEFLAGS='-de -m /root/minix-src/share/mk MKOBJDIRS=yes'; export MAKEFLAGS
+MAKEOBJDIR='${.CURDIR:C,^/root/minix-src,/root/obj.i386,}'; export MAKEOBJDIR
+MAKEWRAPPERMACHINE=i386; export MAKEWRAPPERMACHINE
+MKARZERO='yes'; export MKARZERO
+MKATF='no'; export MKATF
+MKGCC='yes'; export MKGCC
+MKINSTALLBOOT=no; export MKINSTALLBOOT
+MKKYUA='no'; export MKKYUA
+MKLIBCXX='no'; export MKLIBCXX
+MKLIBSTDCXX='yes'; export MKLIBSTDCXX
+MKLLVM='no'; export MKLLVM
+MKUNPRIVED='yes'; export MKUNPRIVED
+MKUPDATE='yes'; export MKUPDATE
+NETBSDSRCDIR='/root/minix-src'; export NETBSDSRCDIR
+RELEASEDIR='/root/obj.i386/releasedir'; export RELEASEDIR
+TOOLDIR='/root/obj.i386/tooldir.Linux-4.4.0-19041-Microsoft-x86_64'; export TOOLDIR
+USETOOLS=yes; export USETOOLS
+unset INFODIR
+unset LESSCHARSET
+unset MAKEOBJDIRPREFIX
+unset TERMINFO
+
+exec "${TOOLDIR}/bin/nbmake" ${1+"$@"}

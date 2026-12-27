@@ -1,0 +1,50 @@
+diff --git a/minix/servers/rs/request.c b/minix/servers/rs/request.c
+--- a/minix/servers/rs/request.c
++++ b/minix/servers/rs/request.c
+@@ -9,7 +9,7 @@
+ 
+ static int check_request(struct rs_start *rs_start);
+ 
+-static void rs_up_debugcon(const char *stage, int result)
++void rs_up_debugcon(const char *stage, int result)
+ {
+   char line[64];
+   int length, i, r;
+diff --git a/minix/servers/rs/proto.h b/minix/servers/rs/proto.h
+--- a/minix/servers/rs/proto.h
++++ b/minix/servers/rs/proto.h
+@@ -11,6 +11,7 @@
+ int main(void);
+ 
+ /* request.c */
++void rs_up_debugcon(const char *stage, int result);
+ int do_up(message *m);
+ int do_down(message *m);
+ int do_refresh(message *m);
+diff --git a/minix/servers/rs/manager.c b/minix/servers/rs/manager.c
+--- a/minix/servers/rs/manager.c
++++ b/minix/servers/rs/manager.c
+@@ -798,6 +798,7 @@
+ 
+   /* Create and make active. */
+   r = create_service(rp);
++  rs_up_debugcon("create_service", r);
+   if(r != OK) {
+       return r;
+   }
+@@ -805,6 +806,7 @@
+ 
+   /* Publish service properties. */
+   r = publish_service(rp);
++  rs_up_debugcon("publish_service", r);
+   if (r != OK) {
+       return r;
+   }
+@@ -812,6 +814,7 @@
+   /* Run. */
+   init_type = SEF_INIT_FRESH;
+   r = run_service(rp, init_type);
++  rs_up_debugcon("run_service", r);
+   if(r != OK) {
+       return r;
+   }

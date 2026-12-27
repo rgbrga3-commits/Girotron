@@ -1,0 +1,10 @@
+diff --git a/minix/kernel/arch/i386/memory.c b/minix/kernel/arch/i386/memory.c
+--- a/minix/kernel/arch/i386/memory.c
++++ b/minix/kernel/arch/i386/memory.c
+@@ -116,6 +116,7 @@ static vir_bytes createpde(
+ 	 * visible.
+ 	 */
++	if(!get_cpulocal_var(ptproc)->p_seg.p_cr3_v) printf("PAEDEBUG ptproc=%d cr3=%lx\n", get_cpulocal_var(ptproc)->p_nr, (unsigned long)get_cpulocal_var(ptproc)->p_seg.p_cr3);
+ 	assert(get_cpulocal_var(ptproc)->p_seg.p_cr3_v);
+ 	if(i386_pae_read(
+ 		&get_cpulocal_var(ptproc)->p_seg.p_cr3_v[pde]) != pdeval) {

@@ -1,0 +1,74 @@
+diff --git a/minix/drivers/usb/usbd/base/usbd.c b/minix/drivers/usb/usbd/base/usbd.c
+--- a/minix/drivers/usb/usbd/base/usbd.c
++++ b/minix/drivers/usb/usbd/base/usbd.c
+@@ -32,7 +32,7 @@
+ extern void ddekit_minix_wait_exit(void);	/* dde.c */
+ extern void ddekit_shutdown(void);		/* dde.c */
+ 
+-static void
++void
+ usbd_trace(const char *stage)
+ {
+ 	static const char prefix[] = "USBD-TRACE: ";
+diff --git a/minix/drivers/usb/usbd/include/usbd/usbd_common.h b/minix/drivers/usb/usbd/include/usbd/usbd_common.h
+--- a/minix/drivers/usb/usbd/include/usbd/usbd_common.h
++++ b/minix/drivers/usb/usbd/include/usbd/usbd_common.h
+@@ -19,6 +19,8 @@
+ /* This allows us to analyze thread context in
+  * consecutive function calls (DEBUG_DUMP) */
+ #include <ddekit/thread.h>
++
++void usbd_trace(const char *stage);
+ 
+ /* Represents current thread's name string */
+ #define HCD_THREAD_NAME ddekit_thread_get_name(ddekit_thread_myself())
+diff --git a/minix/drivers/usb/usbd/hcd/hcd_ddekit.c b/minix/drivers/usb/usbd/hcd/hcd_ddekit.c
+--- a/minix/drivers/usb/usbd/hcd/hcd_ddekit.c
++++ b/minix/drivers/usb/usbd/hcd/hcd_ddekit.c
+@@ -253,6 +253,7 @@
+ 	completion_cb	= drv->completion;
+ 	connect_cb	= drv->connect;
+ 	disconnect_cb	= drv->disconnect;
++	usbd_trace("DDEKit USB callbacks registered");
+ 
+ 	*_m		= malloc;
+ 	*_f		= free;
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -197,6 +197,7 @@
+ 
+ 	int port_connected[XHCI_MAX_PORTS];
+ 	int port_supported[XHCI_MAX_PORTS];
++	int port_scan_active_reported;
+ 	unsigned int claimed_port;
+ 	unsigned int active_port;
+ 	unsigned int active_slot;
+@@ -1114,13 +1115,16 @@
+ 	if (status & XHCI_PORT_CCS) {
+ 		if (controller->port_connected[index])
+ 			return;
++		usbd_trace("xHCI root port connected");
+ 		controller->port_connected[index] = 1;
+ 		speed_id = (status & XHCI_PORT_SPEED_MASK) >> 10;
+ 		if (speed_id < 1 || speed_id > 3) {
++			usbd_trace("xHCI root port speed unsupported");
+ 			USB_MSG("xHCI: root port %u connected at unsupported "
+ 				"speed ID %u", port, speed_id);
+ 			return;
+ 		}
++		usbd_trace("xHCI root port speed supported");
+ 		if (controller->claimed_port != 0) {
+ 			USB_MSG("xHCI: additional root port %u is not supported",
+ 				port);
+@@ -1250,6 +1254,10 @@
+ 	while (!controller->stopping) {
+ 		xhci_process_events(controller);
+ 		if (connect_cb != NULL) {
++			if (!controller->port_scan_active_reported) {
++				usbd_trace("xHCI root-port scan active");
++				controller->port_scan_active_reported = 1;
++			}
+ 			for (port = 1; port <= controller->max_ports; port++)
+ 				xhci_scan_port(controller, port);
+ 		}

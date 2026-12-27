@@ -1,0 +1,9 @@
+diff --git a/minix/drivers/bus/pci/Makefile b/minix/drivers/bus/pci/Makefile
+--- a/minix/drivers/bus/pci/Makefile
++++ b/minix/drivers/bus/pci/Makefile
+@@ -5,4 +5,4 @@
+ DPADD+=	${LIBSYS} ${LIBTIMERS}
+-LDADD+=	-lsys -ltimers
++LDADD+=	-lsys -ltimers -lc
+ 
+ .include <minix.service.mk>

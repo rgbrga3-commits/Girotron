@@ -1,0 +1,4 @@
+qemu pid 2604 monitor tcp:5625
+serial: 20428 bytes
+True
+qemu parado

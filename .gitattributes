@@ -1,0 +1,35 @@
+# =====================================================================
+# GiroTron -- fim de linha.  Os scripts correm no MINIX (sh do MINIX e o
+# `sh` do shell do GiroTron): um CRLF no fim da linha parte-os.  Tudo o
+# que e' texto fica LF mesmo quando o clone e' feito no Windows.
+# =====================================================================
+* text=auto eol=lf
+
+*.sh   text eol=lf
+*.c    text eol=lf
+*.h    text eol=lf
+*.S    text eol=lf
+*.inc  text eol=lf
+*.patch text eol=lf
+*.py   text eol=lf
+*.md   text eol=lf
+*.txt  text eol=lf
+*.log  text eol=lf
+*.json text eol=lf
+*.conf text eol=lf
+*.cfg  text eol=lf
+*.rc   text eol=lf
+*.local text eol=lf
+*.ps1  text eol=crlf
+Makefile text eol=lf
+
+# --- binarios ---
+*.png  binary
+*.jpg  binary
+*.gif  binary
+*.wav  binary
+*.bin  binary
+*.img  binary
+*.mfs  binary
+*.pcap binary
+*.ppm  binary

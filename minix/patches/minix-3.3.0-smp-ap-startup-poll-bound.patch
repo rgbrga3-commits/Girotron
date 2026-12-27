@@ -1,0 +1,19 @@
+diff --git a/minix/kernel/arch/i386/arch_smp.c b/minix/kernel/arch/i386/arch_smp.c
+--- a/minix/kernel/arch/i386/arch_smp.c
++++ b/minix/kernel/arch/i386/arch_smp.c
+@@ -110,2 +110,3 @@ static void smp_start_aps(void)
+ 	struct proc *bootstrap_pt = get_cpulocal_var(ptproc);
+ 	u64_t start_tsc, current_tsc, timeout_tsc;
++	unsigned long startup_polls;
+@@ -164,8 +165,10 @@
+ 			read_tsc_64(&start_tsc);
+ 			timeout_tsc = cpu_hz[cpuid] * 5;
++			startup_polls = 0;
+ 			do {
+ 				if (ap_cpu_ready == cpu)
+ 					break;
+ 				read_tsc_64(&current_tsc);
+-			} while (current_tsc - start_tsc < timeout_tsc);
++			} while (current_tsc - start_tsc < timeout_tsc &&
++			    ++startup_polls < 50000000UL);
+ 		}

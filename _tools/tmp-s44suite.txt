@@ -1,0 +1,5 @@
+codigo: 1
+Ran 243 tests in 16.407s
+FAILED (failures=2)
+FAIL: test_auto_boot_hcd_flag_selects_the_matching_menu_row (test_run_girotron_qemu_image.GiroTronQemuControllerTests)
+FAIL: test_auto_boot_menu_selection_matches_controller_keys (test_run_girotron_qemu_image.GiroTronQemuControllerTests)

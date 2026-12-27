@@ -1,0 +1,104 @@
+== startup_sound ==
+301:static int startup_sound_done;
+312:static void player_startup_sound(void);
+12066:static void player_startup_sound(void)
+12068:    if (startup_sound_done)
+12075:    startup_sound_done = 1;
+12178:    player_startup_sound();
+16762:    player_startup_sound();
+== png/jpg/gif ==
+1840: * (estudada a partir de eolite.png e do History, ja que o Eolite.kex vem
+2265:    if (strcasecmp(dot, ".bmp") == 0 || strcasecmp(dot, ".png") == 0 ||
+2266:        strcasecmp(dot, ".gif") == 0 || strcasecmp(dot, ".jpg") == 0 ||
+5274:    else if (!strcasecmp(dot, ".png") || !strcasecmp(dot, ".jpg") ||
+5275:        !strcasecmp(dot, ".gif") || !strcasecmp(dot, ".bmp") ||
+== viewer/ver/F3 ==
+880: * O protetor de ecra entra depois de SCREENSAVER_IDLE_SECONDS sem qualquer
+891:#define SCREENSAVER_IDLE_SECONDS 60
+892:#define SCREENSAVER_TICKS (SCREENSAVER_IDLE_SECONDS * (1000 / RESTART_TICK_MS))
+893:#define SCREENSAVER_STEP_TICKS 5
+894:#define SCREENSAVER_PHASE_MAX 1000
+895:#define SCREENSAVER_ROWS 14
+896:#define SCREENSAVER_COLUMNS 28
+4267:    case EOLITE_TBTN_VIEW:  return "VER";
+4303:        { "VER",    EOLITE_TBTN_VIEW,    0 }
+4847: *  - DISCOS: quem diz quantas unidades existem e' o DRIVER. O teste e' o
+6089:     * (CORTAR/COPIAR/COLAR/PASTA/VER + CORRIGIR/NOMEAR) e os dois contentores
+7063:    case INPUT_KEY_F3:
+7197:        else if (code == INPUT_KEY_F3 || code == INPUT_KEY_BACKSPACE)
+8556:     * parava em SEM-DRIVER e o `ping` falava so da politica).
+8835:                "VEREDITO: volume consistente (o Windows nao deve pedir o "
+8836:                "chkdsk)" : "VEREDITO: ficaram pendencias (ver o registo no "
+9001:     * O tamanho vem do DRIVER, por DIOCGETP (minix_sizeup), e nao do lseek:
+9973:    { "VERIFICACAO FAT (girotron-fat-verify.log)",
+10835:#define DRIVERS_MODAL_LINES 20
+10836:#define DRIVERS_MODAL_ACTIONS 5
+10843:static char drivers_modal_text[DRIVERS_MODAL_LINES][80];
+10844:static const char *const drivers_modal_actions[DRIVERS_MODAL_ACTIONS] = {
+10852:    if (drivers_modal_lines >= DRIVERS_MODAL_LINES)
+11099:            DRIVERS_MODAL_ACTIONS;
+11105:            DRIVERS_MODAL_ACTIONS - 1) % DRIVERS_MODAL_ACTIONS;
+11143:    char body[DRIVERS_MODAL_LINES * 80 + 1];
+11166:    draw_text(x + 18, y + 12, "DRIVERS DE DISPOSITIVOS", rgb(15, 23, 42), 2);
+11211:    for (i = 0; i < DRIVERS_MODAL_ACTIONS; i++) {
+11498: * utilizador tem de VER e confirmar -- por exemplo "gravado e verificado".
+12519:#define EOLITE_VERIFY_MAX 4
+12520:#define EOLITE_VERIFY_TEXT 96
+12522:static char eolite_verify[EOLITE_VERIFY_MAX][EOLITE_VERIFY_TEXT];
+12633:            if (count < EOLITE_VERIFY_MAX) {
+12634:                snprintf(eolite_verify[count], EOLITE_VERIFY_TEXT, "%s",
+12652:     * linhas: o pai limita-se a copiar as EOLITE_VERIFY_MAX primeiras.
+12722:static const char * const screensaver_grid[SCREENSAVER_ROWS] = {
+12753:    t = (long)column * 750 / (SCREENSAVER_COLUMNS - 1) +
+12754:        (long)row * 250 / (SCREENSAVER_ROWS - 1) + (long)phase;
+12755:    t %= SCREENSAVER_PHASE_MAX;
+12757:        t += SCREENSAVER_PHASE_MAX;
+== shell defs ==
+391:static void draw_shell(struct app_window *window);
+392:static void shell_reset(struct app_window *window);
+393:static void shell_prefill_line(struct app_window *window, const char *line);
+400:static void shell_key(struct app_window *window, const struct input_event *event);
+402:static void shell_poll(void);
+403:static void shell_line_push_undo(struct app_window *window);
+404:static void shell_line_set(struct app_window *window, const char *line);
+405:static void shell_paste_and_run(struct app_window *window);
+406:static void shell_poll_run(struct app_window *window);
+407:static void shell_hist_push(struct app_window *window, const char *line);
+408:static void shell_commit_line(struct app_window *window);
+409:static void shell_execute_line(struct app_window *window, const char *line);
+410:static int shell_launch_line(struct app_window *window, const char *line);
+415:static int shell_pty_start(struct app_window *window);
+416:static void shell_pty_stop(struct app_window *window);
+417:static void shell_pty_poll(struct app_window *window);
+418:static void shell_pty_write(struct app_window *window, const char *bytes,
+420:static int shell_pty_intercept(struct app_window *window, const char *line);
+18124:static const uint32_t shell_palette[16] = {
+18130:static size_t shell_seen[MAX_WINDOWS];
+18131:static void shell_feed(struct app_window *window, char c);
+18133:static void shell_clear(struct app_window *window)
+18150:static void shell_reset(struct app_window *window)
+18164:static void shell_scroll_up(struct app_window *window)
+18177:static void shell_apply_sgr(struct app_window *window)
+18198:static void shell_csi(struct app_window *window, char final)
+18257:static void shell_commit_line(struct app_window *window)
+18280:static void shell_feed_alt(struct app_window *window, char c)
+18308:static void shell_feed(struct app_window *window, char c)
+18381:static void shell_run(struct app_window *window)
+18415:static void shell_poll(void)
+18437:static void draw_shell(struct app_window *window)
+18547:static void shell_key(struct app_window *window,
+18849:static void shell_prefill_line(struct app_window *window, const char *line)
+18884:static void shell_line_push_undo(struct app_window *window)
+18892:static void shell_hist_push(struct app_window *window, const char *line)
+18909:static void shell_line_set(struct app_window *window, const char *line)
+18917:static int shell_is_gui_binary(const char *cmd)
+18943:static int shell_prog_exists(const char *prog)
+18967:static int shell_launch_line(struct app_window *window, const char *line)
+19080:static void shell_execute_line(struct app_window *window, const char *line)
+19088:static void shell_paste_and_run(struct app_window *window)
+19119:static void shell_poll_run(struct app_window *window)
+19137:static int shell_pty_intercept(struct app_window *window, const char *line)
+19213:static int shell_pty_start(struct app_window *window)
+19292:static void shell_pty_stop(struct app_window *window)
+19315:static void shell_pty_write(struct app_window *window, const char *bytes,
+19330:static void shell_pty_poll(struct app_window *window)

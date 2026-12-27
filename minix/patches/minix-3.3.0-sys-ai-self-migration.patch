@@ -1,0 +1,52 @@
+--- a/minix/kernel/system/do_ai.c
++++ b/minix/kernel/system/do_ai.c
+@@ -35,8 +35,17 @@
+ 	case AI_PIN_SELF:
+ 		if (cpu < 0)
+ 			return EINVAL;
+ #ifdef CONFIG_SMP
+-		return sched_proc(caller, -1, -1, cpu);
++		if ((unsigned)cpu >= ncpus)
++			return EINVAL;
++		if (!cpu_is_ready(cpu))
++			return EBADCPU;
++		if (caller != get_cpulocal_var(proc_ptr) ||
++		    caller->p_cpu != cpuid)
++			return EBUSY;
++		/* AI_PIN_SELF handoff is completed by switch_to_user(). */
++		caller->p_cpu = cpu;
++		return OK;
+ #else
+ 		return cpu == 0 ? OK : EINVAL;
+ #endif
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -243,8 +243,28 @@
+ #ifdef CONFIG_SMP
+ 	int tlb_must_refresh = 0;
+ #endif
+ 
+ 	p = get_cpulocal_var(proc_ptr);
++#ifdef CONFIG_SMP
++	/*
++	 * AI_PIN_SELF changes the assigned CPU while this process is in its
++	 * kernel call. Move it only after the current CPU has saved its context.
++	 */
++	if (p->p_endpoint != IDLE && p->p_cpu != cpuid) {
++		if (proc_is_runnable(p)) {
++			if (proc_is_preempted(p)) {
++				p->p_rts_flags &= ~RTS_PREEMPTED;
++				if (p->p_cpu_time_left)
++					enqueue_head(p);
++				else
++					enqueue(p);
++			} else {
++				enqueue(p);
++			}
++		}
++		goto not_runnable_pick_new;
++	}
++#endif
+ 	/*
+ 	 * if the current process is still runnable check the misc flags and let
+ 	 * it run unless it becomes not runnable in the meantime

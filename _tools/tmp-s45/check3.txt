@@ -1,0 +1,6 @@
+﻿=== ficheiros na RAM-root da imagem ===
+etc/girotron-netinit              23909  924caa619cb03711c7e1e13717a50a8e6dd363637f99be0fd0a1a45115075e96
+usr/etc/rc.local                 111078  8891ae96c8ce732a5e482de6ce7d4d184e0851ff7546f290dd2a27320b701e37
+usr/bin/girotron                 770788  c4b03f24dc8af2892845db9d31e63edf4cd8c658d8682d0a96a5c7f80fc65a2c
+service/e1000                     62300  c9fd8c15a87deaa5471434a8a05538e94eed6395ab6424bc3642415b7ffede40
+service/rtl8169                   67468  034bc940bce3726700bd3f286295b06e5d74bb96f3e30f01a7d086f405070758

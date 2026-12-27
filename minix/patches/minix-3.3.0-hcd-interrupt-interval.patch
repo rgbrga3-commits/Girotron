@@ -1,0 +1,20 @@
+--- a/minix/drivers/usb/usbd/hcd/hcd.c
++++ b/minix/drivers/usb/usbd/hcd/hcd.c
+@@ -1050,13 +1050,12 @@
+ 	request.data_left = (int)urb->in_size;
+ 	request.data = urb->inout_data;
+ 	/* TODO: This was changed to allow software scheduler to work correctly
+ 	 * by switching URBs when they NAK, rather than waiting forever if URB
+ 	 * which requires such waiting, was issued */
+-#if 0
+-	request.interval = urb->interval;
+-#else
+-	request.interval = HCD_DEFAULT_NAKLIMIT;
+-#endif
++	if (urb->type == HCD_TRANSFER_INTERRUPT)
++		request.interval = urb->interval;
++	else
++		request.interval = HCD_DEFAULT_NAKLIMIT;
+ 
+ 	/* Assign to let know how much data can be transfered at a time */
+ 	request.max_packet_size = UGETW(e->descriptor.wMaxPacketSize);

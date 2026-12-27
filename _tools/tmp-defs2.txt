@@ -1,0 +1,396 @@
+5631:static void llm_send(struct app_window *window)
+5671:static void llm_poll(void)
+5705:static void llm_enter_selected(struct app_window *window)
+5738:static char llm_event_char(const struct input_event *event)
+5755:static void llm_key(struct app_window *window, const struct input_event *event)
+5814:static void llm_draw_wrapped(int x, int y, int max_width, const char *text,
+5848:static void draw_llm(struct app_window *window)
+5916:static void llm_click(struct app_window *window, int local_x, int local_y)
+5970:static int open_window(enum app_kind app)
+6122:static void dock_open_app(enum app_kind app)
+6146:static int dock_menu_sync(void)
+6163:static void dock_open_menu(int letter_index)
+6175:static void dock_close_menu(void)
+6189:static int dock_menu_activate(void)
+6206:static void dock_page_by(int step)
+6221:static void desktop_boot_log(const char *format, ...);
+6227:static void dock_geometry(int *bar_x, int *bar_y, int *bar_width)
+6248:static int dock_letter_x(int slot)
+6257:static uint32_t dock_letter_color(char letter)
+6273:static void dock_focus_visible(void)
+6291:static void dock_focus_letter(int index)
+6311:static int dock_hover_update(void)
+6341:static int dock_menu_box(int *panel_x, int *panel_y, int *panel_width,
+6386:static void restart_open_modal(const char *origin)
+6400:static void close_window(int slot)
+6422:static void toggle_maximize(int slot)
+6454:static void player_format_time(int milliseconds, char *buffer, size_t size)
+6464:static void player_draw_bar(int x, int y, int width, int height, int percent,
+6484:static void draw_player(struct app_window *window)
+6586:static void player_click(struct app_window *window, int local_x, int y,
+6682:static void draw_home(struct app_window *window)
+6707:static void draw_memory(struct app_window *window)
+6757:static char key_to_char(uint16_t code);
+6759:static void eolite_begin_name(struct app_window *window, int action,
+6770:static const char *eolite_error_text(int code)
+6808:static void eolite_apply_name(struct app_window *window, int slot)
+6848:static void eolite_delete_selected(struct app_window *window, int slot)
+6864:static int eolite_item_is_directory(const eolite_item_t *item)
+6869:static void eolite_edit_key(struct app_window *window, int slot, int code,
+6956:static void eolite_list_key(struct app_window *window, int slot, int code,
+7158:static void eolite_key(struct app_window *window, int slot,
+7218:static void eolite_fill_item(eolite_item_t *item, const char *name,
+7231:static void eolite_close_volume(int slot)
+7287:static pid_t eolite_probe_pending[EOLITE_PROBE_PENDING];
+7289:static void eolite_probe_reap(void)
+7303:static void eolite_probe_late(pid_t child)
+7316:static const char *eolite_probe_errno_text(int error)
+7334:static int eolite_device_probe(const char *device, int *errp)
+7428:static int eolite_open_source(struct app_window *window, int slot)
+7549:static void eolite_ntfs_request_write(struct app_window *window, int slot)
+7616:static int eolite_list_fat(int slot, uint32_t cluster, int show_parent)
+7654:static int eolite_list_ntfs(int slot, uint64_t ref, int show_parent)
+7690:static int eolite_full_path(const struct app_window *window, const char *name,
+7700:static int eolite_list_minix(struct app_window *window, int slot,
+7738:static int eolite_show_parent(const struct app_window *window, int slot)
+7747:static int eolite_compare(const void *left, const void *right)
+7763:static void eolite_keep_selection_visible(struct app_window *window)
+7778:static void eolite_refresh(struct app_window *window, int slot)
+7836:static eolite_item_t *eolite_selected_item(struct app_window *window, int slot)
+7846:static int eolite_read_text(struct app_window *window, int slot,
+7871:static void eolite_copy_text_clipboard(struct app_window *window, int slot)
+7912:static int eolite_write_text(struct app_window *window, int slot,
+7963:static void draw_files(struct app_window *window)
+7981:static char console_text[MAX_WINDOWS][CONSOLE_CAPACITY];
+7982:static size_t console_text_length[MAX_WINDOWS];
+7984:static char sonda_report[SONDA_REPORT_MAX];
+7985:static size_t sonda_report_length;
+7992:static pid_t sonda_child_pid = -1;
+7993:static int sonda_child_slot = -1;
+7994:static char sonda_first_stamp[32];
+8003:static int sonda_write_probes;
+8009:static int sonda_child_mode;
+8012:static int sonda_partial_signal;
+8014:static char key_to_char(uint16_t code);
+8015:static int launch_console(void);
+8016:static int console_probe(struct app_window *window, int slot);
+8017:static void console_button_activate(struct app_window *window, int slot);
+8018:static void compact_service_status(const char *status, char *compact,
+8022:static void console_tool_show_msx(int slot);
+8023:static void eolite_job_poll(void);
+8025:static int desktop_open_folder(const char *path);
+8027:static void console_output_paths(int slot, char *output, size_t output_size,
+8034:static void console_text_append(int slot, const char *bytes, size_t length)
+8058:static void console_text_append_text(int slot, const char *text)
+8063:static void console_reset(int slot)
+8089:static int console_read_output(struct app_window *window, int slot)
+8114:static int console_reap(void)
+8133:static int console_poll(void)
+8206:static void console_tool_msx_path(int slot, char *path, size_t capacity)
+8211:static void eolite_job_msx_path(int slot, char *path, size_t capacity)
+8217:static void msx_file_write(const char *path, const char *title,
+8230:static int tool_unit_get(int number, char *device, size_t capacity,
+8259:static int tool_unit_device(const char *argument, char *device, size_t capacity,
+8309:static int ping_hosts_lookup(const char *host, struct in_addr *address)
+8368:static int ping_parse(const char *argument, char *host, size_t capacity,
+8420:static int ping_resolve(const char *host, struct in_addr *address)
+8431:static int ping_probe(const struct sockaddr_in *target, int timeout,
+8484:static void ping_net_status(char *out, size_t capacity)
+8499:static void ping_time_text(long microseconds, char *out, size_t capacity)
+8505:static int tool_ping(const char *argument, const char *msx_path)
+8644:static void scan_fsinfo_text(uint32_t value, char *out, size_t capacity)
+8652:static void scan_status_text(const gfat_status_t *status, char *out,
+8667:static void scan_list_one(int number, const char *device, const char *label,
+8714:static int tool_scan(const char *argument, const char *msx_path)
+8919:static int tool_format(const char *argument, const char *msx_path)
+9078:static int
+9096:static int console_tool_run(console_tool_t tool, const char *argument,
+9162:static pid_t console_tool_spawn(console_tool_t tool, const char *argument,
+9196:static console_tool_t console_tool_recognise(const char *command,
+9232:static void console_run_tool(struct app_window *window, int slot,
+9271:static void msx_show_file(const char *path)
+9296:static void console_tool_show_msx(int slot)
+9312:static pid_t eolite_job_pid[EOLITE_JOB_MAX];
+9322:static void eolite_copy_to_window(struct app_window *from, int source,
+9378:static void eolite_drop(void)
+9435:static void eolite_corrigir(struct app_window *window, int slot)
+9482:static void eolite_job_poll(void)
+9513:static void console_run(struct app_window *window, int slot)
+9700:static void console_copy(struct app_window *window, int slot)
+9724:static void console_button_activate(struct app_window *window, int slot)
+9777:static size_t sonda_room;
+9781:static void sonda_emit(FILE *report, const char *bytes, size_t length)
+9800:static void sonda_line(FILE *report, const char *format, ...)
+9817:static void sonda_stamp(time_t when, char *value, size_t capacity)
+9835:static void sonda_age(time_t when, char *value, size_t capacity)
+9863:static void sonda_read_small(const char *path, char *value, size_t capacity)
+9907:static const sonda_status_t sonda_statuses[] = {
+9926:static const char *const sonda_markers[] = {
+9949:static const sonda_log_t sonda_logs[] = {
+9993:static void sonda_report_header(FILE *report, time_t now)
+10009:static void sonda_statuses_dump(FILE *report)
+10039:static void sonda_markers_dump(FILE *report)
+10078:static void sonda_log_dump(FILE *report, const sonda_log_t *log)
+10171:static void sonda_write_report(FILE *report, time_t now)
+10190:static void sonda_publish(struct app_window *window, int slot,
+10232:static int console_probe(struct app_window *window, int slot)
+10269:static int console_visual_total(const struct app_window *window, int slot)
+10286:static void terminal_scroll(struct app_window *window, int code)
+10317:static void terminal_key(struct app_window *window,
+10382:static void terminal_click(struct app_window *window, int local_x, int y,
+10419:static void draw_terminal(struct app_window *window)
+10536:static void draw_storage(struct app_window *window)
+10707:static void draw_window(int slot)
+10764:static void draw_cursor(void)
+10786:static char taskbar_clock[TASKBAR_CLOCK_MAX];
+10787:static time_t taskbar_clock_second = (time_t)-1;
+10789:static int taskbar_clock_tick(void)
+10814:static void desktop_boot_log(const char *format, ...);
+10815:static int open_input_devices(void);
+10816:static void close_input_devices(void);
+10838:static int drivers_modal_active;
+10839:static int drivers_modal_focus;
+10840:static int drivers_modal_lines;
+10842:static int drivers_modal_scroll;
+10843:static char drivers_modal_text[DRIVERS_MODAL_LINES][80];
+10844:static const char *const drivers_modal_actions[DRIVERS_MODAL_ACTIONS] = {
+10848:static void drivers_modal_add(const char *format, ...)
+10861:static void drivers_modal_add_component(const char *label, const char *path)
+10874:static int drivers_modal_count(const char *path, const char *needle, int *error)
+10898:static void drivers_modal_first_line(const char *path, char *out,
+10912:static void drivers_modal_last_line(const char *path, const char *needle,
+10935:static void drivers_modal_refresh(void)
+11036:static void drivers_modal_open(void)
+11045:static void drivers_modal_run_action(void)
+11083:static int drivers_modal_key(const struct input_event *event)
+11130:static void draw_drivers_modal(void)
+11234:static int netcfg_active;
+11235:static int netcfg_focus;
+11236:static int netcfg_static;         /* 0 = DHCP, 1 = estatico */
+11237:static char netcfg_ip[16] = "192.168.1.50";
+11238:static char netcfg_mask[16] = "255.255.255.0";
+11239:static char netcfg_gw[16] = "192.168.1.1";
+11240:static char netcfg_note[72];
+11243:static char netcfg_key_char(int code)
+11255:static char *netcfg_field(int focus)
+11266:static void netcfg_load(void)
+11292:static void netcfg_apply(void)
+11312:static void netcfg_modal_open(void)
+11322:static int netcfg_modal_key(const struct input_event *event)
+11379:static void draw_netcfg_modal(void)
+11442:static void draw_restart_modal(void)
+11507:static int msx_active;
+11508:static int msx_scroll;
+11509:static char msx_title[64];
+11510:static char msx_text[MSX_MAX_TEXT + 1];
+11513:static int msx_layout(int *box_x, int *box_y, int *box_w, int *box_h,
+11552:static void msx_ok_box(int *ok_x, int *ok_y)
+11566:static void msx_close(void)
+11576:static void msx_box(const char *title, const char *text)
+11588:static void draw_msx_box(void)
+11656:static int msx_key(const struct input_event *event)
+11701:static void desktop_dir_ensure(void)
+11710:static int desktop_entry_is_directory(const char *name)
+11721:static void desktop_icons_rescan(void)
+11765:static void desktop_icon_geometry(int index, int *x, int *y)
+11771:static int desktop_icon_hit(int pointer_x, int pointer_y)
+11787:static void draw_desktop_icons(void)
+11812:static int desktop_window_ensure(int *slot)
+11859:static char som_status[120] = "a verificar";
+11860:static int som_ready;                 /* 1 = /dev/audio ja existe */
+11861:static unsigned long som_last_poll;
+11870:static const char *som_volume_bar(void)
+11886:static void som_volume_load(void)
+11908:static int som_volume_sync(void)
+11917:static void som_volume_apply(void)
+11927:static void som_status_load(void)
+11960:static void status_publish_once(const char *path, const char *text)
+11974:static void idle_status_publish(void)
+12012:static void player_command(const char *command)
+12035:static void player_launch(const char *path)
+12066:static void player_startup_sound(void)
+12090:static void player_launch_once(void)
+12101:static void player_ensure_running(void)
+12109:static void player_list_rescan(void)
+12135:static void player_log_load(char *out, size_t size)
+12163:static int player_poll(void)
+12260:static void player_key(struct app_window *window,
+12323:static void som_activate(void)
+12427:static void som_icon_box(int *x, int *y, int *width, int *height)
+12443:static void som_icon_draw(void)
+12470:static void som_report(void)
+12522:static char eolite_verify[EOLITE_VERIFY_MAX][EOLITE_VERIFY_TEXT];
+12523:static int eolite_verify_count;
+12535:static void eolite_verify_volumes(void)
+12666:static void eolite_verify_line(char *out, size_t capacity)
+12696:static int desktop_open_folder(const char *path)
+12722:static const char * const screensaver_grid[SCREENSAVER_ROWS] = {
+12739:static uint32_t screensaver_color(int column, int row, unsigned int phase)
+12775:static void screensaver_reset(void)
+12786:static void screensaver_draw(void)
+12824:static int usbd_started_seen;
+12825:static int inet_started_seen;
+12827:static void refresh_started_indicators(void)
+12833:static void draw_desktop(void)
+13079:static int flush_last_blocks;
+13085:static int write_framebuffer_rows(uint32_t first, uint32_t count)
+13119:static int flush_framebuffer(void)
+13189:static void desktop_boot_log(const char *format, ...)
+13218:static int startup_log_line_matches(const char *line, int filter)
+13244:static void append_startup_diagnostic(
+13254:static void read_startup_log_source(
+13337:static int read_startup_diagnostics(
+13380:static int open_input_devices(void)
+13448:static void close_input_devices(void)
+13458:static void close_framebuffer(void)
+13470:static void read_status_component(const char *path, char *value,
+13518:static void usb_disk_presence(char *value, size_t capacity)
+13531:static void draw_usb_disk_presence(int x, int y)
+13567:static void refresh_storage_detail(void)
+13582:static void hdc_status_token(char *token, size_t capacity)
+13626:static void poll_usb_detection(void)
+13649:static void append_storage_log_text(size_t *used, const char *text,
+13665:static void append_storage_diagnostic_file(size_t *used, int *truncated,
+13793:static int storage_window_open(void)
+13803:static int refresh_storage_diagnostics(void)
+13849:static size_t next_storage_log_line(size_t offset, size_t columns,
+13867:static size_t storage_log_line_count(size_t columns)
+13884:static void draw_storage_diagnostics(struct app_window *window, int top)
+13946:static void scroll_storage_log(struct app_window *window, int direction)
+13972:static void compact_service_status(const char *status, char *compact,
+13998:static int refresh_product_status(void)
+14045:static int wait_for_desktop_devices(void)
+14099:static void try_reopen_input_devices(void)
+14153:static struct watchdog_suspect watchdog_suspects[WATCHDOG_SUSPECTS];
+14154:static int watchdog_samples;
+14155:static int watchdog_processes;
+14156:static unsigned long watchdog_iterations;
+14157:static unsigned long watchdog_iterations_last;
+14158:static unsigned int watchdog_loops_per_second;
+14159:static unsigned int watchdog_loop_max_ms;
+14160:static unsigned int watchdog_loop_slow;
+14161:static unsigned int watchdog_draw_max_ms;
+14162:static unsigned int watchdog_draw_total_ms;
+14163:static unsigned int watchdog_draw_count;
+14164:static struct timeval watchdog_last;
+14165:static int watchdog_have_last;
+14166:static struct timeval watchdog_second_last;
+14167:static int watchdog_have_second;
+14170:static unsigned long watchdog_cpu_last;
+14171:static unsigned int watchdog_cpu_percent;
+14173:static char watchdog_proc_list[640];
+14187:static const char *const watchdog_section_name[WATCHDOG_SECTIONS] = {
+14190:static unsigned int watchdog_section_ms[WATCHDOG_SECTIONS];
+14191:static unsigned int watchdog_section_max[WATCHDOG_SECTIONS];
+14192:static unsigned int watchdog_section_avg[WATCHDOG_SECTIONS];
+14193:static int watchdog_section_seconds;
+14196:static int watchdog_state_r(unsigned int flags)
+14205:static void watchdog_note_process(int pid, const char *name)
+14229:static void watchdog_sample(void)
+14273:static void watchdog_publish(void)
+14323:static void watchdog_second(void)
+14354:static void watchdog_note_section(int index, unsigned int ms)
+14364:static unsigned int watchdog_ms_since(const struct timeval *start,
+14380:static void watchdog_note_iteration(void)
+14411:static void watchdog_note_draw(unsigned int ms)
+14430:static int desktop_draw_due(void)
+14444:static void desktop_idle_tick(void)
+14486:static int launch_console(void)
+14524:static void run_memory_query(struct app_window *window)
+14548:static void run_memory_lean(struct app_window *window)
+14569:static void confirm_storage_format(struct app_window *window)
+14615:static void start_storage_confirmation(struct app_window *window)
+14645:static int request_usb_start(void)
+14674:static void toggle_window_maximize(int slot)
+14679:static void click_window(int slot, int x, int y)
+14788:static void handle_click(void)
+15063:static int shift_down;
+15064:static int altgr_down;
+15065:static int caps_lock;
+15066:static int abnt2_dead_accent;
+15069:static char abnt2_base_char(uint16_t code)
+15120:static char abnt2_compose(char base)
+15183:static char key_to_char(uint16_t code)
+15216:static void cycle_window(void)
+15263:static int desktop_reboot_script(const char *path)
+15324:static int desktop_reboot(int how)
+15362:static void handle_key(const struct input_event *event)
+15878:static void process_mouse_events(const struct input_event *events,
+15936:static int input_pipe_pending;
+15943:static int
+15965:static int fb_query(int fd, unsigned char number, void *buffer)
+15985:static int open_framebuffer(void)
+16114:static void net_activate(void)
+16167:static void publish_desktop_ready(void)
+16197:static int loop_trace_enabled = -1;
+16198:static void loop_trace(const char *stage)
+16222:static int input_pipe_read_fd = -1;
+16223:static pid_t input_reader_pid = -1;
+16225:static void send_input_frame(int write_fd, unsigned char source,
+16256:static int input_idle_cycles;
+16258:static void input_reader_reopen_devices(void)
+16273:static void input_reader_loop(int write_fd)
+16350:static int start_input_reader(void)
+16396:static int drain_input_pipe(void)
+16506:static int eolite_status_is_rc_verdict(const char *text)
+16526:static int eolite_rc_disk_verdict(void)
+16553:static void eolite_boot_scan_poll(void)
+16602:static volatile sig_atomic_t desktop_alarm_fired;
+16604:static void desktop_alarm_handler(int signal_number)
+16623:static void desktop_idle_second(void)
+17386:static int util_rows_for_panel(int panel_height)
+17398:static int util_rows_fit(const struct app_window *window)
+17410:static void util_close_window(struct app_window *window)
+17415:static void util_read_lines(struct app_window *window, const char *path)
+17433:static void util_start_child(struct app_window *window, int kind,
+17449:static void status_log_write(struct app_window *window)
+17460:static void util_poll(void)
+17516:static uint32_t util_line_color(const char *line)
+17535:static void util_draw_header(struct app_window *window, const char *title)
+17560:static void status_add_local_lines(struct app_window *window)
+17635:static void status_refresh(struct app_window *window)
+17678:static void draw_status(struct app_window *window)
+17700:static void status_key(struct app_window *window,
+17725:static int proc_killable(const char *line)
+17757:static void procs_refresh(struct app_window *window)
+17862:static void procs_kill_selected(struct app_window *window)
+17892:static void draw_procs(struct app_window *window)
+17922:static void procs_key(struct app_window *window,
+17944:static assoc_entry_t assoc_entries[ASSOC_MAX];
+17945:static int assoc_count;
+17947:static void assoc_reload_ram(struct app_window *window)
+17960:static void assoc_apply(struct app_window *window)
+17994:static void assoc_save_all(struct app_window *window)
+18015:static void draw_assoc(struct app_window *window)
+18055:static void assoc_key(struct app_window *window,
+18124:static const uint32_t shell_palette[16] = {
+18130:static size_t shell_seen[MAX_WINDOWS];
+18131:static void shell_feed(struct app_window *window, char c);
+18133:static void shell_clear(struct app_window *window)
+18150:static void shell_reset(struct app_window *window)
+18164:static void shell_scroll_up(struct app_window *window)
+18177:static void shell_apply_sgr(struct app_window *window)
+18198:static void shell_csi(struct app_window *window, char final)
+18257:static void shell_commit_line(struct app_window *window)
+18280:static void shell_feed_alt(struct app_window *window, char c)
+18308:static void shell_feed(struct app_window *window, char c)
+18381:static void shell_run(struct app_window *window)
+18415:static void shell_poll(void)
+18437:static void draw_shell(struct app_window *window)
+18547:static void shell_key(struct app_window *window,
+18849:static void shell_prefill_line(struct app_window *window, const char *line)
+18862:static void assoc_load_from_fat_async(struct app_window *window)
+18884:static void shell_line_push_undo(struct app_window *window)
+18892:static void shell_hist_push(struct app_window *window, const char *line)
+18909:static void shell_line_set(struct app_window *window, const char *line)
+18917:static int shell_is_gui_binary(const char *cmd)
+18943:static int shell_prog_exists(const char *prog)
+18967:static int shell_launch_line(struct app_window *window, const char *line)
+19080:static void shell_execute_line(struct app_window *window, const char *line)
+19088:static void shell_paste_and_run(struct app_window *window)
+19119:static void shell_poll_run(struct app_window *window)
+19137:static int shell_pty_intercept(struct app_window *window, const char *line)
+19213:static int shell_pty_start(struct app_window *window)
+19292:static void shell_pty_stop(struct app_window *window)
+19315:static void shell_pty_write(struct app_window *window, const char *bytes,
+19330:static void shell_pty_poll(struct app_window *window)

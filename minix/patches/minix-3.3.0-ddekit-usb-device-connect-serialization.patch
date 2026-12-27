@@ -1,0 +1,53 @@
+diff --git a/minix/lib/libddekit/src/usb_server.c b/minix/lib/libddekit/src/usb_server.c
+--- a/minix/lib/libddekit/src/usb_server.c
++++ b/minix/lib/libddekit/src/usb_server.c
+@@ -1,5 +1,6 @@
+ #include "common.h"
+ 
++#include <ddekit/lock.h>
+ #include <ddekit/minix/msg_queue.h>
+ #include <ddekit/panic.h>
+ #include <ddekit/printf.h>
+@@ -98,4 +98,5 @@
+ static struct minix_usb_driver gbl_drivers[MAX_DRIVERS];
+ static struct minix_usb_device _devices[MAX_DEVS];
++static ddekit_lock_t device_connect_lock;
+ 
+ static struct ddekit_usb_driver my_driver = {
+@@ -577,14 +579,18 @@
+ device_connect_callback
+ (struct ddekit_usb_dev * dev, unsigned int interfaces) {
+ 	
+ 	int i, res;
+ 
++	ddekit_lock_lock(&device_connect_lock);
++
+ 	/* add to device list */
+ 	for (i=0; i < MAX_DEVS; i++) {
+ 		if (_devices[i].dev == NULL)
+ 			break;
+ 	}
+ 
+ 	if (i >= MAX_DEVS) {
+ 		DEBUG_MSG("Too much devices...");
++		ddekit_lock_unlock(&device_connect_lock);
++		return;
+ 	} else {
+@@ -608,7 +614,10 @@
+ 	res = devman_usb_device_add(dudev);
+ 	
+ 	if (res != 0) {
+ 		/* TODO: Error*/
+ 		printf("ERROR!");
+ 	}
++	ddekit_printf("USB_DEVICE_CONNECT: id=%d interfaces=0x%x result=%d\n",
++		i, interfaces, res);
++	ddekit_lock_unlock(&device_connect_lock);
+ }
+@@ -837,5 +846,6 @@
+ 	 * this function has to be called inside the context of an dedicated
+ 	 * DDELinux thread
+ 	 */
++	ddekit_lock_init(&device_connect_lock);
+ 	devman_usb_init(bind_cb, unbind_cb);	
+ 	ddekit_usb_init(&my_driver, &my_malloc, &my_free);

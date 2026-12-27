@@ -1,0 +1,18 @@
+/root/minix-nonpae-fix-ps2/etc/rc:67:    service $opt edit $binlocation -label $service "$@" 
+/root/minix-nonpae-fix-ps2/etc/usr/rc:110:get_eth_labels() {
+/root/minix-nonpae-fix-ps2/etc/usr/rc:112:  # Produce as output a list of "drivername_instancenr"-formatted labels.
+/root/minix-nonpae-fix-ps2/etc/usr/rc:144:		    -label cat24c256.3.${slave_addr} \
+/root/minix-nonpae-fix-ps2/etc/usr/rc:184:    for label in $(get_eth_labels); do
+/root/minix-nonpae-fix-ps2/etc/usr/rc:185:        driver=$(echo $label | sed 's/\(.*\)_.*/\1/')
+/root/minix-nonpae-fix-ps2/etc/usr/rc:186:        instance=$(echo $label | sed 's/.*_//')
+/root/minix-nonpae-fix-ps2/etc/usr/rc:187:        eval arg=\$${label}_arg
+/root/minix-nonpae-fix-ps2/etc/usr/rc:190:        eval up $driver -label $label $arg -period 5HZ
+/root/minix-nonpae-fix-ps2/etc/usr/rc:245:		up i2c -dev /dev/i2c-${bus} -label i2c.${bus} \
+/root/minix-nonpae-fix-ps2/etc/usr/rc:261:				-label cat24c256.1.50 \
+/root/minix-nonpae-fix-ps2/etc/usr/rc:265:			up tps65217 -label tps65217.1.24 \
+/root/minix-nonpae-fix-ps2/etc/usr/rc:277:					-label cat24c256.2.50 \
+/root/minix-nonpae-fix-ps2/etc/usr/rc:303:				-label cat24c256.1.50 \
+/root/minix-nonpae-fix-ps2/etc/usr/rc:307:			up tps65217 -label tps65217.1.24 \
+/root/minix-nonpae-fix-ps2/etc/usr/rc:311:			up tda19988 -label tda19988.1.3470 -args \
+/root/minix-nonpae-fix-ps2/etc/usr/rc:333:			up tps65950 -label tps65950.1.48 \
+/root/minix-nonpae-fix-ps2/etc/usr/rc:348:					-label cat24c256.3.50 \

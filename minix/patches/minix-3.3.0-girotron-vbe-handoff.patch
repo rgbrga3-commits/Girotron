@@ -1,0 +1,734 @@
+diff --git a/distrib/sets/lists/minix/md.i386 b/distrib/sets/lists/minix/md.i386
+index 424a347f..9a6a687a 100644
+--- a/distrib/sets/lists/minix/md.i386
++++ b/distrib/sets/lists/minix/md.i386
+@@ -17,6 +17,7 @@
+ ./service/e1000				minix-sys
+ ./service/es1370			minix-sys
+ ./service/es1371			minix-sys
++./service/fb				minix-sys
+ ./service/fbd				minix-sys
+ ./service/filter			minix-sys
+ ./service/floppy			minix-sys
+ @@ -81,6 +82,7 @@
+  ./usr/include/i386/fpu.h		minix-sys
+  ./usr/include/i386/frame.h		minix-sys
+ +./usr/include/i386/framebuffer.h	minix-sys
+  ./usr/include/i386/ieeefp.h		minix-sys
+  ./usr/include/i386/ieee.h		minix-sys
+  ./usr/include/i386/int86.h		minix-sys
+ diff --git a/distrib/sets/lists/comp/md.i386 b/distrib/sets/lists/comp/md.i386
+ --- a/distrib/sets/lists/comp/md.i386
+ +++ b/distrib/sets/lists/comp/md.i386
+ @@ -205,6 +205,7 @@
+  ./usr/include/i386/fenv.h			comp-c-include
+  ./usr/include/i386/float.h			comp-c-include
+  ./usr/include/i386/frame.h			comp-c-include
+ +./usr/include/i386/framebuffer.h		comp-c-include
+  ./usr/include/i386/freebsd_machdep.h		comp-c-include
+  ./usr/include/i386/gdt.h			comp-c-include
+  ./usr/include/i386/ibcs2_machdep.h		comp-c-include
+ diff --git a/minix/drivers/video/Makefile b/minix/drivers/video/Makefile
+index 74785733..adce0080 100644
+--- a/minix/drivers/video/Makefile
++++ b/minix/drivers/video/Makefile
+@@ -5,4 +5,8 @@ SUBDIR+=	fb
+ SUBDIR+=	tda19988
+ .endif # ${MACHINE_ARCH} == "earm"
+ 
++.if ${MACHINE_ARCH} == "i386"
++SUBDIR+=	fb
++.endif # ${MACHINE_ARCH} == "i386"
++
+ .include <bsd.subdir.mk>
+diff --git a/minix/drivers/video/fb/README.txt b/minix/drivers/video/fb/README.txt
+index f51b227b..6c0c2717 100644
+--- a/minix/drivers/video/fb/README.txt
++++ b/minix/drivers/video/fb/README.txt
+@@ -4,8 +4,11 @@ Frame Buffer Driver
+ Overview
+ --------
+ 
+-This is the driver for the frame buffer. Currently it only supports the
+-DM37XX (BeagleBoard-xM).
++This is the driver for the frame buffer. The earm implementation supports the
++DM37XX (BeagleBoard-xM). The i386 implementation consumes VBE metadata handed
++off by the MINIX bootloader and currently supports 32-bit linear framebuffers
++with 8-bit RGB channels only. It does not configure VBE modes after the kernel
++starts.
+ 
+ Testing the Code
+ ----------------
+@@ -22,3 +25,14 @@ The arguments take the following form:
+ 	the 3rd I2C bus. If you want to use the defaults and skip EDID
+ 	reading, you may omit the arguments.
+ 
++On i386, boot through the MINIX BIOS bootloader with a supported VBE mode
++enabled first. Then create the device node and start the driver:
++
++	MAKEDEV fb0
++	service up /service/fb -dev /dev/fb0
++
++The current QEMU launcher uses direct kernel loading (`-kernel`), which
++bypasses the BIOS bootloader and does not test the VBE handoff. The i386
++backend must therefore be tested through a BIOS boot before treating `/dev/fb0`
++as available. Keyboard and PS/2 mouse events remain provided by `pckbd` and
++the `input` server.
+diff --git a/minix/drivers/video/fb/fb.c b/minix/drivers/video/fb/fb.c
+index d8d271d3..ed9b2440 100644
+--- a/minix/drivers/video/fb/fb.c
++++ b/minix/drivers/video/fb/fb.c
+@@ -81,7 +81,7 @@ fb_open(devminor_t minor, int UNUSED(access), endpoint_t UNUSED(user_endpt))
+ 		open_counter[minor]++;
+ 		if (!initialized) {
+ 			if (has_restarted) {
+-				read_frclock_64(&has_restarted_t1);
++				read_tsc_64(&has_restarted_t1);
+ 				paint_restartlogo(minor);
+ 			} else {
+ 				paint_bootlogo(minor);
+@@ -331,9 +331,9 @@ keep_displaying_restarted()
+ 	u64_t delta;
+ 	u32_t micro_delta;
+ 
+-	read_frclock_64(&has_restarted_t2);
+-	delta = delta_frclock_64(has_restarted_t1, has_restarted_t2);
+-	micro_delta = frclock_64_to_micros(delta);
++	read_tsc_64(&has_restarted_t2);
++	delta = has_restarted_t2 - has_restarted_t1;
++	micro_delta = tsc_64_to_micros(delta);
+ 
+ #define DISPLAY_1SEC 1000000	/* 1 second in microseconds */
+ 	if (micro_delta < DISPLAY_1SEC) {
+@@ -361,10 +361,11 @@ static void
+ paint_centered(int minor, char *data, int width, int height)
+ {
+ 	u8_t pixel[3];
+-	u32_t i, min_x, min_y, max_x, max_y, x_painted = 0, rows = 0;
++	u32_t i, min_x, min_y, x_painted = 0, rows = 0;
+ 	int r, bytespp;
+ 	struct device dev;
+ 	struct fb_var_screeninfo fbvs;
++	struct fb_fix_screeninfo fbfs;
+ 
+ 	/* Put display in a known state to simplify positioning code below */
+ 	if ((r = arch_get_varscreeninfo(minor, &fbvs)) != OK) {
+@@ -376,21 +377,26 @@ paint_centered(int minor, char *data, int width, int height)
+ 	}
+ 
+ 	arch_get_device(minor, &dev);
++	if ((r = arch_get_fixscreeninfo(minor, &fbfs)) != OK ||
++	    fbvs.bits_per_pixel != 32 || fbvs.yres == 0 ||
++	    fbfs.line_length < fbvs.xres * 4 ||
++	    fbfs.line_length > dev.dv_size / fbvs.yres) {
++		printf("fb: unsupported framebuffer layout for boot logo\n");
++		return;
++	}
+ 
+ 	/* Paint on a white canvas */
+ 	bytespp = fbvs.bits_per_pixel / 8;
+-	for (i = 0; i < fbvs.xres * fbvs.yres * bytespp; i+= bytespp)
+-		*((u32_t *)((u32_t) dev.dv_base + i)) = 0x00FFFFFF;
++	memset((void *)(uintptr_t)dev.dv_base, 0xFF,
++	    fbfs.line_length * fbvs.yres);
+ 
+ 	/* First seek to start */
+ 	min_x = fbvs.xres / 2 - width / 2;
+-	max_x = fbvs.xres / 2 + width / 2;
+ 	min_y = fbvs.yres / 2 - height / 2;
+-	max_y = fbvs.yres / 2 + height / 2;
+-	i = min_x * fbvs.xres + min_y;
+ 
+ 	/* Add the image data */
+-	for (i = ((min_y * fbvs.xres) + min_x) * bytespp; rows < height;) {
++	for (i = min_y * fbfs.line_length + min_x * bytespp;
++	    rows < height;) {
+ 		GET_PIXEL(data, pixel);
+ 
+ 		((unsigned char *)((u32_t) dev.dv_base + i))[0] = pixel[2];
+@@ -405,10 +411,9 @@ paint_centered(int minor, char *data, int width, int height)
+ 			 */
+ 			x_painted = 0;
+ 			rows++;
+-			i = (((min_y + rows) * fbvs.xres) + min_x) * 4;
++			i = (min_y + rows) * fbfs.line_length + min_x * bytespp;
+ 		} else {
+ 			i += 4;
+ 		}
+ 	}
+ }
+-
+diff --git a/minix/include/minix/com.h b/minix/include/minix/com.h
+index 637f77c0..22fbdd53 100644
+--- a/minix/include/minix/com.h
++++ b/minix/include/minix/com.h
+@@ -334,6 +334,7 @@
+ #   define GET_CPUINFO    23    /* get information about cpus */
+ #   define GET_REGS	  24	/* get general process registers */
+ #   define GET_RUSAGE	  25	/* get resource usage */
++#   define GET_KINFO_FRAMEBUFFER 26 /* get validated framebuffer information */
+ 
+ /* Subfunctions for SYS_PRIVCTL */
+ #define SYS_PRIV_ALLOW		1	/* Allow process to run */
+diff --git a/minix/kernel/arch/i386/pre_init.c b/minix/kernel/arch/i386/pre_init.c
+index 21822b52..88761e28 100644
+--- a/minix/kernel/arch/i386/pre_init.c
++++ b/minix/kernel/arch/i386/pre_init.c
+@@ -27,6 +27,7 @@
+ /* to-be-built kinfo struct, diagnostics buffer */
+ kinfo_t kinfo;
+ struct kmessages kmessages;
++struct minix_framebuffer_info kinfo_framebuffer;
+ 
+ /* pg_utils.c uses this; in this phase, there is a 1:1 mapping. */
+ phys_bytes vir2phys(void *addr) { return (phys_bytes) addr; } 
+@@ -82,6 +83,86 @@ static int mb_set_param(char *bigbuf, char *name, char *value, kinfo_t *cbi)
+ 	return 0;
+ }
+ 
++static int
++framebuffer_color_field_valid(unsigned int pos, unsigned int size,
++	unsigned int depth)
++{
++	return size == 0 ? pos == 0 : pos < depth && size <= depth - pos;
++}
++
++static int
++framebuffer_info_valid(const struct minix_framebuffer_info *fb)
++{
++	uint64_t min_stride, length, end;
++	unsigned int depth;
++
++	if (fb->mfi_magic != MINIX_FRAMEBUFFER_INFO_MAGIC ||
++	    fb->mfi_version != MINIX_FRAMEBUFFER_INFO_VERSION ||
++	    fb->mfi_size != sizeof(*fb) || fb->mfi_physaddr == 0 ||
++	    fb->mfi_physaddr > 0xffffffffULL ||
++	    fb->mfi_width == 0 || fb->mfi_width > 8192 ||
++	    fb->mfi_height == 0 || fb->mfi_height > 8192)
++		return 0;
++
++	depth = fb->mfi_depth;
++	if (depth != 8 && depth != 15 && depth != 16 &&
++	    depth != 24 && depth != 32)
++		return 0;
++
++	min_stride = ((uint64_t)fb->mfi_width * depth + 7) / 8;
++	if (fb->mfi_stride < min_stride || fb->mfi_stride > 1024 * 1024)
++		return 0;
++
++	length = (uint64_t)fb->mfi_stride * fb->mfi_height;
++	end = fb->mfi_physaddr + length;
++	if (length == 0 || length > 256ULL * 1024 * 1024 ||
++	    end < fb->mfi_physaddr || end > 0x100000000ULL)
++		return 0;
++
++	if (!framebuffer_color_field_valid(fb->mfi_rpos, fb->mfi_rnum,
++		depth) ||
++	    !framebuffer_color_field_valid(fb->mfi_gpos, fb->mfi_gnum,
++		depth) ||
++	    !framebuffer_color_field_valid(fb->mfi_bpos, fb->mfi_bnum,
++		depth))
++		return 0;
++
++	if (depth != 8 &&
++	    (fb->mfi_rnum == 0 || fb->mfi_gnum == 0 || fb->mfi_bnum == 0))
++		return 0;
++
++	return 1;
++}
++
++static void
++get_framebuffer_info(const multiboot_info_t *mbi)
++{
++	struct minix_framebuffer_info fb;
++	phys_bytes fbinfo_phys;
++	uint64_t lowmem_end;
++
++	memset(&kinfo_framebuffer, 0, sizeof(kinfo_framebuffer));
++	if ((mbi->mi_flags & MULTIBOOT_INFO_HAS_MINIX_FRAMEBUFFER) == 0)
++		return;
++
++	fbinfo_phys = (phys_bytes)mbi->mi_minix_framebuffer_info;
++	lowmem_end = (uint64_t)mbi->mi_mem_lower * 1024;
++	if (fbinfo_phys < 0x1000 || lowmem_end > 0x100000ULL ||
++	    (uint64_t)fbinfo_phys > lowmem_end ||
++	    sizeof(fb) > lowmem_end - (uint64_t)fbinfo_phys) {
++		printf("MINIX: ignoring invalid VBE framebuffer pointer\n");
++		return;
++	}
++
++	memcpy(&fb, (const void *)fbinfo_phys, sizeof(fb));
++	if (!framebuffer_info_valid(&fb)) {
++		printf("MINIX: ignoring invalid VBE framebuffer metadata\n");
++		return;
++	}
++
++	kinfo_framebuffer = fb;
++}
++
+ int overlaps(multiboot_module_t *mod, int n, int cmp_mod)
+ {
+ 	multiboot_module_t *cmp = &mod[cmp_mod];
+@@ -114,6 +195,7 @@ void get_parameters(u32_t ebx, kinfo_t *cbi)
+ 
+ 	/* get our own copy of the multiboot info struct and module list */
+ 	memcpy((void *) mbi, (void *) ebx, sizeof(*mbi));
++	get_framebuffer_info(mbi);
+ 
+ 	/* Set various bits of info for the higher-level kernel. */
+ 	cbi->mem_high_phys = 0;
+diff --git a/minix/kernel/glo.h b/minix/kernel/glo.h
+index ace161e9..1b95f2b2 100644
+--- a/minix/kernel/glo.h
++++ b/minix/kernel/glo.h
+@@ -14,12 +14,18 @@
+ #include <minix/config.h>
+ #include <minix/ipcconst.h>
+ #include <machine/archtypes.h>
++#ifdef __i386__
++#include <machine/framebuffer.h>
++#endif
+ #include "archconst.h"
+ #include "config.h"
+ #include "debug.h"
+ 
+ /* Kernel information structures. This groups vital kernel information. */
+ extern struct kinfo kinfo;		  /* kernel information for users */
++#ifdef __i386__
++extern struct minix_framebuffer_info kinfo_framebuffer;
++#endif
+ extern struct machine machine;		  /* machine information for users */
+ extern struct kmessages kmessages;  	  /* diagnostic messages in kernel */
+ extern struct loadinfo loadinfo;	  /* status of load average */
+diff --git a/minix/kernel/main.c b/minix/kernel/main.c
+index a5b4236b..c18b8865 100644
+--- a/minix/kernel/main.c
++++ b/minix/kernel/main.c
+@@ -9,6 +9,9 @@
+  *   prepare_shutdown:	prepare to take MINIX down
+  */
+ #include "kernel/kernel.h"
++#ifdef __i386__
++#include <machine/framebuffer.h>
++#endif
+ #include <string.h>
+ #include <stdlib.h>
+ #include <assert.h>
+@@ -32,6 +35,10 @@
+ #endif
+ #include "spinlock.h"
+ 
++#ifdef __i386__
++extern struct minix_framebuffer_info __k_unpaged_kinfo_framebuffer;
++#endif
++
+ /* dummy for linking */
+ char *** _penviron;
+ 
+@@ -131,6 +138,10 @@ void kmain(kinfo_t *local_cbi)
+ 
+   /* save a global copy of the boot parameters */
+   memcpy(&kinfo, local_cbi, sizeof(kinfo));
++#ifdef __i386__
++  memcpy(&kinfo_framebuffer, &__k_unpaged_kinfo_framebuffer,
++      sizeof(kinfo_framebuffer));
++#endif
+   memcpy(&kmess, kinfo.kmess, sizeof(kmess));
+ 
+    /* We have done this exercise in pre_init so we expect this code
+diff --git a/minix/kernel/system/do_getinfo.c b/minix/kernel/system/do_getinfo.c
+index 6d8530a1..29e70509 100644
+--- a/minix/kernel/system/do_getinfo.c
++++ b/minix/kernel/system/do_getinfo.c
+@@ -19,6 +19,9 @@
+ 
+ #include "kernel/system.h"
+ 
++#ifdef __i386__
++#include <machine/framebuffer.h>
++#endif
+ 
+ #if USE_GETINFO
+ 
+@@ -67,6 +70,13 @@ int do_getinfo(struct proc * caller, message * m_ptr)
+         src_vir = (vir_bytes) &kinfo;
+         break;
+     }
++#ifdef __i386__
++    case GET_KINFO_FRAMEBUFFER: {
++        length = sizeof(kinfo_framebuffer);
++        src_vir = (vir_bytes) &kinfo_framebuffer;
++        break;
++    }
++#endif
+     case GET_LOADINFO: {
+         length = sizeof(struct loadinfo);
+         src_vir = (vir_bytes) &kloadinfo;
+@@ -238,4 +248,3 @@ int do_getinfo(struct proc * caller, message * m_ptr)
+ }
+ 
+ #endif /* USE_GETINFO */
+-
+diff --git a/minix/kernel/usermapped_data.c b/minix/kernel/usermapped_data.c
+index 4ee09f62..41110ea0 100644
+--- a/minix/kernel/usermapped_data.c
++++ b/minix/kernel/usermapped_data.c
+@@ -5,6 +5,9 @@ struct minix_kerninfo minix_kerninfo __section(".usermapped");
+ 
+ /* Kernel information structures. */
+ struct kinfo kinfo __section(".usermapped");		/* kernel information for users */
++#ifdef __i386__
++struct minix_framebuffer_info kinfo_framebuffer __section(".usermapped");
++#endif
+ struct machine machine __section(".usermapped");	/* machine information for users */
+ struct kmessages kmessages __section(".usermapped");	/* diagnostic messages in kernel */
+ struct loadinfo loadinfo __section(".usermapped");	/* status of load average */
+diff --git a/sys/arch/i386/include/Makefile b/sys/arch/i386/include/Makefile
+index 363431dd..1ab06f66 100644
+--- a/sys/arch/i386/include/Makefile
++++ b/sys/arch/i386/include/Makefile
+@@ -15,7 +15,7 @@ INCS=	ansi.h asm.h \
+ 	\
+ 	\
+ 	limits.h lock.h \
+-	math.h mcontext.h mutex.h multiboot.h \
++	math.h mcontext.h mutex.h multiboot.h framebuffer.h \
+ 	npx.h \
+ 	param.h pcb.h pio.h proc.h profile.h \
+ 	ptrace.h \
+diff --git a/sys/arch/i386/include/multiboot.h b/sys/arch/i386/include/multiboot.h
+index a11d41e9..028b8999 100644
+--- a/sys/arch/i386/include/multiboot.h
++++ b/sys/arch/i386/include/multiboot.h
+@@ -96,10 +96,13 @@ extern struct multiboot_header *Multiboot_Header;
+ #define MULTIBOOT_INFO_HAS_LOADER_NAME	0x00000200
+ #define MULTIBOOT_INFO_HAS_APM_TABLE	0x00000400
+ #define MULTIBOOT_INFO_HAS_VBE		0x00000800
++#define MULTIBOOT_INFO_HAS_MINIX_FRAMEBUFFER	0x80000000U
+ 
+ #if defined(__minix) && !defined(__ASSEMBLY__) && (defined(_MINIX_SYSTEM) || defined(_STANDALONE))
+ 
+ #if !defined(_LOCORE)
++#include "framebuffer.h"
++
+ struct multiboot_info {
+ 	uint32_t	mi_flags;
+ 
+@@ -144,7 +147,10 @@ struct multiboot_info {
+ 	void *		unused_mi_apm_table;
+ 
+ 	/* Valid if mi_flags sets MULTIBOOT_INFO_HAS_VBE. */
+-	void *		unused_mi_vbe_control_info;
++	union {
++		void *		unused_mi_vbe_control_info;
++		struct minix_framebuffer_info *mi_minix_framebuffer_info;
++	};
+ 	void *		unused_mi_vbe_mode_info;
+ 	paddr_t		unused_mi_vbe_interface_seg;
+ 	paddr_t		unused_mi_vbe_interface_off;
+diff --git a/sys/arch/i386/stand/lib/exec.c b/sys/arch/i386/stand/lib/exec.c
+index 3c0b94c4..9c2b1526 100644
+--- a/sys/arch/i386/stand/lib/exec.c
++++ b/sys/arch/i386/stand/lib/exec.c
+@@ -677,13 +677,43 @@ exec_multiboot(const char *file, char *args)
+ 	u_long		extmem;
+ 	u_long		basemem;
+ 	char		*cmdline;
++	struct minix_framebuffer_info *fbinfo;
+ 
+ 	mbi = alloc(sizeof(struct multiboot_info));
++	memset(mbi, 0, sizeof(*mbi));
+ 	mbi->mi_flags = MULTIBOOT_INFO_HAS_MEMORY;
+ 
+ 	if (common_load_kernel(file, &basemem, &extmem, 0, 0, marks))
+ 		goto out;
+ 
++	/* Configure VBE before handing control to the MINIX kernel. */
++	if (vbe_commit() == 0 && btinfo_framebuffer.physaddr != 0) {
++		fbinfo = alloc(sizeof(*fbinfo));
++		if (fbinfo == NULL) {
++			printf("WARNING: couldn't allocate MINIX framebuffer handoff\n");
++		} else {
++			memset(fbinfo, 0, sizeof(*fbinfo));
++			fbinfo->mfi_magic = MINIX_FRAMEBUFFER_INFO_MAGIC;
++			fbinfo->mfi_version = MINIX_FRAMEBUFFER_INFO_VERSION;
++			fbinfo->mfi_size = sizeof(*fbinfo);
++			fbinfo->mfi_physaddr = btinfo_framebuffer.physaddr;
++			fbinfo->mfi_width = btinfo_framebuffer.width;
++			fbinfo->mfi_height = btinfo_framebuffer.height;
++			fbinfo->mfi_stride = btinfo_framebuffer.stride;
++			fbinfo->mfi_depth = btinfo_framebuffer.depth;
++			fbinfo->mfi_rnum = btinfo_framebuffer.rnum;
++			fbinfo->mfi_gnum = btinfo_framebuffer.gnum;
++			fbinfo->mfi_bnum = btinfo_framebuffer.bnum;
++			fbinfo->mfi_rpos = btinfo_framebuffer.rpos;
++			fbinfo->mfi_gpos = btinfo_framebuffer.gpos;
++			fbinfo->mfi_bpos = btinfo_framebuffer.bpos;
++			fbinfo->mfi_vbemode = btinfo_framebuffer.vbemode;
++			mbi->mi_minix_framebuffer_info =
++			    (struct minix_framebuffer_info *)vtophys(fbinfo);
++			mbi->mi_flags |= MULTIBOOT_INFO_HAS_MINIX_FRAMEBUFFER;
++		}
++	}
++
+ 	mbi->mi_mem_upper = extmem;
+ 	mbi->mi_mem_lower = basemem;
+ 
+diff --git a/minix/drivers/video/fb/arch/i386/Makefile.inc b/minix/drivers/video/fb/arch/i386/Makefile.inc
+new file mode 100644
+index 00000000..affe2fd2
+--- /dev/null
++++ b/minix/drivers/video/fb/arch/i386/Makefile.inc
+@@ -0,0 +1,6 @@
++.include <bsd.own.mk>
++
++HERE=${.CURDIR}/arch/${MACHINE_ARCH}
++.PATH: ${HERE}
++
++SRCS+=	fb_arch.c
+diff --git a/minix/drivers/video/fb/arch/i386/fb_arch.c b/minix/drivers/video/fb/arch/i386/fb_arch.c
+new file mode 100644
+index 00000000..9e64d272
+--- /dev/null
++++ b/minix/drivers/video/fb/arch/i386/fb_arch.c
+@@ -0,0 +1,185 @@
++/* Architecture-dependent VBE framebuffer support for x86. */
++
++#include <minix/chardriver.h>
++#include <minix/com.h>
++#include <minix/drivers.h>
++#include <minix/fb.h>
++#include <minix/syslib.h>
++#include <minix/type.h>
++#include <minix/vm.h>
++#include <dev/videomode/videomode.h>
++#include <dev/videomode/edidvar.h>
++#include <machine/framebuffer.h>
++#include <machine/vmparam.h>
++#include <sys/mman.h>
++#include <sys/param.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++
++#include "fb.h"
++
++#define MAX_FRAMEBUFFER_SIZE (256ULL * 1024 * 1024)
++
++static struct minix_framebuffer_info framebuffer_info;
++static struct fb_fix_screeninfo fixed_info;
++static struct fb_var_screeninfo variable_info;
++static vir_bytes framebuffer_base;
++static size_t framebuffer_size;
++static int initialized;
++
++static int
++framebuffer_info_valid(const struct minix_framebuffer_info *info)
++{
++	uint64_t size, end;
++
++	if (info->mfi_magic != MINIX_FRAMEBUFFER_INFO_MAGIC ||
++	    info->mfi_version != MINIX_FRAMEBUFFER_INFO_VERSION ||
++	    info->mfi_size != sizeof(*info) ||
++	    info->mfi_physaddr == 0 || info->mfi_physaddr > 0xffffffffULL ||
++	    info->mfi_width == 0 || info->mfi_width > 8192 ||
++	    info->mfi_height == 0 || info->mfi_height > 8192 ||
++	    info->mfi_depth != 32 ||
++	    info->mfi_rnum != 8 || info->mfi_gnum != 8 ||
++	    info->mfi_bnum != 8 || info->mfi_rpos != 16 ||
++	    info->mfi_gpos != 8 || info->mfi_bpos != 0)
++		return 0;
++
++	if (info->mfi_stride < (uint64_t)info->mfi_width * 4 ||
++	    info->mfi_stride > 1024 * 1024)
++		return 0;
++
++	size = (uint64_t)info->mfi_stride * info->mfi_height;
++	end = info->mfi_physaddr + size;
++	if (size == 0 || size > MAX_FRAMEBUFFER_SIZE ||
++	    end < info->mfi_physaddr || end > 0xffffffffULL)
++		return 0;
++
++	return 1;
++}
++
++int
++arch_fb_init(int minor, struct edid_info *UNUSED(info))
++{
++	struct minix_mem_range memory_range;
++	uint64_t map_start, map_end, fb_end;
++	void *mapping;
++	int r;
++
++	if (minor != 0)
++		return ENXIO;
++	if (initialized)
++		return OK;
++
++	memset(&framebuffer_info, 0, sizeof(framebuffer_info));
++	r = sys_getinfo(GET_KINFO_FRAMEBUFFER, &framebuffer_info,
++	    (int)sizeof(framebuffer_info), NULL, 0);
++	if (r != OK) {
++		printf("fb: unable to get VBE framebuffer metadata: %d\n", r);
++		return r;
++	}
++	if (!framebuffer_info_valid(&framebuffer_info)) {
++		printf("fb: no supported 32-bit VBE framebuffer is available\n");
++		return ENODEV;
++	}
++
++	framebuffer_size = (size_t)((uint64_t)framebuffer_info.mfi_stride *
++	    framebuffer_info.mfi_height);
++	map_start = framebuffer_info.mfi_physaddr &
++	    ~((uint64_t)PAGE_SIZE - 1);
++	fb_end = framebuffer_info.mfi_physaddr + framebuffer_size;
++	map_end = (fb_end + PAGE_SIZE - 1) & ~((uint64_t)PAGE_SIZE - 1);
++	if (map_end <= map_start || map_end > 0xffffffffULL)
++		return EINVAL;
++
++	memory_range.mr_base = (phys_bytes)map_start;
++	memory_range.mr_limit = (phys_bytes)map_end;
++	r = sys_privctl(SELF, SYS_PRIV_ADD_MEM, &memory_range);
++	if (r != OK) {
++		printf("fb: unable to authorize VBE framebuffer mapping: %d\n", r);
++		return r;
++	}
++
++	mapping = vm_map_phys(SELF, (void *)(uintptr_t)map_start,
++	    (size_t)(map_end - map_start));
++	if (mapping == MAP_FAILED) {
++		printf("fb: unable to map VBE framebuffer\n");
++		return ENOMEM;
++	}
++	framebuffer_base = (vir_bytes)mapping +
++	    (vir_bytes)(framebuffer_info.mfi_physaddr - map_start);
++
++	memset(&fixed_info, 0, sizeof(fixed_info));
++	strlcpy(fixed_info.id, "GiroTron VBE", sizeof(fixed_info.id));
++	fixed_info.line_length = framebuffer_info.mfi_stride;
++
++	memset(&variable_info, 0, sizeof(variable_info));
++	variable_info.xres = framebuffer_info.mfi_width;
++	variable_info.yres = framebuffer_info.mfi_height;
++	variable_info.xres_virtual = framebuffer_info.mfi_width;
++	variable_info.yres_virtual = framebuffer_info.mfi_height;
++	variable_info.bits_per_pixel = framebuffer_info.mfi_depth;
++	variable_info.red.offset = framebuffer_info.mfi_rpos;
++	variable_info.red.length = framebuffer_info.mfi_rnum;
++	variable_info.green.offset = framebuffer_info.mfi_gpos;
++	variable_info.green.length = framebuffer_info.mfi_gnum;
++	variable_info.blue.offset = framebuffer_info.mfi_bpos;
++	variable_info.blue.length = framebuffer_info.mfi_bnum;
++	initialized = 1;
++
++	printf("fb: VBE %ux%u, %u bpp, stride %u\n",
++	    framebuffer_info.mfi_width, framebuffer_info.mfi_height,
++	    framebuffer_info.mfi_depth, framebuffer_info.mfi_stride);
++	return OK;
++}
++
++int
++arch_get_device(int minor, struct device *dev)
++{
++	if (!initialized || minor != 0)
++		return ENXIO;
++
++	dev->dv_base = framebuffer_base;
++	dev->dv_size = framebuffer_size;
++	return OK;
++}
++
++int
++arch_get_varscreeninfo(int minor, struct fb_var_screeninfo *info)
++{
++	if (!initialized || minor != 0)
++		return ENXIO;
++
++	*info = variable_info;
++	return OK;
++}
++
++int
++arch_put_varscreeninfo(int minor, struct fb_var_screeninfo *info)
++{
++	if (!initialized || minor != 0)
++		return ENXIO;
++	if (info->xres != variable_info.xres ||
++	    info->yres != variable_info.yres ||
++	    info->bits_per_pixel != variable_info.bits_per_pixel ||
++	    info->xoffset != 0 || info->yoffset != 0)
++		return EINVAL;
++
++	return OK;
++}
++
++int
++arch_get_fixscreeninfo(int minor, struct fb_fix_screeninfo *info)
++{
++	if (!initialized || minor != 0)
++		return ENXIO;
++
++	*info = fixed_info;
++	return OK;
++}
++
++int
++arch_pan_display(int minor, struct fb_var_screeninfo *info)
++{
++	return arch_put_varscreeninfo(minor, info);
++}
+diff --git a/sys/arch/i386/include/framebuffer.h b/sys/arch/i386/include/framebuffer.h
+new file mode 100644
+index 00000000..e528d006
+--- /dev/null
++++ b/sys/arch/i386/include/framebuffer.h
+@@ -0,0 +1,28 @@
++#ifndef _I386_FRAMEBUFFER_H
++#define _I386_FRAMEBUFFER_H
++
++#include <machine/types.h>
++
++struct minix_framebuffer_info {
++	uint32_t	mfi_magic;
++	uint16_t	mfi_version;
++	uint16_t	mfi_size;
++	uint64_t	mfi_physaddr;
++	uint32_t	mfi_width;
++	uint32_t	mfi_height;
++	uint32_t	mfi_stride;
++	uint8_t		mfi_depth;
++	uint8_t		mfi_rnum;
++	uint8_t		mfi_gnum;
++	uint8_t		mfi_bnum;
++	uint8_t		mfi_rpos;
++	uint8_t		mfi_gpos;
++	uint8_t		mfi_bpos;
++	uint16_t	mfi_vbemode;
++	uint8_t		mfi_reserved[4];
++};
++
++#define MINIX_FRAMEBUFFER_INFO_MAGIC	0x47424631U
++#define MINIX_FRAMEBUFFER_INFO_VERSION	1
++
++#endif
+diff --git a/releasetools/release.functions b/releasetools/release.functions
+index 8c0e4a4b..adfe9c28 100644
+--- a/releasetools/release.functions
++++ b/releasetools/release.functions
+@@ -62,10 +62,12 @@ cd_root_changes()
+ cat >$CDFILES/boot.cfg <<END_BOOT_CFG
+-banner=Welcome to the MINIX 3 installation CD
++banner=Welcome to GiroTron
+ banner================================================================================
+ banner=
+-menu=Regular MINIX 3:multiboot /kernel bootcd=1 cdproberoot=1 rootdevname=ram disable=inet
+-menu=Regular MINIX 3 (with AHCI):multiboot /kernel bootcd=1 cdproberoot=1 rootdevname=ram disable=inet ahci=yes
++menu=GiroTron (compatibility mode):multiboot /kernel bootcd=1 cdproberoot=1 rootdevname=ram disable=inet
++menu=GiroTron (AHCI):multiboot /kernel bootcd=1 cdproberoot=1 rootdevname=ram disable=inet ahci=yes
++menu=GiroTron VBE:vesa 1024x768x32;multiboot /kernel bootcd=1 cdproberoot=1 rootdevname=ram console=tty00
++menu=Edit GiroTron boot options:edit
+ menu=Drop to boot prompt:prompt
+ clear=1
+ timeout=10
+-default=1
++default=3

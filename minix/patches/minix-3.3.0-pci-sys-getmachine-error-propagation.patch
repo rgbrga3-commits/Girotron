@@ -1,0 +1,6 @@
+diff --git a/minix/drivers/bus/pci/pci.c b/minix/drivers/bus/pci/pci.c
+--- a/minix/drivers/bus/pci/pci.c
++++ b/minix/drivers/bus/pci/pci.c
+@@ -171,1 +171,1 @@
+-		return ENODEV;
++		return r;

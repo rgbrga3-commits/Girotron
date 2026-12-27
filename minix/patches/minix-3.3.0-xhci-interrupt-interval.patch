@@ -1,0 +1,68 @@
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -114,3 +114,4 @@
+ #define XHCI_EP_CERR			(3u << 1)
+ #define XHCI_EP_TYPE_SHIFT		3u
++#define XHCI_EP_INTERVAL_SHIFT		16u
+ #define XHCI_EP_MPS_SHIFT		16u
+@@ -694,4 +695,5 @@
+ 	unsigned int entries;
+ 	unsigned int type;
++	unsigned int interval;
+ 	unsigned int packet_size;
+ 	unsigned int slot_id;
+@@ -730,11 +732,53 @@
+ 	if (request->type == HCD_TRANSFER_BULK)
+ 		type = request->direction == HCD_DIRECTION_IN ? 6u : 2u;
+ 	else if (request->type == HCD_TRANSFER_INTERRUPT)
+ 		type = request->direction == HCD_DIRECTION_IN ? 7u : 3u;
+ 	else {
+ 		xhci_ring_free(slot->endpoint[dci]);
+ 		slot->endpoint[dci] = NULL;
+ 		return EXIT_FAILURE;
+ 	}
++	interval = 0;
++	if (request->type == HCD_TRANSFER_INTERRUPT) {
++		unsigned int microframes;
++
++		if (request->interval == 0) {
++			USB_MSG("xHCI: interrupt endpoint has zero interval");
++			xhci_ring_free(slot->endpoint[dci]);
++			slot->endpoint[dci] = NULL;
++			return EXIT_FAILURE;
++		}
++		if (request->speed == HCD_SPEED_HIGH) {
++			if (request->interval > 16) {
++				USB_MSG("xHCI: invalid high-speed interval %u",
++					request->interval);
++				xhci_ring_free(slot->endpoint[dci]);
++				slot->endpoint[dci] = NULL;
++				return EXIT_FAILURE;
++			}
++			interval = request->interval - 1u;
++		} else if (request->speed == HCD_SPEED_FULL ||
++				request->speed == HCD_SPEED_LOW) {
++			microframes = request->interval * 8u;
++			while (microframes > 1u) {
++				microframes >>= 1;
++				interval++;
++			}
++			if (interval > 15u) {
++				USB_MSG("xHCI: invalid full/low-speed interval %u",
++					request->interval);
++				xhci_ring_free(slot->endpoint[dci]);
++				slot->endpoint[dci] = NULL;
++				return EXIT_FAILURE;
++			}
++		} else {
++			USB_MSG("xHCI: unsupported interrupt endpoint speed %u",
++				request->speed);
++			xhci_ring_free(slot->endpoint[dci]);
++			slot->endpoint[dci] = NULL;
++			return EXIT_FAILURE;
++		}
++	}
+ 	packet_size = request->max_packet_size & 0x7ffu;
++	input_endpoint[0] = interval << XHCI_EP_INTERVAL_SHIFT;
+ 	input_endpoint[1] = XHCI_EP_CERR | (type << XHCI_EP_TYPE_SHIFT) |

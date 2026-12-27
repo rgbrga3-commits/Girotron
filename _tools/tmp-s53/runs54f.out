@@ -1,0 +1,4 @@
+qemu pid 3584 monitor tcp:5633
+serial: 15772 bytes
+True
+qemu parado

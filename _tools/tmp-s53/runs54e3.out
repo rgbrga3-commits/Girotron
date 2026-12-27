@@ -1,0 +1,4 @@
+qemu pid 3112 monitor tcp:5632
+serial: 16032 bytes
+True
+qemu parado

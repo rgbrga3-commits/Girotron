@@ -1,0 +1,17 @@
+diff --git a/minix/drivers/usb/usb_storage/common.h b/minix/drivers/usb/usb_storage/common.h
+--- a/minix/drivers/usb/usb_storage/common.h
++++ b/minix/drivers/usb/usb_storage/common.h
+@@ -20,12 +20,2 @@
+-#define MASS_TRACE(message) do {					\
+-	static const char prefix[] = "USB_STORAGE-TRACE: ";		\
+-	static const char text[] = message "\n";			\
+-	int fd;								\
+-	if (access("/etc/girotron-usb-io-test", F_OK) == 0 &&		\
+-	    (fd = open("/dev/tty00", O_WRONLY)) >= 0) {			\
+-		write(fd, prefix, sizeof(prefix) - 1);			\
+-		write(fd, text, sizeof(text) - 1);			\
+-		close(fd);						\
+-	}								\
+-} while(0)
++#define MASS_TRACE(message) do { } while (0)
+ #define MASS_MSG(...) do {						\

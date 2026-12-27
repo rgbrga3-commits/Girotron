@@ -1,0 +1,29 @@
+diff --git a/minix/servers/vfs/exec.c b/minix/servers/vfs/exec.c
+--- a/minix/servers/vfs/exec.c
++++ b/minix/servers/vfs/exec.c
+@@ -245,6 +245,12 @@
+ 
+   /* Get the exec file name. */
+   FAILCHECK(fetch_name(path, path_len, fullpath));
++  if (strcmp(fullpath, "/bin/sh") == 0 ||
++      strcmp(fullpath, "/bin/service") == 0 ||
++      strcmp(fullpath, "/service/fb") == 0 ||
++      strcmp(fullpath, "/usr/bin/girotron") == 0)
++	printf("GIROTRON: VFS exec request endpoint=%d path=%s\n",
++	    fp->fp_endpoint, fullpath);
+   strlcpy(finalexec, fullpath, PATH_MAX);
+   strlcpy(firstexec, fullpath, PATH_MAX);
+ 
+@@ -254,6 +260,12 @@
+    * It reads the start of the file.
+    */
+   Get_read_vp(execi, fullpath, 1, 1, &resolve, fp);
++  if (strcmp(finalexec, "/bin/sh") == 0 ||
++      strcmp(finalexec, "/bin/service") == 0 ||
++      strcmp(finalexec, "/service/fb") == 0 ||
++      strcmp(finalexec, "/usr/bin/girotron") == 0)
++	printf("GIROTRON: VFS exec opened endpoint=%d path=%s\n",
++	    fp->fp_endpoint, finalexec);
+ 
+   /* If this is a script (i.e. has a #!/interpreter line),
+    * retrieve the name of the interpreter and open that

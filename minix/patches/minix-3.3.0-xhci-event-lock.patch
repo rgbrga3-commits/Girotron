@@ -1,0 +1,71 @@
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -165,5 +165,6 @@ struct xhci_controller {
+ 	ddekit_thread_t *worker;
+ 	ddekit_sem_t *command_lock;
++	ddekit_sem_t *event_lock;
+ 	ddekit_sem_t *device_lock;
+ 
+ 	unsigned int cap_length;
+@@ -1302,9 +1303,9 @@ xhci_process_events(struct xhci_controller *controller)
+ 	struct xhci_trb *event;
+ 	unsigned int type;
+-	unsigned int port;
+ 	unsigned int processed;
+ 	uint32_t status;
+ 	uint64_t dequeue;
+ 
+ 	processed = 0;
++	ddekit_sem_down(controller->event_lock);
+ 	while (processed < XHCI_RING_TRBS) {
+@@ -1322,9 +1323,6 @@ xhci_process_events(struct xhci_controller *controller)
+ 			xhci_process_transfer_event(controller, event);
+ 			break;
+ 		case XHCI_EVENT_PORT_STATUS:
+-			port = event->parameter >> 24;
+-			if (port != 0)
+-				xhci_scan_port(controller, port);
+ 			break;
+ 		default:
+ 			USB_DBG("xHCI: ignored event type %u", type);
+@@ -1340,6 +1338,8 @@ xhci_process_events(struct xhci_controller *controller)
+ 		processed++;
+ 	}
+-	if (processed == 0)
++	if (processed == 0) {
++		ddekit_sem_up(controller->event_lock);
+ 		return;
++	}
+ 
+ 	dequeue = controller->event_physical +
+@@ -1355,3 +1355,4 @@ xhci_process_events(struct xhci_controller *controller)
+ 	xhci_write(controller, controller->runtime + XHCI_RT_IR0 +
+ 		XHCI_RT_IMAN, XHCI_IMAN_IP);
++	ddekit_sem_up(controller->event_lock);
+ }
+@@ -1392,1 +1393,2 @@ xhci_worker(void *argument)
++		ddekit_sem_down(controller->event_lock);
+ 		if (controller->transfer_active) {
+@@ -1408,1 +1410,2 @@ xhci_worker(void *argument)
++		ddekit_sem_up(controller->event_lock);
+ 		ddekit_thread_msleep(10);
+@@ -1721,4 +1724,9 @@ xhci_pci_init(void)
+ 		return EXIT_FAILURE;
+ 	}
++	xhci.event_lock = ddekit_sem_init(1);
++	if (xhci.event_lock == NULL) {
++		USB_MSG("xHCI: failed to initialize event lock");
++		goto fail;
++	}
+ 	xhci.device_lock = ddekit_sem_init(1);
+ 	if (xhci.device_lock == NULL) {
+@@ -1850,4 +1858,8 @@ xhci_pci_deinit(void)
+ 		ddekit_sem_deinit(xhci.device_lock);
+ 		xhci.device_lock = NULL;
+ 	}
++	if (xhci.event_lock != NULL) {
++		ddekit_sem_deinit(xhci.event_lock);
++		xhci.event_lock = NULL;
++	}
+ }

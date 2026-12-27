@@ -1,0 +1,50 @@
+diff --git a/minix/servers/vfs/main.c b/minix/servers/vfs/main.c
+--- a/minix/servers/vfs/main.c
++++ b/minix/servers/vfs/main.c
+@@ -400,8 +400,10 @@
+   char *mount_type = "mfs"; /* FIXME: use boot image process name instead */
+   char *mount_label = "fs_imgrd"; /* FIXME: obtain this from RS */
+ 
++  printf("VFS: starting initial imgrd mount\n");
+   r = mount_fs(DEV_IMGRD, "bootramdisk", "/", MFS_PROC_NR, 0, mount_type,
+ 	mount_label);
++  printf("VFS: initial imgrd mount returned %d\n", r);
+   if (r != OK)
+ 	panic("Failed to initialize root");
+   receive_from = ANY;
+diff --git a/minix/fs/mfs/mount.c b/minix/fs/mfs/mount.c
+--- a/minix/fs/mfs/mount.c
++++ b/minix/fs/mfs/mount.c
+@@ -20,5 +20,6 @@
+   int readonly, isroot;
+ 
++  printf("MFS: initial readsuper entered\n");
+   fs_dev    = fs_m_in.m_vfs_fs_readsuper.device;
+   label_gid = fs_m_in.m_vfs_fs_readsuper.grant;
+   label_len = fs_m_in.m_vfs_fs_readsuper.path_len;
+@@ -47,10 +48,13 @@
+   if (bdev_open(fs_dev, readonly ? BDEV_R_BIT : (BDEV_R_BIT|BDEV_W_BIT) ) !=
+ 		OK) {
++        printf("MFS: block device open failed\n");
+         return(EINVAL);
+   }
+   
+   /* Fill in the super block. */
+   superblock.s_dev = fs_dev;	/* read_super() needs to know which dev */
+   r = read_super(&superblock);
++  printf("MFS: read_super returned %d, magic 0x%x, block size %u\n", r,
++	superblock.s_magic, superblock.s_block_size);
+ 
+   /* Is it recognized as a Minix filesystem? */
+@@ -82,5 +86,6 @@
+   
+   /* Get the root inode of the mounted file system. */
++  printf("MFS: reading root inode\n");
+   if( (root_ip = get_inode(fs_dev, ROOT_INODE)) == NULL)  {
+ 	printf("MFS: couldn't get root inode\n");
+ 	superblock.s_dev = NO_DEV;
+@@ -108,3 +113,4 @@
+   fs_m_out.m_fs_vfs_readsuper.flags = RES_HASPEEK;
+ 
++  printf("MFS: root inode ready; readsuper returning\n");
+   /* Mark it dirty */

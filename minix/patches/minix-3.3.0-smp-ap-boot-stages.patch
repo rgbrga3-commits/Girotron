@@ -1,0 +1,148 @@
+diff --git a/minix/kernel/arch/i386/arch_smp.c b/minix/kernel/arch/i386/arch_smp.c
+--- a/minix/kernel/arch/i386/arch_smp.c
++++ b/minix/kernel/arch/i386/arch_smp.c
+@@ -40,5 +40,33 @@
+ extern int panicking;
+ 
++enum {
++	SMP_AP_STARTUP_IDLE,
++	SMP_AP_STARTUP_ID_WRITTEN,
++	SMP_AP_STARTUP_INIT_DELIVERED,
++	SMP_AP_STARTUP_SIPI_DELIVERED,
++	SMP_AP_STARTUP_READY,
++	SMP_AP_STARTUP_TIMEOUT,
++	SMP_AP_STARTUP_INIT_ERROR,
++	SMP_AP_STARTUP_SIPI_ERROR
++};
++
++enum {
++	SMP_AP_BOOT_IDLE,
++	SMP_AP_BOOT_READY_PUBLISHED,
++	SMP_AP_BOOT_LOCK_ACQUIRED,
++	SMP_AP_BOOT_BKL_ACQUIRED,
++	SMP_AP_BOOT_CPU_IDENTIFIED,
++	SMP_AP_BOOT_TSS_READY,
++	SMP_AP_BOOT_LAPIC_READY,
++	SMP_AP_BOOT_FPU_READY,
++	SMP_AP_BOOT_TIMER_READY,
++	SMP_AP_BOOT_COUNTED,
++	SMP_AP_BOOT_LOCK_RELEASED
++};
++
++volatile u32_t girotron_smp_ap_startup_stage[CONFIG_MAX_CPUS];
++volatile u32_t girotron_smp_ap_boot_stage[CONFIG_MAX_CPUS];
++
+ static int volatile ap_cpu_ready;
+ static int volatile cpu_down;
+ 
+@@ -123,7 +155,7 @@ static void smp_start_aps(void)
+ 	phys_bytes __ap_id_phys;
+ 	struct proc *bootstrap_pt = get_cpulocal_var(ptproc);
+ 	unsigned long startup_polls;
+-
++	int startup_result;
+ 	if (ncpus <= 1) {
+ 		sync_syscall_stacks();
+ 		bsp_finish_booting();
+@@ -160,6 +192,7 @@ static void smp_start_aps(void)
+ 	 */
+ 	for (cpu = 0; cpu < ncpus; cpu++) {
+ 		ap_cpu_ready = -1;
++		girotron_smp_ap_startup_stage[cpu] = SMP_AP_STARTUP_IDLE;
+ 		/* Don't send INIT/SIPI to boot cpu.  */
+ 		if((apicid() == cpuid2apicid[cpu]) && 
+ 				(apicid() == bsp_lapic_id)) {
+@@ -169,13 +202,28 @@ static void smp_start_aps(void)
+ 
+ 		__ap_id = booting_cpu = cpu;
+ 		phys_copy((vir_bytes)&__ap_id, (vir_bytes)__ap_id_phys,
+ 			sizeof(__ap_id));
+ 		mfence();
+-		if (apic_send_init_ipi(cpu, trampoline_base) ||
+-				apic_send_startup_ipi(cpu, trampoline_base)) {
++		girotron_smp_ap_startup_stage[cpu] =
++		    SMP_AP_STARTUP_ID_WRITTEN;
++		startup_result = apic_send_init_ipi(cpu, trampoline_base);
++		if (startup_result != 0) {
++			girotron_smp_ap_startup_stage[cpu] =
++			    SMP_AP_STARTUP_INIT_ERROR;
+ 			printf("WARNING cannot boot cpu %d\n", cpu);
+ 			continue;
+ 		}
++		girotron_smp_ap_startup_stage[cpu] =
++		    SMP_AP_STARTUP_INIT_DELIVERED;
++		startup_result = apic_send_startup_ipi(cpu, trampoline_base);
++		if (startup_result != 0) {
++			girotron_smp_ap_startup_stage[cpu] =
++			    SMP_AP_STARTUP_SIPI_ERROR;
++			printf("WARNING cannot boot cpu %d\n", cpu);
++			continue;
++		}
++		girotron_smp_ap_startup_stage[cpu] =
++		    SMP_AP_STARTUP_SIPI_DELIVERED;
+ 
+ 		startup_polls = 0;
+ 		while (ap_cpu_ready != cpu &&
+@@ -181,9 +228,14 @@ static void smp_start_aps(void)
+ 			arch_pause();
+ 
+-		if (ap_cpu_ready == cpu)
++		if (ap_cpu_ready == cpu) {
++			girotron_smp_ap_startup_stage[cpu] =
++			    SMP_AP_STARTUP_READY;
+ 			cpu_set_flag(cpu, CPU_IS_READY);
+-		else
++		} else {
++			girotron_smp_ap_startup_stage[cpu] =
++			    SMP_AP_STARTUP_TIMEOUT;
+ 			printf("WARNING : CPU %d didn't boot\n", cpu);
++		}
+ 	}
+ 
+ 	phys_copy((vir_bytes)&biosresetvector, 0x467, sizeof(u32_t));
+@@ -242,6 +293,7 @@ static void ap_finish_booting(void)
+ {
+ 	unsigned cpu = cpuid;
+ 
++	girotron_smp_ap_boot_stage[cpu] = SMP_AP_BOOT_READY_PUBLISHED;
+ 	/* inform the world of our presence. */
+ 	ap_cpu_ready = cpu;
+ 
+@@ -254,20 +307,27 @@ static void ap_finish_booting(void)
+ 	 * enough, the boot_lock must be held.
+ 	 */
+ 	spinlock_lock(&boot_lock);
++	girotron_smp_ap_boot_stage[cpu] = SMP_AP_BOOT_LOCK_ACQUIRED;
+ 	BKL_LOCK();
++	girotron_smp_ap_boot_stage[cpu] = SMP_AP_BOOT_BKL_ACQUIRED;
+ 
+ 	printf("CPU %d is up\n", cpu);
+ 
+ 	cpu_identify();
++	girotron_smp_ap_boot_stage[cpu] = SMP_AP_BOOT_CPU_IDENTIFIED;
+ 	tss_init_cpu_entry(cpu);
++	girotron_smp_ap_boot_stage[cpu] = SMP_AP_BOOT_TSS_READY;
+ 
+ 	lapic_enable(cpu);
++	girotron_smp_ap_boot_stage[cpu] = SMP_AP_BOOT_LAPIC_READY;
+ 	fpu_init();
++	girotron_smp_ap_boot_stage[cpu] = SMP_AP_BOOT_FPU_READY;
+ 
+ 	if (app_cpu_init_timer(system_hz)) {
+ 		panic("FATAL : failed to initialize timer interrupts CPU %d, "
+ 				"cannot continue without any clock source!", cpu);
+ 	}
++	girotron_smp_ap_boot_stage[cpu] = SMP_AP_BOOT_TIMER_READY;
+ 
+ 	/* FIXME assign CPU local idle structure */
+ 	get_cpulocal_var(proc_ptr) = get_cpulocal_var_ptr(idle_proc);
+@@ -274,7 +335,9 @@ static void ap_finish_booting(void)
+ 	get_cpulocal_var(bill_ptr) = get_cpulocal_var_ptr(idle_proc);
+ 
+ 	ap_boot_finished(cpu);
++	girotron_smp_ap_boot_stage[cpu] = SMP_AP_BOOT_COUNTED;
+ 	spinlock_unlock(&boot_lock);
++	girotron_smp_ap_boot_stage[cpu] = SMP_AP_BOOT_LOCK_RELEASED;
+ 
+ 	sync_syscall_stacks();
+ 	switch_to_user();

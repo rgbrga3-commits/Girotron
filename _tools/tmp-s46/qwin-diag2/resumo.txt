@@ -1,0 +1,2 @@
+GiroTron: iniciando input: ativo
+GiroTron: entrada kbdmux=presente mousemux=presente (o desktop exige os dois)

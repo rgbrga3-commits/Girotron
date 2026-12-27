@@ -1,0 +1,101 @@
+== 1. objdump tsc_calibrate no e1000 do objdir ==
+0804aac0 <tsc_calibrate>:
+ 804aac0:	55                   	push   %ebp
+ 804aac1:	89 e5                	mov    %esp,%ebp
+ 804aac3:	83 ec 38             	sub    $0x38,%esp
+ 804aac6:	e8 81 02 00 00       	call   804ad4c <sys_hz>
+ 804aacb:	a3 e8 47 05 08       	mov    %eax,0x80547e8
+ 804aad0:	c7 44 24 10 00 00 00 	movl   $0x0,0x10(%esp)
+ 804aad7:	00 
+ 804aad8:	c7 44 24 0c 00 00 00 	movl   $0x0,0xc(%esp)
+ 804aadf:	00 
+ 804aae0:	c7 44 24 08 00 00 00 	movl   $0x0,0x8(%esp)
+ 804aae7:	00 
+ 804aae8:	8d 45 e8             	lea    -0x18(%ebp),%eax
+ 804aaeb:	89 44 24 04          	mov    %eax,0x4(%esp)
+ 804aaef:	c7 04 24 17 00 00 00 	movl   $0x17,(%esp)
+ 804aaf6:	e8 19 1b 00 00       	call   804c614 <sys_getinfo>
+ 804aafb:	85 c0                	test   %eax,%eax
+ 804aafd:	75 16                	jne    804ab15 <tsc_calibrate+0x55>
+ 804aaff:	8b 45 ec             	mov    -0x14(%ebp),%eax
+ 804ab02:	a3 e4 47 05 08       	mov    %eax,0x80547e4
+ 804ab07:	c7 05 e0 47 05 08 01 	movl   $0x1,0x80547e0
+ 804ab0e:	00 00 00 
+ 804ab11:	31 c0                	xor    %eax,%eax
+ 804ab13:	c9                   	leave  
+ 804ab14:	c3                   	ret    
+ 804ab15:	c7 04 24 04 0a 05 08 	movl   $0x8050a04,(%esp)
+ 804ab1c:	e8 2f 1c 00 00       	call   804c750 <printf>
+ 804ab21:	b8 ff ff ff ff       	mov    $0xffffffff,%eax
+ 804ab26:	c9                   	leave  
+ 804ab27:	c3                   	ret    
+
+== 2. objdump tsc_calibrate no e1000 de TRACE (63829 B)? ==
+-rwxr-xr-x 1 root root 62300 Dec 22 20:51 /root/obj.i386-nonpae/minix/drivers/net/e1000/e1000
+== 3. libsys.a e tsc_util.o ==
+ls: cannot access '/root/obj.i386-nonpae/minix/lib/libsys/arch/i386/tsc_util.o': No such file or directory
+-rw-r--r-- 1 root root 188284 Dec 22 19:49 /root/obj.i386-nonpae/minix/lib/libsys/libsys.a
+== 4. tsc_util.o: frame do tsc_calibrate ==
+objdump: '/root/obj.i386-nonpae/minix/lib/libsys/arch/i386/tsc_util.o': No such file
+== 5. membros de libsys.a com tsc_util ==
+tsc_util.o
+== 6. tmp-build-netdrv-nonpae.sh ==
+#!/bin/sh
+# S44T (2026-12-22): recompila libsys + e1000 + rtl8169 na arvore DA IMAGEM
+# (/root/minix-nonpae-fix-ps2, objdir /root/obj.i386-nonpae, phys_bytes 32).
+#
+# Porque nao /root/minix-src: essa arvore tem phys_bytes 64 bits desde o
+# type.h de 2026-12-04 e o VM da imagem le' val_len=0 -> vm_map_phys EINVAL.
+# Ver tmp-patch-tscutil-nonpae.py.
+set -eu
+NB=/root/obj.i386-nonpae/nbmake-i386
+T=/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools
+OBJ=/root/obj.i386-nonpae
+
+echo "== 1) patch tsc_util.c (idempotente) =="
+python3 "$T/tmp-patch-tscutil-nonpae.py"
+
+echo "== 2) libsys =="
+cd /root/minix-nonpae-fix-ps2/minix/lib/libsys
+touch arch/i386/tsc_util.c
+$NB >/tmp/nonpae-libsys.log 2>&1 || { tail -30 /tmp/nonpae-libsys.log; exit 1; }
+ls -l "$OBJ/minix/lib/libsys/libsys.a"
+
+echo "== 3) drivers =="
+for d in e1000 rtl8169; do
+    cd "/root/minix-nonpae-fix-ps2/minix/drivers/net/$d"
+    rm -f "$OBJ/minix/drivers/net/$d/$d"
+    $NB >"/tmp/nonpae-$d.log" 2>&1 || { tail -30 "/tmp/nonpae-$d.log"; exit 1; }
+    ls -l "$OBJ/minix/drivers/net/$d/$d"
+done
+
+echo "== fim =="
+sha256sum "$OBJ/minix/drivers/net/e1000/e1000" "$OBJ/minix/drivers/net/rtl8169/rtl8169"
+== 7. struct cpu_info (nonpae) ==
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h:15:struct cpu_info {
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-16-	u32_t	arch;
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-17-	u32_t	implementer;
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-18-	u32_t	part;
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-19-	u32_t	variant;
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-20-	u32_t	freq;		/* in MHz */
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-21-	u32_t	revision;
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-22-};
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-23-
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-24-typedef u32_t atomic_t;	/* access to an aligned 32bit value is atomic on ARM */
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-25-
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-26-#endif /* #ifndef _ARM_TYPES_H */
+/root/minix-nonpae-fix-ps2/minix/include/arch/earm/include/archtypes.h-27-
+--
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h:39:struct cpu_info {
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-40-	u8_t	vendor;
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-41-	u8_t	family;
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-42-	u8_t	model;
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-43-	u8_t	stepping;
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-44-	u32_t	freq;		/* in MHz */
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-45-	u32_t	flags[2];
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-46-};
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-47-
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-48-typedef u32_t atomic_t;	/* access to an aligned 32bit value is atomic on i386 */
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-49-
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-50-#endif /* #ifndef _I386_TYPES_H */
+/root/minix-nonpae-fix-ps2/minix/include/arch/i386/include/archtypes.h-51-

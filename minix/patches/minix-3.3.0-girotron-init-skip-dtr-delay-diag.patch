@@ -1,0 +1,9 @@
+diff --git a/sbin/init/init.c b/sbin/init/init.c
+--- a/sbin/init/init.c
++++ b/sbin/init/init.c
+@@ -711,3 +711,4 @@ setctty(const char *name)
+ 	boot_debug("init: setctty delay begin\n");
+-	(void)nanosleep(&dtrtime, NULL);	/* leave DTR low for a bit */
++	(void)dtrtime;
++	boot_debug("init: setctty delay bypassed\n");
+ 	boot_debug("init: setctty delay returned\n");

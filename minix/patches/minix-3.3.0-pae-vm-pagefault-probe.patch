@@ -1,0 +1,85 @@
+diff --git a/minix/include/minix/pae_probe_status.h b/minix/include/minix/pae_probe_status.h
+--- a/minix/include/minix/pae_probe_status.h
++++ b/minix/include/minix/pae_probe_status.h
+@@ -8,3 +8,5 @@
+ 	PAE_PROBE_VM_STACK_COPY_FAIL, PAE_PROBE_VM_EXEC_FAIL,
+-	PAE_PROBE_VM_READY
++	PAE_PROBE_VM_READY, PAE_PROBE_VM_PF_INVALID,
++	PAE_PROBE_VM_PF_PROTECTED, PAE_PROBE_VM_PF_READONLY,
++	PAE_PROBE_VM_PF_UNHANDLED
+ };
+diff --git a/minix/servers/vm/proto.h b/minix/servers/vm/proto.h
+--- a/minix/servers/vm/proto.h
++++ b/minix/servers/vm/proto.h
+@@ -12,8 +12,12 @@
+ #include <minix/vm.h>
+ #include <minix/timers.h>
+ #include <stdio.h>
++#include <stdint.h>
+ 
+ #include "pt.h"
+ #include "vm.h"
+ 
++void pae_probe_vm_update(uint32_t stage, int error, vir_bytes vsp,
++	size_t length, vir_bytes region);
++
+ /* acl.c */
+diff --git a/minix/servers/vm/main.c b/minix/servers/vm/main.c
+--- a/minix/servers/vm/main.c
++++ b/minix/servers/vm/main.c
+@@ -233,2 +233,2 @@
+-static void
++void
+ pae_probe_vm_update(uint32_t stage, int error, vir_bytes vsp,
+diff --git a/minix/servers/vm/pagefaults.c b/minix/servers/vm/pagefaults.c
+--- a/minix/servers/vm/pagefaults.c
++++ b/minix/servers/vm/pagefaults.c
+@@ -15,5 +15,6 @@
+ #include <minix/safecopies.h>
+ #include <minix/bitmap.h>
+ #include <minix/vfsif.h>
++#include <minix/pae_probe_status.h>
+ 
+ #include <machine/vmparam.h>
+@@ -94,2 +95,4 @@
+ 		if(PFERR_PROT(err))  {
++			pae_probe_vm_update(PAE_PROBE_VM_PF_PROTECTED, err,
++				addr, 0, 0);
+ 			printf("VM: PAE_SIGSEGV_PROTECTED endpoint=%d addr=0x%lx; %s\n",
+@@ -98,3 +101,5 @@
+ 		} else {
+ 			assert(PFERR_NOPAGE(err));
++			pae_probe_vm_update(PAE_PROBE_VM_PF_INVALID, err,
++				addr, 0, 0);
+ 			printf("VM: pagefault: SIGSEGV %d bad addr 0x%lx; %s\n",
+@@ -112,2 +117,4 @@
+ 	if(!(region->flags & VR_WRITABLE) && wr) {
++		pae_probe_vm_update(PAE_PROBE_VM_PF_READONLY, err, addr,
++			region->length, region->vaddr);
+ 		printf("VM: PAE_SIGSEGV_RO endpoint=%d addr=0x%lx "
+@@ -149,2 +156,4 @@
+ 	if(result != OK) {
++		pae_probe_vm_update(PAE_PROBE_VM_PF_UNHANDLED, result, addr,
++			err, region->vaddr);
+ 		printf("VM: PAE_SIGSEGV_UNHANDLED endpoint=%d addr=0x%lx "
+diff --git a/minix/kernel/arch/i386/pg_utils.c b/minix/kernel/arch/i386/pg_utils.c
+--- a/minix/kernel/arch/i386/pg_utils.c
++++ b/minix/kernel/arch/i386/pg_utils.c
+@@ -43,2 +43,6 @@
+ 	case PAE_PROBE_VM_READY: return "VM READY";
++	case PAE_PROBE_VM_PF_INVALID: return "PF INVALID";
++	case PAE_PROBE_VM_PF_PROTECTED: return "PF PROTECTED";
++	case PAE_PROBE_VM_PF_READONLY: return "PF READONLY";
++	case PAE_PROBE_VM_PF_UNHANDLED: return "PF UNHANDLED";
+ 	case PAE_PROBE_VM_WAITING: return "WAITING";
+diff --git a/minix/kernel/system/do_diagctl.c b/minix/kernel/system/do_diagctl.c
+--- a/minix/kernel/system/do_diagctl.c
++++ b/minix/kernel/system/do_diagctl.c
+@@ -39,6 +39,6 @@
+ 	if ((s = data_copy_vmcheck(caller, caller->p_endpoint, buf, KERNEL,
+ 	    (vir_bytes)&status, len)) != OK)
+ 		return s;
+-	if (status.stage > PAE_PROBE_VM_READY)
++	if (status.stage > PAE_PROBE_VM_PF_UNHANDLED)
+ 		return EINVAL;
+ 	pae_probe_kernel_update_vm(&status);

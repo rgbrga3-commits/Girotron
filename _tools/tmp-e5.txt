@@ -1,0 +1,269 @@
+##### eolite_list_key 6956-7158
+static void eolite_list_key(struct app_window *window, int slot, int code,
+    char ch)
+{
+    eolite_item_t *item = eolite_selected_item(window, slot);
+
+    /*
+     * Foco no contentor das unidades montadas (painel "Goto"): as setas
+     * percorrem as fontes (RAM-disk, ambiente de trabalho, HD c0dNpM...),
+     * ENTER abre/monta a escolhida e TAB volta a lista de ficheiros. E o
+     * caminho de teclado para chegar as particoes sem rato.
+     */
+    if (window->eolite_focus == EOLITE_FOCUS_SOURCES) {
+        int max_scroll;
+
+        switch (code) {
+        case INPUT_KEY_TAB:
+        case INPUT_KEY_ESCAPE:
+            window->eolite_focus = EOLITE_FOCUS_LIST;
+            return;
+        case INPUT_KEY_UP_ARROW:
+            window->eolite_source--;
+            break;
+        case INPUT_KEY_DOWN_ARROW:
+            window->eolite_source++;
+            break;
+        case INPUT_KEY_PAGE_UP:
+            window->eolite_source -= eolite_goto_rows(window);
+            break;
+        case INPUT_KEY_PAGE_DOWN:
+            window->eolite_source += eolite_goto_rows(window);
+            break;
+        case INPUT_KEY_HOME:
+            window->eolite_source = 0;
+            break;
+        case INPUT_KEY_END:
+            window->eolite_source = eolite_source_count - 1;
+            break;
+        case INPUT_KEY_ENTER:
+            /* Monta/abre a unidade escolhida. */
+            if (eolite_source_count > 0 &&
+                window->eolite_source >= 0 &&
+                window->eolite_source < eolite_source_count) {
+                eolite_depth[slot] = 0;
+                eolite_open_source(window, slot);
+                window->eolite_selected = 0;
+                window->eolite_scroll = 0;
+                window->eolite_needs_refresh = 1;
+                window->eolite_focus = EOLITE_FOCUS_LIST;
+            }
+            return;
+        default:
+            return;
+        }
+        if (window->eolite_source < 0)
+            window->eolite_source = 0;
+        if (window->eolite_source >= eolite_source_count)
+            window->eolite_source =
+                eolite_source_count > 0 ? eolite_source_count - 1 : 0;
+        /* Manter a unidade escolhida visivel dentro do painel. */
+        max_scroll = eolite_source_count - eolite_goto_rows(window);
+        if (max_scroll < 0)
+            max_scroll = 0;
+        if (window->eolite_source < window->eolite_source_scroll)
+            window->eolite_source_scroll = window->eolite_source;
+        if (window->eolite_source >=
+            window->eolite_source_scroll + eolite_goto_rows(window))
+            window->eolite_source_scroll =
+                window->eolite_source - eolite_goto_rows(window) + 1;
+        if (window->eolite_source_scroll > max_scroll)
+            window->eolite_source_scroll = max_scroll;
+        if (window->eolite_source_scroll < 0)
+            window->eolite_source_scroll = 0;
+        return;
+    }
+
+    switch (code) {
+    case INPUT_KEY_UP_ARROW:
+        window->eolite_selected--;
+        break;
+    case INPUT_KEY_DOWN_ARROW:
+        window->eolite_selected++;
+        break;
+    case INPUT_KEY_PAGE_UP:
+        window->eolite_selected -= eolite_list_rows(window);
+        break;
+    case INPUT_KEY_PAGE_DOWN:
+        window->eolite_selected += eolite_list_rows(window);
+        break;
+    case INPUT_KEY_HOME:
+        window->eolite_selected = 0;
+        break;
+    case INPUT_KEY_END:
+        window->eolite_selected = window->eolite_count - 1;
+        break;
+    case INPUT_KEY_ENTER:
+        eolite_enter(window, slot);
+        break;
+    case INPUT_KEY_BACKSPACE:
+        eolite_go_up(window, slot);
+        break;
+    case INPUT_KEY_F1:
+        window->eolite_needs_refresh = 1;
+        break;
+    case INPUT_KEY_F2:
+        if (item != NULL && strcmp(item->name, "..") != 0)
+            eolite_begin_name(window, 1, item->name);
+        break;
+    case INPUT_KEY_F3:
+    case INPUT_KEY_F4:
+        if (item != NULL && !eolite_item_is_directory(item)) {
+            if (eolite_read_text(window, slot, item) >= 0) {
+                snprintf(window->eolite_input,
+                    sizeof(window->eolite_input), "%s", item->name);
+                window->eolite_input_length =
+                    (int)strlen(window->eolite_input);
+                window->eolite_mode = code == INPUT_KEY_F4 ?
+                    EOLITE_MODE_EDIT : EOLITE_MODE_PREVIEW;
+            } else {
+                snprintf(window->eolite_message,
+                    sizeof(window->eolite_message), "erro ao ler %s",
+                    item->name);
+            }
+        }
+        break;
+    case INPUT_KEY_F5:
+        /* GiroTron 2026-12-13 (sec. 47): o F5 e o ponto que varre o USB. */
+        eolite_diag_scan_usb = 1;
+        /* Atualizar a listagem *e* forcar o disco a gravar o que ainda esta no
+         * cache (FLUSH CACHE); a atualizacao tambem volta a procurar unidades. */
+        eolite_flush_volume(window, slot);
+        /*
+         * Voltar a procurar unidades: um pendrive ligado depois de o Eolita
+         * abrir so aparece no Goto depois de uma nova varredura. A varredura
+         * corre no filho da sonda (o pai nao abre nem lista /dev: e IPC para o
+         * devman e pode bloquear -- regra R3), que anuncia o que encontrar.
+         */
+        eolite_diag_start();
+        window->eolite_needs_refresh = 1;
+        snprintf(window->eolite_message, sizeof(window->eolite_message),
+            "fontes/lista atualizadas; cache gravado (FLUSH CACHE)");
+        break;
+    case INPUT_KEY_F6:
+        eolite_begin_name(window, 2, "NOVA PASTA");
+        break;
+    case INPUT_KEY_F7:
+        eolite_begin_name(window, 3, "novo.txt");
+        break;
+    case INPUT_KEY_F8:
+        /* Pedido explicito de escrita num volume NTFS (o de arranque nunca). */
+        eolite_ntfs_request_write(window, slot);
+        break;
+    case INPUT_KEY_DELETE:
+        if (item != NULL && strcmp(item->name, "..") != 0) {
+            window->eolite_mode = EOLITE_MODE_CONFIRM;
+            snprintf(window->eolite_message, sizeof(window->eolite_message),
+                "apagar %s? (s/n)", item->name);
+        }
+        break;
+    case INPUT_KEY_F9:
+    case INPUT_KEY_F10:
+        if (item != NULL && strcmp(item->name, "..") != 0) {
+            window->eolite_clipboard_cut = code == INPUT_KEY_F10;
+            eolite_copy_selected(window, item);
+        }
+        break;
+    case INPUT_KEY_F11:
+        /* Sem nada marcado no Eolita, F11 escreve o clipboard do console (o
+         * relatorio da sonda) na pasta atual. */
+        if (window->eolite_clipboard[0] == '\0')
+            eolite_paste_clipboard_text(window, slot);
+        else
+            eolite_paste_run(window, slot);
+        break;
+    case INPUT_KEY_F12:
+        /* Copia o texto do ficheiro marcado para o clipboard do sistema. */
+        eolite_copy_text_clipboard(window, slot);
+        break;
+    default:
+        if (ch == 'c' && item != NULL && strcmp(item->name, "..") != 0) {
+            window->eolite_clipboard_cut = 0;
+            eolite_copy_selected(window, item);
+        } else if (ch == 'x' && item != NULL &&
+            strcmp(item->name, "..") != 0) {
+            window->eolite_clipboard_cut = 1;
+            eolite_copy_selected(window, item);
+        } else if (ch == 'v') {
+            if (window->eolite_clipboard[0] == '\0')
+                eolite_paste_clipboard_text(window, slot);
+            else
+                eolite_paste_run(window, slot);
+        } else if (ch == 'n') {
+            eolite_begin_name(window, 3, "novo.txt");
+        } else if (ch == 'k') {
+            eolite_begin_name(window, 2, "NOVA PASTA");
+        } else if (ch == 'g' || ch == 'o') {
+            eolite_begin_name(window, 4, "");
+        }
+        break;
+    }
+    eolite_keep_selection_visible(window);
+}
+
+static void eolite_key(struct app_window *window, int slot,
+##### constantes e teclas
+323:#define EOLITE_PATH_MAX 144
+324:#define EOLITE_TEXT_MAX 2048
+334:#define EOLITE_COPY_BUFFER 4096
+359:    char device[EOLITE_PATH_MAX];
+487:    int eolite_text_length;
+497:    char eolite_clipboard_device[EOLITE_PATH_MAX];
+498:    char eolite_dir[EOLITE_PATH_MAX];
+502:    char eolite_clipboard_dir[EOLITE_PATH_MAX];
+503:    char eolite_text[EOLITE_TEXT_MAX];
+2295:        char full[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+2339:        char full[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+2407:    char dir[EOLITE_PATH_MAX];
+2416:static char eolite_clip_volume_device[EOLITE_PATH_MAX];
+2547:        char full[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+2609:        char full[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+2642:        char full[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+2657:        char full[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+2720:    static char buffer[EOLITE_COPY_BUFFER];
+2730:        char saved_dir[EOLITE_PATH_MAX];
+2754:            char nested[EOLITE_PATH_MAX];
+2812:    char full[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+2852:    char buffer[EOLITE_COPY_BUFFER];
+3113:            char source_path[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+3215:    char path[EOLITE_PATH_MAX];
+3240:    char path[EOLITE_PATH_MAX];
+3262:    char full[EOLITE_PATH_MAX * 2];
+3284:    char full[EOLITE_PATH_MAX * 2];
+3396:        char path[EOLITE_PATH_MAX];
+3409:        char path[EOLITE_PATH_MAX];
+4360:    char line[EOLITE_PATH_MAX + 24];
+4481:            while (window->eolite_text[index] != '\0' &&
+4482:                window->eolite_text[index] != '\n' &&
+4484:                visible[used++] = window->eolite_text[index++];
+4486:            if (window->eolite_text[index] == '\n')
+4491:            if (window->eolite_text[index] == '\0')
+4742:        char full[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+4763:        char source[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+4764:        char destination[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+4782:        char full[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+4808:        char full[EOLITE_PATH_MAX + EOLITE_NAME_MAX + 2];
+##### INPUT_KEY_* (definicoes)
+6987:        case INPUT_KEY_HOME:
+6990:        case INPUT_KEY_END:
+7044:    case INPUT_KEY_HOME:
+7047:    case INPUT_KEY_END:
+18725:    if (code == INPUT_KEY_HOME) {
+18730:    if (code == INPUT_KEY_END) {
+##### eolite_text em app_window
+503:    char eolite_text[EOLITE_TEXT_MAX];
+4481:            while (window->eolite_text[index] != '\0' &&
+4482:                window->eolite_text[index] != '\n' &&
+4484:                visible[used++] = window->eolite_text[index++];
+4486:            if (window->eolite_text[index] == '\n')
+4491:            if (window->eolite_text[index] == '\0')
+6886:            window->eolite_text[window->eolite_text_length++] = '\n';
+6887:            window->eolite_text[window->eolite_text_length] = '\0';
+6894:            window->eolite_text[window->eolite_text_length] = '\0';
+6900:            window->eolite_text[window->eolite_text_length++] = ' ';
+6901:            window->eolite_text[window->eolite_text_length] = '\0';
+6939:                window->eolite_text[window->eolite_text_length] = '\0';
+6947:        window->eolite_text[window->eolite_text_length++] = ch;
+6948:        window->eolite_text[window->eolite_text_length] = '\0';
+7851:    window->eolite_text[0] = '\0';
+7860:    window->eolite_text[bytes] = '\0';

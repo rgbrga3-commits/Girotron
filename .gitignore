@@ -1,0 +1,45 @@
+# =====================================================================
+# GiroTron para MINIX 3.3.0 -- o que NAO entra no repositorio
+# =====================================================================
+# O projecto tem ~44 GB: imagens .img de 396 MB, RAM-disks .mfs de 320 MB,
+# capturas .ppm, modelos .bin e 10 GB de resultados de teste.  O GitHub
+# recusa ficheiros com mais de 100 MB e nao e' sitio para artefactos de
+# build.  Ficam de fora; o README diz como os reconstruir.
+
+# --- imagens e RAM-disks (reconstruiveis pelos builders) ---
+*.mfs
+*.img
+*.img.*
+*.iso
+*.bin
+
+# --- capturas de ecra cruas (o .png fica) ---
+*.ppm
+
+# --- binarios e objectos ---
+*.o
+*.a
+*.so
+*.pyc
+__pycache__/
+
+# --- directorios de artefactos ---
+_tools/downloads/
+_tools/models/
+_tools/test-results/
+_tools/tmp/
+_tools/qemu/mod06_memory
+
+# --- ruido ---
+*.swp
+*.pcap
+.DS_Store
+Thumbs.db
+=565
+
+# --- ficheiros > 2 MB (bloco gerado por _tools/tmp-upload-plan.py) ---
+
+_tools/qemu/mod06_memory
+_tools/6
+_tools/3
+_tools/2

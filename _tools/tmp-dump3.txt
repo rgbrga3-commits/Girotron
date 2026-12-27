@@ -1,0 +1,258 @@
+########## I: pty 19119-19375
+static void shell_poll_run(struct app_window *window)
+{
+    char line[CONSOLE_INPUT_MAX + 1];
+    if (window->console_running || window->shell_queue_count <= 0)
+        return;
+    snprintf(line, sizeof(line), "%s", window->shell_queue[0]);
+    if (window->shell_queue_count > 1)
+        memmove(&window->shell_queue[0][0], &window->shell_queue[1][0],
+            sizeof(window->shell_queue[0]) * (window->shell_queue_count - 1));
+    window->shell_queue_count--;
+    shell_execute_line(window, line);
+}
+
+/* Intercepta a linha ANTES de ela ir para o /bin/sh do PTY (shell CMD):
+ * reboot/sair e start/run/shell sao tratados aqui; palavra inicial
+ * desconhecida -> "nao conheco o comando" e a linha NUNCA chega ao
+ * master; o resto (MINIX, rede, sonda, inet, pkgin...) vai inteiro
+ * para o sh, cuja saida volta pelo master para o grid. */
+static int shell_pty_intercept(struct app_window *window, const char *line)
+{
+    char cmd[CONSOLE_INPUT_MAX + 1]; char args[CONSOLE_INPUT_MAX + 1];
+    const char *p = line; int slot = (int)(window - windows); size_t i;
+    while (*p == ' ') p++;
+    i = 0;
+    while (p[i] != '\0' && p[i] != ' ' && i < sizeof(cmd) - 1) { cmd[i]=p[i]; i++; }
+    cmd[i] = '\0';
+    snprintf(args, sizeof(args), "%s", p + i);
+    while (args[0] == ' ') memmove(args, args + 1, strlen(args));
+    if (cmd[0] == '\0') return 0;
+    if (strcmp(cmd,"reboot")==0||strcmp(cmd,"REBOOT")==0||
+        strcmp(cmd,"sair")==0||strcmp(cmd,"SAIR")==0) {
+        console_text_append_text(slot, "[reboot forcado...]\n");
+        (void)desktop_reboot(RB_AUTOBOOT); return 1;
+    }
+    if (strcmp(cmd,"start")==0||strcmp(cmd,"run")==0||strcmp(cmd,"shell")==0) {
+        char prog[CONSOLE_INPUT_MAX+1]; char pargs[CONSOLE_INPUT_MAX+1]; char *sp2;
+        if (args[0]=='\0') {
+            console_text_append_text(slot,"uso: start <programa> [parametros]\n");
+            return 1;
+        }
+        snprintf(prog,sizeof(prog),"%s",args); sp2=strchr(prog,' ');
+        if (sp2!=NULL) {
+            *sp2='\0'; snprintf(pargs,sizeof(pargs),"%s",sp2+1);
+            while (pargs[0]==' ') memmove(pargs,pargs+1,strlen(pargs));
+        } else pargs[0]='\0';
+        if (!shell_prog_exists(prog)) {
+            console_text_append_text(slot,"nao conheco o comando: ");
+            console_text_append_text(slot,prog);
+            console_text_append_text(slot,"\n"); return 1;
+        }
+        { pid_t child=fork();
+          if (child==0) {
+            if (pargs[0]!='\0') execlp(prog,prog,pargs,(char*)NULL);
+            else execlp(prog,prog,(char*)NULL);
+            _exit(127);
+          }
+          if (child>0) {
+            char note[CONSOLE_INPUT_MAX+64];
+            snprintf(note,sizeof(note),"[start %s pid %d%s]\n",prog,(int)child,
+                pargs[0]!='\0'?" (a correr)":"");
+            console_text_append_text(slot,note);
+          }
+          dirty=1;
+        }
+        return 1;
+    }
+    {
+        static const char *const known[] = {
+            "ls","cat","ps","dir","sh","echo","kill","df","netstat","ping",
+            "sonda","inet","rede","pkgin","girotron_pkgin","date","id",
+            "whoami","hostname","pwd","cd","mkdir","rmdir","rm","cp","mv",
+            "grep","head","tail","wc","sleep","uname","mount","umount",
+            "reboot","poweroff","halt","sync","clear","env","vi","edit",
+            "more","less",NULL };
+        int k;
+        for (k=0; known[k]!=NULL; k++)
+            if (strcmp(cmd,known[k])==0) return 0;
+        if (shell_prog_exists(cmd)||strncmp(cmd,"pkg_",4)==0||
+            strncmp(cmd,"pkgin_",6)==0) return 0;
+    }
+    console_text_append_text(slot,"nao conheco o comando: ");
+    console_text_append_text(slot,cmd);
+    console_text_append_text(slot,"\n(use start/run/shell <programa> [params] para binarios)\n");
+    dirty=1; return 1;
+}
+
+/* ---------------- Canal PTY interactivo (F2 na Shell) ----------------
+ * Moldura classica do MINIX (a do telnetd/pty.c): o pai abre
+ * /dev/ptypX (master), o filho faz setsid() e abre /dev/ttypX (escravo)
+ * como stdin/stdout/stderr e corre /bin/sh. O desktop le o master sem
+ * bloquear (O_NONBLOCK + drenagem curta por ciclo) e alimenta o grid;
+ * cada tecla vai byte-a-byte para o master quando o PTY esta activo.
+ * Sem PTY, a shell continua no canal do console (filho + ficheiro). */
+
+static int shell_pty_start(struct app_window *window)
+{
+    char pty_name[32];
+    char tty_name[32];
+    int master = -1;
+    int i;
+    pid_t child;
+
+    if (window->shell_pty_active)
+        return 0;
+    for (i = 0; i < 16; i++) {
+        snprintf(pty_name, sizeof(pty_name), "/dev/ptyp%c",
+            i < 10 ? '0' + i : 'a' + i - 10);
+        master = open(pty_name, O_RDWR | O_NONBLOCK);
+        if (master >= 0)
+            break;
+    }
+    if (master < 0) {
+        snprintf(window->util_status, sizeof(window->util_status),
+            "PTY: sem /dev/ptyp* livre (%s)", strerror(errno));
+        dirty = 1;
+        return -1;
+    }
+    {
+        size_t pl = strlen(pty_name);
+        snprintf(tty_name, sizeof(tty_name), "/dev/ttyp%c",
+            pl > 0 ? pty_name[pl - 1] : '0');
+    }
+
+    child = fork();
+    if (child == 0) {
+        int slave;
+        (void)setsid();
+        slave = open(tty_name, O_RDWR);
+        if (slave < 0)
+            _exit(127);
+        {
+            /* Winsize do grid da Shell (96x28): programas full-screen
+             * desenham no tamanho certo sem resize manual. */
+            struct winsize ws;
+            memset(&ws, 0, sizeof(ws));
+            ws.ws_col = 96; ws.ws_row = 28;
+            (void)ioctl(slave, TIOCSWINSZ, &ws);
+        }
+        (void)dup2(slave, 0);
+        (void)dup2(slave, 1);
+        (void)dup2(slave, 2);
+        if (slave > 2)
+            close(slave);
+        close(master);
+        (void)setenv("TERM", "vt100", 1);
+        (void)setenv("HOME", "/root", 1);
+        (void)setenv("PATH", "/bin:/sbin:/usr/bin:/usr/sbin:/usr/pkg/bin", 1);
+        execl("/bin/sh", "sh", "-i", (char *)NULL);
+        _exit(127);
+    }
+    if (child < 0) {
+        close(master);
+        return -1;
+    }
+    window->shell_pty_master = master;
+    window->shell_pty_pid = child;
+    window->shell_pty_active = 1;
+    window->shell_queue_count = 0;
+    shell_feed(window, '\n');
+    {
+        const char *msg = "[Shell CMD (PTY): /bin/sh interactivo "
+                          "byte-a-byte. F2 desliga, "
+                          "ESC fecha]\n";
+        const char *p;
+        for (p = msg; *p != '\0'; p++)
+            shell_feed(window, *p);
+    }
+    snprintf(window->util_status, sizeof(window->util_status),
+        "PTY activo (%s, shell pid %d)", tty_name, (int)child);
+    dirty = 1;
+    return 0;
+}
+
+static void shell_pty_stop(struct app_window *window)
+{
+    if (window->shell_pty_master >= 0) {
+        close(window->shell_pty_master);
+        window->shell_pty_master = -1;
+    }
+    if (window->shell_pty_pid > 0) {
+        int guard;
+        (void)kill(window->shell_pty_pid, SIGHUP);
+        /* Recolhe o filho (sem zombie): espera curta e limitada. */
+        for (guard = 0; guard < 100; guard++) {
+            if (waitpid(window->shell_pty_pid, NULL, WNOHANG) != 0)
+                break;
+            (void)usleep(10000);
+        }
+        window->shell_pty_pid = -1;
+    }
+    window->shell_pty_active = 0;
+    snprintf(window->util_status, sizeof(window->util_status),
+        "PTY desligado (canal do console)");
+    dirty = 1;
+}
+
+static void shell_pty_write(struct app_window *window, const char *bytes,
+    size_t length)
+{
+    size_t done = 0;
+    if (!window->shell_pty_active || window->shell_pty_master < 0)
+        return;
+    while (done < length) {
+        ssize_t n = write(window->shell_pty_master, bytes + done,
+            length - done);
+        if (n <= 0)
+            break;
+        done += (size_t)n;
+    }
+}
+
+static void shell_pty_poll(struct app_window *window)
+{
+    char buf[512];
+    ssize_t n;
+    size_t i;
+
+    if (!window->shell_pty_active || window->shell_pty_master < 0)
+        return;
+    /* Drena sem bloquear: ate 4 leituras curtas por ciclo. */
+    for (i = 0; i < 4; i++) {
+        n = read(window->shell_pty_master, buf, sizeof(buf));
+        if (n <= 0)
+            break;
+        {
+            ssize_t j;
+            for (j = 0; j < n; j++)
+                shell_feed(window, buf[j]);
+        }
+        dirty = 1;
+        if ((size_t)n < sizeof(buf))
+            break;
+    }
+    /* Filho morto? Reinicia o PTY (janela aberta) para a shell CMD nunca
+     * ficar muda; limite de 3 reinicios seguidos (F2 volta a ligar). */
+    if (window->shell_pty_pid > 0) {
+        int status;
+        if (waitpid(window->shell_pty_pid, &status, WNOHANG) ==
+            window->shell_pty_pid) {
+            close(window->shell_pty_master);
+            window->shell_pty_master = -1;
+            window->shell_pty_pid = -1;
+            window->shell_pty_active = 0;
+            if (window->shell_pty_restarts < 3 &&
+                shell_pty_start(window) == 0) {
+                window->shell_pty_restarts++;
+                snprintf(window->util_status, sizeof(window->util_status),
+                    "PTY: shell reiniciada (tentativa %d)",
+                    window->shell_pty_restarts);
+            } else {
+                snprintf(window->util_status, sizeof(window->util_status),
+                    "PTY: shell terminou (F2 para religar)");
+            }
+            dirty = 1;
+        }
+    }
+}

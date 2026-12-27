@@ -1,0 +1,13 @@
+diff --git a/minix/kernel/proc.c b/minix/kernel/proc.c
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -250,3 +250,9 @@
+ 			int target_cpu = p->p_cpu;
+ 			int was_preempted = proc_is_preempted(p);
++			if (proc_used_fpu(p) &&
++					get_cpulocal_var(fpu_owner) == p) {
++				disable_fpu_exception();
++				save_local_fpu(p, FALSE /*retain*/);
++				release_fpu(p);
++			}
+ 			if (was_preempted)

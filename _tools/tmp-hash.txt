@@ -1,0 +1,3 @@
+79ae401ab217b9996019af9db05048b9c16af4be31e4e0c3fafef8087efaecfa  /root/minix-src/obj/minix/drivers/net/e1000/e1000
+78cbbecc70cefcd6e464513fa5c8708c5a0c3cb768e6ce5f5e231fd8936cb549  /root/minix-src/obj/minix/drivers/net/rtl8169/rtl8169
+1c6cea13c23a0e4aeca30805da28e6a8b50ccb57af4ee368b1d4e35789684cd3  /root/minix-src/obj/minix/lib/libsys/libsys.a

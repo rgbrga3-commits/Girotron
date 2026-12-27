@@ -1,0 +1,9 @@
+diff --git a/minix/commands/service/parse.c b/minix/commands/service/parse.c
+--- a/minix/commands/service/parse.c
++++ b/minix/commands/service/parse.c
+@@ -843,6 +843,7 @@
+ 	{ "MEMSET",		SYS_MEMSET },
+ 	{ "PADCONF",		SYS_PADCONF },
++	{ "AI",			SYS_AI },
+ 	{ NULL,		0 }
+ };

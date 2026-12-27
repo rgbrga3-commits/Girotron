@@ -1,0 +1,18 @@
+GiroTron: rc.local started
+GiroTron: VBE handoff=
+GiroTron: terminal aceita escrita; diagnostico tambem no ecra/serie
+GiroTron: nos de bloco preparados (MAKEDEV)
+GiroTron: rede a pedido (inet/rede no console; nada no arranque)
+GiroTron: varrimento USB do arranque: no (pendrive a pedido: F5 no Eolita)
+GiroTron: preparing graphics devices
+GiroTron: USB experimental selecionado no boot (girotron_usb_controller=ehci+ohci)
+GiroTron: framebuffer service requested
+GiroTron: HDC aguardando desktop
+GiroTron: waiting for desktop before USB boot-log startup
+GiroTron: VBE em accao; o texto do arranque termina no primeiro frame
+GiroTron: launching desktop
+GiroTron: rede a cargo do desktop (ver /var/run/girotron-net.log)
+GiroTron: waiting for HDC startup before USB boot log
+GiroTron: first framebuffer frame; starting input
+GiroTron: iniciando ACPI
+GiroTron: iniciando input

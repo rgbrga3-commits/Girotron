@@ -1,0 +1,13 @@
+diff --git a/minix/servers/vfs/read.c b/minix/servers/vfs/read.c
+--- a/minix/servers/vfs/read.c
++++ b/minix/servers/vfs/read.c
+@@ -204,4 +204,9 @@ int read_write(struct fproc *rfp, int rw_flag, struct filp *f,
+ 	} else {
++		if (rw_flag == WRITING)
++			printf("GIROTRON_VFS_BLOCK_WRITE: entering req_breadwrite\n");
+ 		r = req_breadwrite(vp->v_bfs_e, for_e, vp->v_sdev, position,
+ 		       size, buf, rw_flag, &res_pos, &res_cum_io);
++		if (rw_flag == WRITING)
++			printf("GIROTRON_VFS_BLOCK_WRITE: req_breadwrite returned %d\n",
++				r);
+ 		if (r == OK) {

@@ -1,0 +1,446 @@
+diff --git a/minix/include/minix/com.h b/minix/include/minix/com.h
+--- a/minix/include/minix/com.h
++++ b/minix/include/minix/com.h
+@@ -724,5 +724,7 @@
+ #define VM_GETRUSAGE		(VM_RQ_BASE+47)
++
++#define VM_AI_WINDOW		(VM_RQ_BASE+48)
+ 
+ /* Total. */
+-#define NR_VM_CALLS				48
++#define NR_VM_CALLS				49
+ #define VM_CALL_MASK_SIZE			BITMAP_CHUNKS(NR_VM_CALLS)
+@@ -738,3 +740,3 @@
+ #define VM_BASIC_CALLS \
+     VM_BRK, VM_MMAP, VM_MUNMAP, VM_MAP_PHYS, VM_UNMAP_PHYS, VM_INFO, \
+-    VM_GETRUSAGE
++    VM_GETRUSAGE, VM_AI_WINDOW
+diff --git a/minix/include/minix/ipc.h b/minix/include/minix/ipc.h
+--- a/minix/include/minix/ipc.h
++++ b/minix/include/minix/ipc.h
+@@ -1432,6 +1432,18 @@
+ } mess_lsys_vm_vmremap;
+ _ASSERT_MSG_SIZE(mess_lsys_vm_vmremap);
+ 
++typedef struct {
++	uint32_t	operation;
++	uint32_t	handle;
++	uint32_t	window_bytes;
++	uint32_t	arena_addr;
++	uint32_t	arena_bytes;
++	uint32_t	offset;
++	uint32_t	window_addr;
++	uint8_t		padding[28];
++} mess_lsys_vm_ai_window;
++_ASSERT_MSG_SIZE(mess_lsys_vm_ai_window);
++
+ typedef struct {
+ 	endpoint_t	ep;
+ 	uint8_t		padding[52];
+@@ -2203,3 +2203,4 @@
+ 		mess_lsys_vm_update	m_lsys_vm_update;
+ 		mess_lsys_vm_vmremap	m_lsys_vm_vmremap;
++		mess_lsys_vm_ai_window	m_lsys_vm_ai_window;
+ 		mess_lsys_vm_watch_exit	m_lsys_vm_watch_exit;
+diff --git a/minix/servers/vm/region.h b/minix/servers/vm/region.h
+--- a/minix/servers/vm/region.h
++++ b/minix/servers/vm/region.h
+@@ -52,1 +52,2 @@
+ 			int id;
++			vir_bytes offset;
+diff --git a/minix/servers/vm/region.c b/minix/servers/vm/region.c
+--- a/minix/servers/vm/region.c
++++ b/minix/servers/vm/region.c
+@@ -1072,6 +1072,8 @@
+ 	if(offset+len > r->length || (len % VM_PAGE_SIZE)) {
+ 		printf("VM: bogus length 0x%lx\n", len);
+ 		return EINVAL;
+ 	}
++	if (r->remaps > 0)
++		return EBUSY;
+ 
+ 	regionstart = r->vaddr + offset;
+diff --git a/minix/servers/vm/proto.h b/minix/servers/vm/proto.h
+--- a/minix/servers/vm/proto.h
++++ b/minix/servers/vm/proto.h
+@@ -219,1 +219,5 @@
+-void shared_setsource(struct vir_region *vr, endpoint_t ep, struct vir_region *src);
++void shared_setsource(struct vir_region *vr, endpoint_t ep,
++	struct vir_region *src, vir_bytes offset);
++
++/* mmap.c */
++int do_ai_window(message *m);
+diff --git a/minix/servers/vm/main.c b/minix/servers/vm/main.c
+--- a/minix/servers/vm/main.c
++++ b/minix/servers/vm/main.c
+@@ -499,3 +499,4 @@
+ 	CALLMAP(VM_REMAP, do_remap);
+ 	CALLMAP(VM_REMAP_RO, do_remap);
++	CALLMAP(VM_AI_WINDOW, do_ai_window);
+ 	CALLMAP(VM_GETPHYS, do_get_phys);
+diff --git a/minix/servers/vm/mem_shared.c b/minix/servers/vm/mem_shared.c
+--- a/minix/servers/vm/mem_shared.c
++++ b/minix/servers/vm/mem_shared.c
+@@ -85,10 +85,18 @@
+-	if((*r)->def_memtype != &mem_type_anon) {
++	if((*r)->def_memtype != &mem_type_anon &&
++			(*r)->def_memtype != &mem_type_anon_contig) {
+ 		printf("source region hasn't anon type but %s.\n",
+ 			(*r)->def_memtype->name);
+ 		return EINVAL;
+ 	}
+ 
+ 	if(region->param.shared.id != (*r)->id) {
+ 		printf("source region has no matching id\n");
+ 		return EINVAL;
+ 	}
++
++	if(region->param.shared.offset > (*r)->length ||
++			region->length > (*r)->length -
++			region->param.shared.offset) {
++		printf("shared source range is outside its region\n");
++		return EINVAL;
++	}
+@@ -110,9 +110,14 @@
+-	if(!(pr = physblock_get(src_region, ph->offset))) {
++	vir_bytes source_offset = region->param.shared.offset + ph->offset;
++
++	if(source_offset >= src_region->length)
++		return EINVAL;
++
++	if(!(pr = physblock_get(src_region, source_offset))) {
+ 		int r;
+-		if((r=map_pf(src_vmp, src_region, ph->offset, write,
++		if((r=map_pf(src_vmp, src_region, source_offset, write,
+ 			NULL, NULL, 0, io)) != OK)
+ 			return r;
+-		if(!(pr = physblock_get(src_region, ph->offset))) {
++		if(!(pr = physblock_get(src_region, source_offset))) {
+ 			panic("missing region after pagefault handling");
+ 		}
+ 	}
+@@ -167,7 +167,7 @@
+-void shared_setsource(struct vir_region *vr, endpoint_t ep,
+-	struct vir_region *src_vr)
++void shared_setsource(struct vir_region *vr, endpoint_t ep,
++	struct vir_region *src_vr, vir_bytes offset)
+ {
+ 	struct vmproc *vmp;
+ 	struct vir_region *srcvr;
+ 	int id = src_vr->id;
+ 	vir_bytes vaddr = src_vr->vaddr;
+@@ -176,8 +176,11 @@
+-	if(!ep || !vaddr || !id) {
++	if(!ep || !vaddr || !id || offset % VM_PAGE_SIZE ||
++			offset > src_vr->length ||
++			vr->length > src_vr->length - offset) {
+ 		printf("VM: shared_setsource: zero ep/vaddr/id - ignoring\n");
+ 		return;
+ 	}
+ 
+ 	vr->param.shared.ep = ep;
+ 	vr->param.shared.vaddr = vaddr;
+ 	vr->param.shared.id = id;
++	vr->param.shared.offset = offset;
+@@ -202,1 +202,2 @@
+-	shared_setsource(newvr, vr->param.shared.ep, srcvr);
++	shared_setsource(newvr, vr->param.shared.ep, srcvr,
++		vr->param.shared.offset);
+diff --git a/minix/servers/vm/mmap.c b/minix/servers/vm/mmap.c
+--- a/minix/servers/vm/mmap.c
++++ b/minix/servers/vm/mmap.c
+@@ -13,4 +13,5 @@
+ #include <minix/ipc.h>
+ #include <minix/sysutil.h>
+ #include <minix/syslib.h>
++#include <minix/minixai.h>
+ #include <minix/safecopies.h>
+@@ -35,4 +36,78 @@
+ #include "region.h"
+ 
++#define AI_WINDOW_SLOTS	8
++
++struct ai_window_record {
++	endpoint_t owner;
++	uint32_t handle;
++	vir_bytes window_bytes;
++	vir_bytes arena_addr;
++	vir_bytes arena_bytes;
++	vir_bytes window_addr;
++	vir_bytes offset;
++	int active;
++	int bound;
++};
++
++static struct ai_window_record ai_windows[NR_PROCS][AI_WINDOW_SLOTS];
++static uint32_t ai_window_next_handle = 1;
++
++static struct ai_window_record *
++ai_window_find(int n, endpoint_t owner, uint32_t handle)
++{
++	unsigned int i;
++
++	for (i = 0; i < AI_WINDOW_SLOTS; i++) {
++		struct ai_window_record *w = &ai_windows[n][i];
++
++		if (w->active && w->owner == owner && w->handle == handle)
++			return w;
++		if (w->active && w->owner != vmproc[n].vm_endpoint)
++			memset(w, 0, sizeof(*w));
++	}
++
++	return NULL;
++}
++
++static struct ai_window_record *
++ai_window_alloc_record(int n, endpoint_t owner)
++{
++	unsigned int i;
++
++	for (i = 0; i < AI_WINDOW_SLOTS; i++) {
++		struct ai_window_record *w = &ai_windows[n][i];
++
++		if (w->active && w->owner != vmproc[n].vm_endpoint)
++			memset(w, 0, sizeof(*w));
++		if (!w->active)
++			return w;
++	}
++
++	return NULL;
++}
++
++static struct vir_region *
++ai_window_map(struct vmproc *vmp, endpoint_t owner,
++	struct vir_region *arena, vir_bytes window_bytes,
++	vir_bytes window_addr, vir_bytes offset)
++{
++	struct vir_region *vr;
++
++	if (window_addr) {
++		vr = map_page_region(vmp, window_addr,
++			window_addr + window_bytes, window_bytes,
++			VR_SHARED | VR_WRITABLE, 0, &mem_type_shared);
++	} else {
++		vr = map_page_region(vmp, VM_PAGE_SIZE, VM_DATATOP,
++			window_bytes, VR_SHARED | VR_WRITABLE, 0,
++			&mem_type_shared);
++	}
++
++	if (vr)
++		shared_setsource(vr, owner, arena, offset);
++
++	return vr;
++}
++
+ 
+ static struct vir_region *mmap_region(struct vmproc *vmp, vir_bytes addr,
+@@ -428,10 +428,145 @@
+-	shared_setsource(vr, svmp->vm_endpoint, src_region);
++	shared_setsource(vr, svmp->vm_endpoint, src_region, 0);
+ 
+ 	m->m_lsys_vm_vmremap.ret_addr = (void *) vr->vaddr;
+ 	return OK;
+ }
+ 
++/*===========================================================================*
++ *				do_ai_window				     *
++ *===========================================================================*/
++int do_ai_window(message *m)
++{
++	struct vmproc *vmp;
++	struct vir_region *arena, *window_region;
++	struct ai_window_record *w;
++	struct phys_region *ph;
++	endpoint_t owner;
++	uint32_t operation, handle, window_bytes, arena_addr, arena_bytes, offset;
++	phys_bytes phys_base = 0;
++	vir_bytes page_offset;
++	int n, r;
++
++	operation = m->m_lsys_vm_ai_window.operation;
++	handle = m->m_lsys_vm_ai_window.handle;
++	window_bytes = m->m_lsys_vm_ai_window.window_bytes;
++	arena_addr = m->m_lsys_vm_ai_window.arena_addr;
++	arena_bytes = m->m_lsys_vm_ai_window.arena_bytes;
++	offset = m->m_lsys_vm_ai_window.offset;
++	owner = m->m_source;
++
++	if ((r = vm_isokendpt(owner, &n)) != OK)
++		return EINVAL;
++	vmp = &vmproc[n];
++	m->m_lsys_vm_ai_window.window_addr = 0;
++
++	switch (operation) {
++	case AI_ALLOC_WINDOW:
++		if (handle || window_bytes < VM_PAGE_SIZE ||
++				window_bytes % VM_PAGE_SIZE ||
++				window_bytes > MINIXAI_ARENA_MAX_BYTES)
++			return EINVAL;
++		if (!(w = ai_window_alloc_record(n, owner)))
++			return ENOMEM;
++		memset(w, 0, sizeof(*w));
++		w->owner = owner;
++		w->handle = ai_window_next_handle++;
++		if (!w->handle)
++			w->handle = ai_window_next_handle++;
++		w->window_bytes = window_bytes;
++		w->active = 1;
++		m->m_lsys_vm_ai_window.handle = w->handle;
++		return OK;
++
++	case AI_BIND_ARENA:
++		if (!(w = ai_window_find(n, owner, handle)))
++			return EINVAL;
++		if (w->bound)
++			return EBUSY;
++		if (!arena_addr || !arena_bytes ||
++				arena_addr % VM_PAGE_SIZE ||
++				arena_bytes % VM_PAGE_SIZE ||
++				arena_bytes > MINIXAI_ARENA_MAX_BYTES ||
++				w->window_bytes > arena_bytes ||
++				arena_addr > (vir_bytes)-1 - arena_bytes)
++			return EINVAL;
++		arena = map_lookup(vmp, arena_addr, NULL);
++		if (!arena || arena->vaddr != arena_addr ||
++				arena->def_memtype != &mem_type_anon_contig ||
++				arena_bytes > arena->length)
++			return EINVAL;
++		if (arena_bytes > (phys_bytes)-1)
++			return EINVAL;
++		for (page_offset = 0; page_offset < arena_bytes;
++				page_offset += VM_PAGE_SIZE) {
++			ph = physblock_get(arena, page_offset);
++			if (!ph || !ph->ph || ph->ph->phys == MAP_NONE)
++				return EINVAL;
++			if (!page_offset)
++				phys_base = ph->ph->phys;
++			else if (phys_base > (phys_bytes)-1 - page_offset ||
++					ph->ph->phys != phys_base + page_offset)
++				return EINVAL;
++		}
++		window_region = ai_window_map(vmp, owner, arena,
++			w->window_bytes, 0, 0);
++		if (!window_region)
++			return ENOMEM;
++		w->arena_addr = arena_addr;
++		w->arena_bytes = arena_bytes;
++		w->window_addr = window_region->vaddr;
++		w->offset = 0;
++		w->bound = 1;
++		m->m_lsys_vm_ai_window.window_addr = w->window_addr;
++		return OK;
++
++	case AI_SLIDE_WINDOW:
++		if (!(w = ai_window_find(n, owner, handle)) || !w->bound)
++			return EINVAL;
++		if (offset % VM_PAGE_SIZE ||
++				offset > w->arena_bytes - w->window_bytes)
++			return EINVAL;
++		r = map_unmap_range(vmp, w->window_addr, w->window_bytes);
++		if (r != OK)
++			return r;
++		arena = map_lookup(vmp, w->arena_addr, NULL);
++		if (!arena || arena->vaddr != w->arena_addr ||
++				arena->def_memtype != &mem_type_anon_contig) {
++			w->bound = 0;
++			return EINVAL;
++		}
++		window_region = ai_window_map(vmp, owner, arena,
++			w->window_bytes, w->window_addr, offset);
++		if (!window_region) {
++			w->bound = 0;
++			w->arena_addr = 0;
++			w->arena_bytes = 0;
++			w->window_addr = 0;
++			w->offset = 0;
++			return ENOMEM;
++		}
++		w->offset = offset;
++		m->m_lsys_vm_ai_window.window_addr = w->window_addr;
++		return OK;
++
++	case AI_FREE_WINDOW:
++		if (!(w = ai_window_find(n, owner, handle)))
++			return EINVAL;
++		if (w->bound) {
++			r = map_unmap_range(vmp, w->window_addr,
++				w->window_bytes);
++			if (r != OK)
++				return r;
++		}
++		memset(w, 0, sizeof(*w));
++		m->m_lsys_vm_ai_window.handle = 0;
++		return OK;
++
++	default:
++		return EINVAL;
++	}
++}
++
+ /*===========================================================================*
+  *				do_get_phys		     		     *
+  *===========================================================================*/
+ int do_get_phys(message *m)
+diff --git a/minix/lib/libsys/Makefile b/minix/lib/libsys/Makefile
+--- a/minix/lib/libsys/Makefile
++++ b/minix/lib/libsys/Makefile
+@@ -73,3 +73,4 @@
+ 	sys_schedctl.c \
+ 	sys_ai.c \
++	sys_ai_window.c \
+ 	sys_schedule.c \
+diff --git a/minix/lib/libsys/sys_ai_window.c b/minix/lib/libsys/sys_ai_window.c
+new file mode 100644
+--- /dev/null
++++ b/minix/lib/libsys/sys_ai_window.c
+@@ -0,0 +1,41 @@
++#include "syslib.h"
++#include <errno.h>
++#include <string.h>
++#include <minix/com.h>
++#include <minix/minixai.h>
++
++int
++sys_ai_window(unsigned int request, minixai_window_t *window)
++{
++	message m;
++	int r;
++
++	if (!window || window->abi_version != MINIXAI_WINDOW_ABI)
++		return EINVAL;
++	if (request != AI_ALLOC_WINDOW && request != AI_BIND_ARENA &&
++			request != AI_SLIDE_WINDOW &&
++			request != AI_FREE_WINDOW)
++		return EINVAL;
++
++	memset(&m, 0, sizeof(m));
++	m.m_lsys_vm_ai_window.operation = request;
++	m.m_lsys_vm_ai_window.handle = window->handle;
++	if (request == AI_ALLOC_WINDOW)
++		m.m_lsys_vm_ai_window.window_bytes = window->window_bytes;
++	if (request == AI_BIND_ARENA) {
++		m.m_lsys_vm_ai_window.arena_addr =
++			(uint32_t)(uintptr_t)window->arena;
++		m.m_lsys_vm_ai_window.arena_bytes = window->arena_bytes;
++	}
++	if (request == AI_SLIDE_WINDOW)
++		m.m_lsys_vm_ai_window.offset = window->offset;
++
++	r = _taskcall(VM_PROC_NR, VM_AI_WINDOW, &m);
++	if (r != OK)
++		return r;
++
++	window->handle = m.m_lsys_vm_ai_window.handle;
++	window->address = (void *)(uintptr_t)
++		m.m_lsys_vm_ai_window.window_addr;
++	return OK;
++}
+diff --git a/minix/include/minix/syslib.h b/minix/include/minix/syslib.h
+--- a/minix/include/minix/syslib.h
++++ b/minix/include/minix/syslib.h
+@@ -21,1 +21,2 @@
+ struct minixai_query;
++struct minixai_window;
+@@ -45,1 +45,2 @@
+ int sys_ai(unsigned int request, int cpu, struct minixai_query *query);
++int sys_ai_window(unsigned int request, struct minixai_window *window);

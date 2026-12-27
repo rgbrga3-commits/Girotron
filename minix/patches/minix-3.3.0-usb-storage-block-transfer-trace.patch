@@ -1,0 +1,34 @@
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.c b/minix/drivers/usb/usb_storage/usb_storage.c
+--- a/minix/drivers/usb/usb_storage/usb_storage.c
++++ b/minix/drivers/usb/usb_storage/usb_storage.c
+@@ -1270,6 +1270,7 @@ mass_storage_transfer(devminor_t minor,
+ 
+ 	MASS_DEBUG_DUMP;
+ 
++	MASS_TRACE("block transfer callback entered");
+ 	/* Decode minor into drive device information */
+ 	if (NULL == (mass_storage_part(minor)))
+ 		return ENXIO;
+@@ -1280,10 +1281,13 @@ mass_storage_transfer(devminor_t minor,
+ 		if (endpt != SELF)
+ 			if (!GRANT_VALID((cp_grant_id_t)
+ 				(iov[cur_iov_idx].iov_addr)))
++			{
++				MASS_TRACE("block transfer rejected invalid grant");
+ 				return EINVAL;
++			}
+ 
+ 		/* All supplied vectors must have positive length */
+ 		if ((signed long)(iov[cur_iov_idx].iov_size) <= 0) {
+@@ -1310,8 +1314,11 @@ mass_storage_transfer(devminor_t minor,
+ 	sector_number = (unsigned long)temp_sector_number;
+ 
+-	if (do_write)
++	if (do_write) {
++		MASS_TRACE("block transfer dispatching write");
+ 		return mass_storage_write(sector_number, endpt, iov,
+ 					iov_count, bytes);
++	}
+ 	else
+ 		return mass_storage_read(sector_number, endpt, iov,
+ 					iov_count, bytes);

@@ -1,0 +1,4 @@
+qemu pid 1144 monitor tcp:5633
+serial: 20059 bytes
+True
+qemu parado

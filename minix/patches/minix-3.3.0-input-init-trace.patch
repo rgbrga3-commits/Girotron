@@ -1,0 +1,84 @@
+diff --git a/minix/servers/input/input.c b/minix/servers/input/input.c
+--- a/minix/servers/input/input.c
++++ b/minix/servers/input/input.c
+@@ -2,8 +2,12 @@
+ #include <minix/drivers.h>
+ #include <minix/chardriver.h>
+ #include <minix/ds.h>
++#include <errno.h>
++#include <fcntl.h>
+ #include <sys/ioctl.h>
+ #include <sys/kbdio.h>
++#include <string.h>
++#include <unistd.h>
+ 
+ #include "input.h"
+ 
+@@ -642,6 +646,29 @@
+ /*
+  * Initialize the input server.
+  */
++static void
++input_init_trace(const char *stage)
++{
++	int fd;
++	size_t stage_len;
++	ssize_t written;
++
++	fd = open("/var/run/girotron-input.log", O_WRONLY | O_APPEND);
++	if (fd < 0) {
++		printf("INPUT_TRACE: open failed (%d)\n", errno);
++		return;
++	}
++
++	stage_len = strlen(stage);
++	written = write(fd, stage, stage_len);
++	if (written != (ssize_t) stage_len)
++		printf("INPUT_TRACE: stage write failed (%d)\n", errno);
++	if (write(fd, "\n", 1) != 1)
++		printf("INPUT_TRACE: newline write failed (%d)\n", errno);
++	if (close(fd) != 0)
++		printf("INPUT_TRACE: close failed (%d)\n", errno);
++}
++
+ static int
+ input_init(int UNUSED(type), sef_init_info_t *UNUSED(info))
+ {
+@@ -650,6 +677,7 @@ input_init(int UNUSED(type), sef_init_info_t *UNUSED(info))
+ 	message m;
+ 	int i, r;
+ 
++	input_init_trace("INPUT_INIT begin");
+ 	/* Initialize input device structures. */
+ 	for (i = 0; i < INPUT_DEV_MAX; i++) {
+ 		devs[i].minor = input_revmap(i);
+@@ -658,12 +686,17 @@ input_init(int UNUSED(type), sef_init_info_t *UNUSED(info))
+ 		devs[i].leds = 0;
+ 	}
+ 
++	input_init_trace("INPUT_INIT structures_ready");
+ 	/* Subscribe to driver registration events for input drivers. */
++	input_init_trace("INPUT_INIT before_ds_subscribe");
+ 	if ((r = ds_subscribe("drv\\.inp\\..*", DSF_INITIAL)) != OK)
+ 		panic("INPUT: can't subscribe to driver events (%d)", r);
++	input_init_trace("INPUT_INIT after_ds_subscribe");
+ 
+ 	/* Announce our presence to VFS. */
++	input_init_trace("INPUT_INIT before_chardriver_announce");
+ 	chardriver_announce();
++	input_init_trace("INPUT_INIT after_chardriver_announce");
+ 
+ 	/* Announce our presence to TTY. */
+ 	memset(&m, 0, sizeof(m));
+@@ -674,8 +707,11 @@ input_init(int UNUSED(type), sef_init_info_t *UNUSED(info))
+ 
+ 	m.m_type = TTY_INPUT_UP;
+ 
++	input_init_trace("INPUT_INIT before_tty_input_up");
+ 	if ((r = ipc_send(TTY_PROC_NR, &m)) != OK)
+ 		printf("INPUT: send to TTY failed (%d)\n", r);
++	input_init_trace("INPUT_INIT after_tty_input_up");
+ 
++	input_init_trace("INPUT_INIT ready");
+ 	return OK;
+ }

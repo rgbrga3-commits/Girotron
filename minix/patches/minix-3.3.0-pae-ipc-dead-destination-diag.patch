@@ -1,0 +1,75 @@
+diff --git a/minix/kernel/proc.c b/minix/kernel/proc.c
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -537,15 +537,13 @@
+ 			callname,
+ 			proc_nr(caller_ptr), src_dst_e);
+ #endif
+-		if (_ENDPOINT_P(src_dst_e) == RS_PROC_NR) {
+-			struct proc *rs_slot = proc_addr(RS_PROC_NR);
+-			pae_rs_endpoint_debugcon(src_dst_e, caller_ptr, rs_slot);
+-			printf("GIROTRON: RS endpoint invalid caller=%d request=%d "
+-			    "slot-endpoint=%d slot-flags=0x%x\n",
+-			    (int)caller_ptr->p_endpoint, (int)src_dst_e,
+-			    (int)rs_slot->p_endpoint,
+-			    (unsigned int)rs_slot->p_rts_flags);
+-		}
++		pae_rs_endpoint_debugcon_puts("PAE sys_call invalid endpoint caller=0x");
++		pae_rs_endpoint_debugcon_hex((unsigned int)caller_ptr->p_endpoint);
++		pae_rs_endpoint_debugcon_puts(" requested=0x");
++		pae_rs_endpoint_debugcon_hex((unsigned int)src_dst_e);
++		pae_rs_endpoint_debugcon_puts(" decoded_slot=0x");
++		pae_rs_endpoint_debugcon_hex((unsigned int)src_dst_p);
++		outb(0xe9, '\n');
+ 		return EDEADSRCDST;
+ 	}
+ 
+@@ -918,10 +916,8 @@
+ 
+   if (RTS_ISSET(dst_ptr, RTS_NO_ENDPOINT))
+   {
+-	if (_ENDPOINT_P(dst_e) == RS_PROC_NR) {
+-		pae_rs_endpoint_debugcon_puts("PAE mini_send RTS_NO_ENDPOINT: ");
+-		pae_rs_endpoint_debugcon(dst_e, caller_ptr, dst_ptr);
+-	}
++	pae_rs_endpoint_debugcon_puts("PAE mini_send RTS_NO_ENDPOINT: ");
++	pae_rs_endpoint_debugcon(dst_e, caller_ptr, dst_ptr);
+ 	return EDEADSRCDST;
+   }
+ 
+@@ -1023,11 +1019,8 @@
+ 	okendpt(src_e, &src_p);
+ 	if (RTS_ISSET(proc_addr(src_p), RTS_NO_ENDPOINT))
+ 	{
+-		if (_ENDPOINT_P(src_e) == RS_PROC_NR) {
+-			struct proc *rs_slot = proc_addr(RS_PROC_NR);
+-			pae_rs_endpoint_debugcon_puts("PAE mini_receive RTS_NO_ENDPOINT: ");
+-			pae_rs_endpoint_debugcon(src_e, caller_ptr, rs_slot);
+-		}
++		pae_rs_endpoint_debugcon_puts("PAE mini_receive RTS_NO_ENDPOINT: ");
++		pae_rs_endpoint_debugcon(src_e, caller_ptr, proc_addr(src_p));
+ 		return EDEADSRCDST;
+ 	}
+   }
+diff --git a/minix/kernel/system.c b/minix/kernel/system.c
+--- a/minix/kernel/system.c
++++ b/minix/kernel/system.c
+@@ -72,7 +72,7 @@
+ static void
+ pae_rs_exit_diag(struct proc *rs, struct proc *blocked)
+ {
+-	pae_rs_exit_diag_puts("PAE RS EXIT endpoint=0x");
++	pae_rs_exit_diag_puts("PAE IPC EXIT endpoint=0x");
+ 	pae_rs_exit_diag_hex((unsigned int)rs->p_endpoint);
+ 	pae_rs_exit_diag_puts(" flags=0x");
+ 	pae_rs_exit_diag_hex((unsigned int)rs->p_rts_flags);
+@@ -625,8 +625,7 @@
+ 
+       /* Check if process depends on given process. */
+       if (P_BLOCKEDON(rp) == rc->p_endpoint) {
+-          if (rc->p_nr == RS_PROC_NR)
+-              pae_rs_exit_diag(rc, rp);
++          pae_rs_exit_diag(rc, rp);
+           rp->p_reg.retreg = caller_ret;	/* return requested code */
+ 	  clear_ipc(rp);
+       }

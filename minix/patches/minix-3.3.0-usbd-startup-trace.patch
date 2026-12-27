@@ -1,0 +1,79 @@
+diff --git a/minix/drivers/usb/usbd/base/usbd.c b/minix/drivers/usb/usbd/base/usbd.c
+--- a/minix/drivers/usb/usbd/base/usbd.c
++++ b/minix/drivers/usb/usbd/base/usbd.c
+@@ -5,6 +5,9 @@
+ #include <ddekit/ddekit.h>		/* ddekit_init */
+ #include <ddekit/thread.h>		/* DDEKit threading */
+ 
++#include <fcntl.h>
++#include <string.h>
++#include <unistd.h>
++
+ #include <libdde/usb_server.h>		/* DDEKit USB server */
+ 
+ #include <minix/devman.h>		/* Initializing 'devman' */
+@@ -24,6 +27,33 @@
+ extern void ddekit_minix_wait_exit(void);	/* dde.c */
+ extern void ddekit_shutdown(void);		/* dde.c */
+ 
++static void
++usbd_trace(const char *stage)
++{
++	static const char prefix[] = "USBD-TRACE: ";
++	static const char newline[] = "\n";
++	int fd;
++	size_t length;
++	ssize_t written;
++
++	fd = open("/dev/tty00", O_WRONLY);
++	if (fd < 0) {
++		USB_MSG("USBD trace: cannot open serial console");
++		return;
++	}
++	written = write(fd, prefix, sizeof(prefix) - 1);
++	if (written != (ssize_t)(sizeof(prefix) - 1))
++		USB_MSG("USBD trace: short serial write for prefix");
++	length = strlen(stage);
++	written = write(fd, stage, length);
++	if (written != (ssize_t)length)
++		USB_MSG("USBD trace: short serial write for stage");
++	written = write(fd, newline, sizeof(newline) - 1);
++	if (written != (ssize_t)(sizeof(newline) - 1))
++		USB_MSG("USBD trace: short serial write for newline");
++	if (close(fd) != 0)
++		USB_MSG("USBD trace: cannot close serial console");
++}
++
+ 
+ /*===========================================================================*
+  *    main                                                                   *
+@@ -35,11 +65,14 @@
+ {
+ 	int ret_val;
+ 
+ 	USB_MSG("Starting USBD");
+ 	USB_MSG("Built: %s %s", __DATE__, __TIME__);
+ 
+ 	/* Basic SEF,DDE,... initialization */
+ 	usbd_init();
++	usbd_trace("after usbd_init");
+ 
+ 	/* Assume failure unless usbd_start exits gracefully */
+ 	ret_val = EXIT_FAILURE;
+ 
+ 	/* USB host controllers initialization */
++	usbd_trace("before HCD initialization");
+ 	if (EXIT_SUCCESS == usbd_init_hcd()) {
++		usbd_trace("after HCD initialization");
+ 
+ 		/* Try initializing 'devman' */
+@@ -161,8 +194,10 @@
+ 	sef_setcb_init_restart(usbd_sef_handler);
+ 
+ 	/* Initialize DDEkit (involves sef_startup()) */
+ 	ddekit_init();
++	usbd_trace("after ddekit_init");
+ 
+ 	/* After threading initialization, add signal handler */
+ 	sef_setcb_signal_handler(usbd_signal_handler);
+ }

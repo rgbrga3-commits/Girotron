@@ -1,0 +1,32 @@
+diff --git a/sys/arch/i386/stand/lib/diskbuf.h b/sys/arch/i386/stand/lib/diskbuf.h
+--- a/sys/arch/i386/stand/lib/diskbuf.h
++++ b/sys/arch/i386/stand/lib/diskbuf.h
+@@ -31,5 +31,4 @@
+ #ifndef DISKBUFSIZE
+-/* Read ahead buffer large enough for one track on a 1440K floppy.
+- */
+-#define DISKBUFSIZE (18*512)
++/* Read-ahead buffer for 64 BIOS sectors, aligned to half a 64 KiB window. */
++#define DISKBUFSIZE (64 * 512)
+ #endif
+diff --git a/sys/arch/i386/stand/lib/diskbuf.c b/sys/arch/i386/stand/lib/diskbuf.c
+--- a/sys/arch/i386/stand/lib/diskbuf.c
++++ b/sys/arch/i386/stand/lib/diskbuf.c
+@@ -46,4 +46,6 @@
+ alloc_diskbuf(const void *user)
+ {
++	char *buffer;
++
+ 	diskbuf_user = user;
+ 	if (!diskbufp) {
+@@ -50,5 +52,8 @@
+-		diskbufp = alloc(DISKBUFSIZE);
+-		if (((int)diskbufp & 0xffff) + DISKBUFSIZE > 0x10000) {
++		buffer = alloc(DISKBUFSIZE + 0x8000);
++		if (buffer == NULL)
++			panic("diskbuf allocation failed");
++		diskbufp = (char *)(((u_long)buffer + 0x7fff) & ~0x7fffUL);
++		if (((u_long)diskbufp & 0xffff) + DISKBUFSIZE > 0x10000) {
+ 			printf("diskbufp %x\n", (unsigned)diskbufp);
+ 			panic("diskbuf crosses 64k boundary");
+ 		}

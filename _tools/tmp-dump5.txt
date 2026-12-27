@@ -1,0 +1,201 @@
+== funcoes eolite (grep) ==
+390:static void draw_assoc(struct app_window *window);
+394:static void assoc_load_from_fat_async(struct app_window *window);
+395:static int eolite_is_executable(struct app_window *window, const char *name);
+399:static void assoc_key(struct app_window *window, const struct input_event *event);
+906:static void eolite_drop(void);
+1857:static eolite_item_t eolite_items[MAX_WINDOWS][EOLITE_MAX_ITEMS];
+1858:static eolite_source_t eolite_sources[EOLITE_SOURCES_MAX];
+1859:static int eolite_source_count;
+1860:static gfat_t eolite_volumes[MAX_WINDOWS];
+1861:static int eolite_volume_open[MAX_WINDOWS];
+1862:static int eolite_volume_fd[MAX_WINDOWS];
+1864:static int eolite_volume_writable_fd[MAX_WINDOWS];
+1876:static int eolite_volume_kind[MAX_WINDOWS];
+1877:static gntfs_t eolite_ntfs_volumes[MAX_WINDOWS];
+1879:static int eolite_ntfs_backend(int slot)
+1893:static int eolite_flush_fd(int fd)
+1901:static const char *eolite_ntfs_reason(int slot)
+1909:static uint32_t eolite_volume_root(int slot)
+1916:static void eolite_refresh(struct app_window *window, int slot);
+1917:static void eolite_draw(struct app_window *window, int slot);
+1920:static void eolite_key(struct app_window *window, int slot,
+1922:static void eolite_click(struct app_window *window, int slot, int local_x,
+1924:static void eolite_enter(struct app_window *window, int slot);
+1930:static void eolite_path_join(const char *directory, const char *name,
+1932:static void eolite_type_of(const char *name, int is_directory, char *out,
+1934:static void eolite_size_text(uint32_t size, char *out, size_t capacity);
+1935:static int eolite_full_path2(const char *directory, const char *name,
+1937:static int eolite_minix_backend(const struct app_window *window);
+1938:static int eolite_remove_item(struct app_window *window, int slot,
+1940:static int eolite_rename_item(struct app_window *window, int slot,
+1942:static int eolite_mkdir_item(struct app_window *window, int slot,
+1944:static int eolite_create_file(struct app_window *window, int slot,
+1946:static int eolite_read_block(struct app_window *window, int slot,
+1949:static int eolite_write_block(struct app_window *window, int slot,
+1952:static void eolite_copy_selected(struct app_window *window,
+1954:static void eolite_paste_run(struct app_window *window, int slot);
+1955:static int eolite_volume_has_name(struct app_window *window, int slot,
+1957:static void eolite_ntfs_request_write(struct app_window *window, int slot);
+1958:static void eolite_copy_text_clipboard(struct app_window *window, int slot);
+1959:static int eolite_flush_volume(const struct app_window *window, int slot);
+1962:static const char *eolite_error_text(int code);
+1963:static void eolite_keep_selection_visible(struct app_window *window);
+1964:static eolite_item_t *eolite_selected_item(struct app_window *window,
+1966:static void eolite_begin_name(struct app_window *window, int action,
+1968:static void eolite_apply_name(struct app_window *window, int slot);
+1969:static void eolite_delete_selected(struct app_window *window, int slot);
+1970:static int eolite_item_is_directory(const eolite_item_t *item);
+1977:static void eolite_verify_volumes(void);
+1978:static void eolite_verify_line(char *out, size_t capacity);
+1980:static void eolite_edit_key(struct app_window *window, int slot, int code,
+1982:static void eolite_list_key(struct app_window *window, int slot, int code,
+1984:static void eolite_fill_item(eolite_item_t *item, const char *name,
+1986:static int eolite_list_fat(int slot, uint32_t cluster, int show_parent);
+1987:static int eolite_list_minix(struct app_window *window, int slot,
+1989:static int eolite_full_path(const struct app_window *window, const char *name,
+1991:static int eolite_write_text(struct app_window *window, int slot,
+1993:static int eolite_read_text(struct app_window *window, int slot,
+1995:static int eolite_show_parent(const struct app_window *window, int slot);
+1996:static int eolite_compare(const void *left, const void *right);
+1997:static void eolite_close_volume(int slot);
+2000:static void eolite_corrigir(struct app_window *window, int slot);
+2001:static void eolite_scan_sources(void);
+2004:static void eolite_boot_scan_poll(void);
+2013:static void eolite_scan_block_nodes(void);
+2014:static int eolite_disk_node(const char *name);
+2015:static int eolite_disk_partition_index(const char *name);
+2016:static int eolite_read_partition_table(int fd, unsigned char *used);
+2017:static void eolite_add_hd_disk(const char *node);
+2021:static int eolite_goto_rows(const struct app_window *window);
+2022:static int eolite_list_rows(const struct app_window *window);
+2023:static int eolite_open_source(struct app_window *window, int slot);
+2024:static void eolite_refresh(struct app_window *window, int slot);
+2027:static int eolite_device_probe(const char *device, int *errp);
+2029:static const char *eolite_probe_errno_text(int error);
+2063:static void eolite_icon_plot(int x, int y, uint32_t color)
+2069:static void eolite_icon_line(int x0, int y0, int x1, int y1, uint32_t color)
+2094:static void eolite_icon_triangle(int x, int y, int size, int direction,
+2116:static void eolite_icon_page(int x, int y, uint32_t paper, uint32_t ink)
+2130:static void eolite_draw_icon(int x, int y, int icon)
+2252:static int eolite_icon_for_item(const eolite_item_t *item)
+2280:static int eolite_icon_for_source(const eolite_source_t *source)
+2290:static int eolite_read_block(struct app_window *window, int slot,
+2334:static int eolite_write_block(struct app_window *window, int slot,
+2411:static gfat_t eolite_clip_volume;
+2412:static gntfs_t eolite_clip_ntfs;
+2413:static int eolite_clip_kind;
+2414:static int eolite_clip_volume_open;
+2415:static int eolite_clip_volume_fd = -1;
+2416:static char eolite_clip_volume_device[EOLITE_PATH_MAX];
+2418:static void eolite_clip_close(void)
+2438:static int eolite_clip_open(const char *device)
+2488:static void eolite_copy_selected(struct app_window *window,
+2512:static int eolite_origin_list(const eolite_origin_t *origin, eolite_item_t *out,
+2598:static int eolite_origin_read(const eolite_origin_t *origin, const char *name,
+2638:static int eolite_origin_remove(const eolite_origin_t *origin,
+2653:static int eolite_mkdir_at(struct app_window *window, int slot,
+2717:static int eolite_copy_into(struct app_window *window, int slot,
+2809:static int eolite_volume_has_name(struct app_window *window, int slot,
+2846:static int eolite_verify_fat_write(const struct app_window *window,
+2903:static void eolite_paste_clipboard_text(struct app_window *window, int slot)
+3097:static void eolite_paste_run(struct app_window *window, int slot)
+3205:static int eolite_open_source(struct app_window *window, int slot);
+3206:static int eolite_read_text(struct app_window *window, int slot,
+3208:static void eolite_refresh(struct app_window *window, int slot);
+3210:static uint32_t eolite_stack[MAX_WINDOWS][16];
+3211:static int eolite_depth[MAX_WINDOWS];
+3213:static void eolite_go_up(struct app_window *window, int slot)
+3237:static void eolite_descend(struct app_window *window, int slot,
+3260:static int eolite_is_executable(struct app_window *window, const char *name)
+3279:static void eolite_enter(struct app_window *window, int slot)
+3367:static void eolite_goto(struct app_window *window, int slot, const char *target)
+3449:static void eolite_add_source(const char *label, const char *device,
+3539:static pid_t eolite_diag_pid;
+3540:static time_t eolite_diag_started;
+3541:static time_t eolite_diag_next;   /* quando repetir a sonda (0 = nao repetir) */
+3542:static int eolite_diag_attempts;
+3543:static int eolite_diag_scan_usb;  /* 1 = o pedido (F5) inclui o varrimento USB */
+3564:static int eolite_diag_autorun;
+3565:static int eolite_boot_scan_done;
+3567:static int eolite_diag_mounted;   /* volumes que montaram no ultimo relatorio */
+3568:static int eolite_diag_state;
+3569:static int eolite_diag_complete;
+3570:static char eolite_diag_summary[EOLITE_DIAG_TEXT + 64];
+3571:static char eolite_diag_lines[EOLITE_DIAG_LINES][EOLITE_DIAG_TEXT];
+3572:static int eolite_diag_line_count;
+3585:static char eolite_usb_census[EOLITE_DIAG_TEXT];
+3586:static int eolite_usb_census_ready;
+3596:static int eolite_audio_census_ready;
+3597:static int eolite_audio_present;
+3598:static int eolite_mixer_present;
+3600:static int eolite_audio_present_cached(void)
+3605:static int eolite_mixer_present_cached(void)
+3611:static const char *eolite_diag_errno_name(int error)
+3626:static void eolite_diag_kind(const char *path, char *out, size_t capacity)
+3669:static void eolite_vol_size_text(char *out, size_t capacity, uint64_t bytes)
+3688:static void eolite_diag_probe(const char *device, eolite_diag_probe_t *probe)
+3756:static void eolite_diag_write_source(FILE *file,
+3826:static unsigned int eolite_diag_ms(const struct timeval *start,
+3842:static int eolite_diag_dev_is_block(const char *name)
+3852:static void eolite_diag_child(void)
+4081:static void eolite_diag_start(void)
+4105:static void eolite_diag_poll(void)
+4196:static int eolite_goto_top(const struct app_window *window)
+4202:static int eolite_goto_rows(const struct app_window *window)
+4221:static int eolite_sources_bottom(const struct app_window *window)
+4227:static int eolite_list_rows(const struct app_window *window)
+4260:static const char *eolite_tbtn_label(int action)
+4274:static uint32_t eolite_tbtn_color(int action)
+4292:static int eolite_toolbar_buttons(const struct app_window *window,
+4347:static void eolite_draw(struct app_window *window, int slot)
+4539:static int eolite_full_path2(const char *directory, const char *name,
+4549:static void eolite_click(struct app_window *window, int slot, int local_x,
+4671:static int eolite_minix_backend(const struct app_window *window)
+4682:static int eolite_flush_volume(const struct app_window *window, int slot)
+4738:static int eolite_remove_item(struct app_window *window, int slot,
+4759:static int eolite_rename_item(struct app_window *window, int slot,
+4778:static int eolite_mkdir_item(struct app_window *window, int slot,
+4804:static int eolite_create_file(struct app_window *window, int slot,
+4874:static int eolite_disk_node(const char *name)
+4886:static int eolite_disk_partition_index(const char *name)
+4906:static int eolite_read_partition_table(int fd, unsigned char *used)
+4978:static void eolite_add_hd_disk(const char *node)
+5010:static int eolite_usb_disk_index(const char *name)
+5028:static int eolite_usb_part_index(const char *name, int *node, int *part)
+5059:static int eolite_usb_slot(int *nodes, int *count, int node)
+5086:static void eolite_scan_block_nodes(void)
+5183:static void eolite_scan_sources_list(void)
+5195:static void eolite_scan_sources(void)
+5220:static void eolite_path_join(const char *directory, const char *name,
+5254:static void eolite_type_of(const char *name, int is_directory, char *out,
+5295:static void eolite_size_text(uint32_t size, char *out, size_t capacity)
+6759:static void eolite_begin_name(struct app_window *window, int action,
+6770:static const char *eolite_error_text(int code)
+6808:static void eolite_apply_name(struct app_window *window, int slot)
+6848:static void eolite_delete_selected(struct app_window *window, int slot)
+6864:static int eolite_item_is_directory(const eolite_item_t *item)
+6869:static void eolite_edit_key(struct app_window *window, int slot, int code,
+6956:static void eolite_list_key(struct app_window *window, int slot, int code,
+7158:static void eolite_key(struct app_window *window, int slot,
+7218:static void eolite_fill_item(eolite_item_t *item, const char *name,
+7231:static void eolite_close_volume(int slot)
+7287:static pid_t eolite_probe_pending[EOLITE_PROBE_PENDING];
+7289:static void eolite_probe_reap(void)
+7303:static void eolite_probe_late(pid_t child)
+7316:static const char *eolite_probe_errno_text(int error)
+7334:static int eolite_device_probe(const char *device, int *errp)
+7428:static int eolite_open_source(struct app_window *window, int slot)
+7549:static void eolite_ntfs_request_write(struct app_window *window, int slot)
+7616:static int eolite_list_fat(int slot, uint32_t cluster, int show_parent)
+7654:static int eolite_list_ntfs(int slot, uint64_t ref, int show_parent)
+7690:static int eolite_full_path(const struct app_window *window, const char *name,
+7700:static int eolite_list_minix(struct app_window *window, int slot,
+7738:static int eolite_show_parent(const struct app_window *window, int slot)
+7747:static int eolite_compare(const void *left, const void *right)
+7763:static void eolite_keep_selection_visible(struct app_window *window)
+7778:static void eolite_refresh(struct app_window *window, int slot)
+7836:static eolite_item_t *eolite_selected_item(struct app_window *window, int slot)
+7846:static int eolite_read_text(struct app_window *window, int slot,
+7871:static void eolite_copy_text_clipboard(struct app_window *window, int slot)
+7912:static int eolite_write_text(struct app_window *window, int slot,

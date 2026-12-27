@@ -1,0 +1,19 @@
+strip-cr: tmp-inspect-conf.sh
+39:def read_super(stream):
+79:def read_inode(stream, super_block, ino):
+97:def read_block(stream, block):
+102:def logical_zone(stream, super_block, inode, index, cache):
+139:def read_file(stream, super_block, inode):
+152:def list_dir(stream, super_block, inode):
+163:def resolve(stream, super_block, path):
+218:def write_inode(stream, super_block, inode, size, zones):
+230:def write_file(stream, super_block, inode, payload, allocator):
+318:def info(path, target):
+345:def replace(root_path, target, new_file, output):
+372:def rename_entry(root_path, old, new, output):
+417:def dump(root_path, target, output):
+456:def write_new_inode(stream, super_block, ino, mode, uid, gid, size, zones):
+468:def add_dirent(stream, super_block, parent, name, ino, allocator):
+522:def add(root_path, target, new_file, output, mode=0o755, uid=0, gid=0):
+564:def main():
+fim -> /mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tmp-conf-out.txt

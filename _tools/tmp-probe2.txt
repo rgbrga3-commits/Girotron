@@ -1,0 +1,82 @@
+== sendkey / key-sim ==
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Capture-GiroTron-FatSources.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Capture-GiroTron-Sonda-Screen.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/fix_procedimento_s14.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-Fix3-Uhci-Write-Probe.ps1
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-Player-Test.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-QEMU-Image.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-Visible-BootMenu.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-Write-Probe.ps1
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-WSL-Boot-Test-HD.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-WSL-Boot-Test.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-WSL-Live-Test.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Send-GiroTron-BootMenu.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Smoke-GiroTron-Visible.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/SONDA-DO-CONSOLE.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Test-GiroTron-Eolita-FatNtfs.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Test-GiroTron-HdcFormat-Loop.ps1
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Test-GiroTron-Player-Clicks.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/test-results/final9.results.txt
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/test-results/fix23-ntfs-2.out.txt
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/test-results/fix23-ntfs.out.txt
+== key-sim ==
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tmp-probe2.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tmp-probe2.txt
+== helper ==
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tmp-probe2.sh
+== usb_hid / ps2 emul ==
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/minix/commands/girotron/girotron_desktop.c
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/minix/releasetools/girotron-15b-rc.local
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/minix/releasetools/girotron_x86.rc
+== ohci/ehci in _tools ==
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/arquivo-uiQ/Build-GiroTron-15b-UsbDrivers-Image.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Build-GiroTron-15b-KbdMouse-Image.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Build-GiroTron-15b-SYS-AI-v13-Safe-XHCI.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Build-GiroTron-15b-UsbDrivers-Image.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Build-GiroTron-v15-Line.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Capture-GiroTron-FatSources.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Capture-GiroTron-Sonda-Screen.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Make-EolitaNoScanImage.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Make-HdaConfdImage.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Make-HdaGlobalConfImage.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Make-HdaProductImage.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Patch-Girotron-Menu.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/replace_girotron_ramroot.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-Llama2-Fat.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-Llama2-QEMU.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-Player-Test.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-QEMU-Image.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-Visible-BootMenu.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-WSL-Boot-Test-HD.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-WSL-Boot-Test.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-WSL-Live-Test.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Run-GiroTron-WSL-QEMU.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Test-GiroTron-Eolita-FatNtfs.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/Test-GiroTron-Player-Clicks.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tests/check_tree.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tests/test_girotron_sonda.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tests/test_girotron_uiG_regressions.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tests/test_run_girotron_qemu_image.py
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tmp-ab-run.sh
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/tmp-audio-ram.py
+== ohci/ehci in docs ==
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/.a11y-history/2026-11-13-hdc-product/report.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/.a11y-history/2026-11-14/desktop-status-report.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/.a11y-history/20261114-keyboard-review/report.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/AGENTS.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/AHCI-E-EOLITA.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/avx.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/CAMINHO-DAS-PEDRAS-PENDRIVE.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/CONTINUAR-PROJETO.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/ENGENHARIA-INVERSA-KOLIBRIOS-NTFS-E-USB.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/EOLITA-FAT-NTFS.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/erros encontrados.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/FAT-NTFS-ATUAL.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/IA-SEM-MULTIPLICACAO.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/implementação.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/INTERFACE-DOCK-ALT-TAB.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/inventario-base-hid-proof.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/INVENTARIO-LINHA-MONTAGEM.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/INVENTARIO-SMP-NONPAE-LLAMA2-MENU7.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/limites.md
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/LLAMA2-PORTE.md

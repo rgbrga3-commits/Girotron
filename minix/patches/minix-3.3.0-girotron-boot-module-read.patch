@@ -1,0 +1,47 @@
+diff --git a/sys/arch/i386/stand/lib/exec.c b/sys/arch/i386/stand/lib/exec.c
+--- a/sys/arch/i386/stand/lib/exec.c
++++ b/sys/arch/i386/stand/lib/exec.c
+@@ -529,6 +529,7 @@
+ 	char *buf;
+ 	boot_module_t *bm;
+ 	size_t len;
++	ssize_t nread;
+ 	off_t off;
+ 	int err, fd, nfail = 0;
+ 
+@@ -604,18 +605,18 @@
+ 		if (fd == -1)
+ 			continue;
+ 		image_end = (image_end + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
+-		len = pread(fd, (void *)(uintptr_t)image_end, SSIZE_MAX);
+-		if (len < bm->bm_len) {
+-			if ((howto & AB_SILENT) != 0)
+-				printf("Loading %s ", bm->bm_path);
+-			printf(" FAILED\n");
++		nread = pread(fd, (void *)(uintptr_t)image_end, bm->bm_len);
++		if (nread < 0 || nread != bm->bm_len) {
++			printf("FAILED loading %s: read %ld of %ld bytes\n",
++			    bm->bm_path, (long)nread, (long)bm->bm_len);
++			++nfail;
+ 		} else {
+ 			btinfo_modulelist->num++;
+ 			bi = (struct bi_modulelist_entry *)(buf + off);
+ 			off += sizeof(struct bi_modulelist_entry);
+ 			strncpy(bi->path, bm->bm_path, sizeof(bi->path) - 1);
+ 			bi->base = image_end;
+-			bi->len = len;
++			bi->len = nread;
+ 			switch (bm->bm_type) {
+ 			    case BM_TYPE_KMOD:
+ 				bi->type = BI_MODULE_ELF;
+@@ -635,8 +636,8 @@
+ 			if ((howto & AB_SILENT) == 0)
+ 				printf(" \n");
+ 		}
+-		if (len > 0)
+-			image_end += len;
++		if (nread > 0)
++			image_end += nread;
+ 		close(fd);
+ 	}
+ 	btinfo_modulelist->endpa = image_end;

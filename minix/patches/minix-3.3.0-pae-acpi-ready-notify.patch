@@ -1,0 +1,40 @@
+GiroTron PAE: publica a prontidao do ACPI (open/close) e ignora notificacoes no laco.
+--- a/minix/drivers/power/acpi/acpi.c
++++ b/minix/drivers/power/acpi/acpi.c
+@@ -2,6 +2,8 @@
+ #include <acpi.h>
+ #include <assert.h>
+ #include <minix/acpi.h>
++#include <fcntl.h>
++#include <unistd.h>
+ 
+ #include "pci.h"
+ 
+@@ -157,10 +159,27 @@
+ 
+ 	sef_local_startup();
+ 
++	/* GiroTron: publica a prontidao do servico ACPI logo no inicio do laco
++	 * de recepcao. O servico PCI pede o IRQ ao ACPI durante o varrimento do
++	 * arranque; sem este marcador um pedido enviado cedo demais prendia o
++	 * servico PCI e, por arrasto, o RS ao publicar o framebuffer. */
++	{
++		int acpi_ready_fd = open("/var/run/girotron-acpi-ready",
++			O_WRONLY | O_CREAT | O_TRUNC, 0644);
++
++		if (acpi_ready_fd >= 0)
++			close(acpi_ready_fd);
++	}
++
+ 	for(;;) {
+ 		err = driver_receive(ANY, &m, &ipc_status);
+ 		if (err != OK) {
+ 			printf("ACPI: driver_receive failed: %d\n", err);
++			continue;
++		}
++
++		if (is_ipc_notify(ipc_status)) {
++			/* Uma notificacao nao e um pedido: nao lhe responde. */
+ 			continue;
+ 		}
+ 

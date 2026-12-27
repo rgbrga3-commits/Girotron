@@ -1,0 +1,21 @@
+diff --git a/releasetools/x86_hdimage.sh b/releasetools/x86_hdimage.sh
+--- a/releasetools/x86_hdimage.sh
++++ b/releasetools/x86_hdimage.sh
+@@ -157,9 +157,17 @@
+ 		grep -F -v './SETS.' |
+ 		grep -F -v './boot/minix/.temp/' > ${IMG_DIR}/input
+ else
+ 	cat ${DESTDIR}/METALOG.sanitised | ${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
+ fi
+ 
++if [ -n "${RAMROOT_EXTRA_MTREE:-}" ]; then
++	if [ ! -f "${RAMROOT_EXTRA_MTREE}" ]; then
++		echo "RAMROOT_EXTRA_MTREE not found: ${RAMROOT_EXTRA_MTREE}" >&2
++		exit 1
++	fi
++	cat "${RAMROOT_EXTRA_MTREE}" >> ${IMG_DIR}/input
++fi
++
+ # add rc (if any)
+ if [ -f ${RC} ]; then
+     cp ${RC} ${DESTDIR}/usr/etc/rc.local

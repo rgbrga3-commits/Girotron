@@ -1,0 +1,4 @@
+qemu pid 10260 monitor tcp:5630
+serial: 14613 bytes
+True
+qemu parado

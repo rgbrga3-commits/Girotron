@@ -1,0 +1,37 @@
+diff --git a/minix/kernel/arch/i386/pg_utils.c b/minix/kernel/arch/i386/pg_utils.c
+--- a/minix/kernel/arch/i386/pg_utils.c
++++ b/minix/kernel/arch/i386/pg_utils.c
+@@ -81,26 +81,33 @@
+ static void
+ pae_probe_kernel_update(const char *stage)
+ {
+ 	pae_probe_kernel_stage = stage;
++	printf("PAE K: %s CR4=%08x\n", stage, (unsigned)read_cr4());
+ 	pae_probe_kernel_draw("VSP:", "LENGTH:", "REGION:");
+ }
+ 
+ void
+ pae_probe_kernel_update_vm(const struct pae_probe_vm_status *status)
+ {
+ 	pae_probe_vm_status = *status;
++	printf("PAE VM: st=%u err=%d vsp=%08x len=%08x reg=%08x\n",
++	    (unsigned)status->stage, (int)status->error,
++	    (unsigned)status->vsp, (unsigned)status->length,
++	    (unsigned)status->region);
+ 	pae_probe_kernel_draw("VSP:", "LENGTH:", "REGION:");
+ }
+ 
+ void
+ pae_probe_kernel_update_cr3(uint32_t cr3, uint32_t ptv, uint32_t kstack)
+ {
+ 	pae_probe_kernel_stage = "MEM CR3";
+ 	pae_probe_vm_status.stage = PAE_PROBE_VM_INIT;
+ 	pae_probe_vm_status.error = 0;
+ 	pae_probe_vm_status.vsp = cr3;
+ 	pae_probe_vm_status.length = ptv;
+ 	pae_probe_vm_status.region = kstack;
+ 	pae_probe_kernel_paging_active = 1;
++	printf("PAE K: MEM CR3=%08x PTV=%08x KSP0=%08x\n",
++	    (unsigned)cr3, (unsigned)ptv, (unsigned)kstack);
+ 	pae_probe_kernel_draw("CR3:", "PTV:", "KSP0:");
+ }

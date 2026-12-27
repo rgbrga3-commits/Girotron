@@ -1,0 +1,10 @@
+diff --git a/minix/servers/vm/region.c b/minix/servers/vm/region.c
+--- a/minix/servers/vm/region.c
++++ b/minix/servers/vm/region.c
+@@ -631,5 +631,5 @@
+ 	if((r = region_search(&vmp->vm_regions_avl, offset, AVL_LESS_EQUAL))) {
+ 		vir_bytes ph;
+-		if(offset >= r->vaddr && offset < r->vaddr + r->length) {
++		if(offset >= r->vaddr && offset - r->vaddr < r->length) {
+ 			ph = offset - r->vaddr;
+ 			if(physr) {

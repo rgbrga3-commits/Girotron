@@ -1,0 +1,38 @@
+== PREVIEW no desktop ==
+337:#define EOLITE_MODE_PREVIEW 1
+1842: *   - duas colunas: locais/acoes/preview + listagem;
+3363:    window->eolite_mode = EOLITE_MODE_PREVIEW;
+4468:    if (window->eolite_mode == EOLITE_MODE_PREVIEW ||
+4606:                    window->eolite_mode = EOLITE_MODE_PREVIEW;
+7072:                    EOLITE_MODE_EDIT : EOLITE_MODE_PREVIEW;
+7194:    if (window->eolite_mode == EOLITE_MODE_PREVIEW) {
+== EOLITE_TBTN_VIEW ==
+4248:    EOLITE_TBTN_MKDIR, EOLITE_TBTN_VIEW, EOLITE_TBTN_FIX,
+4267:    case EOLITE_TBTN_VIEW:  return "VER";
+4303:        { "VER",    EOLITE_TBTN_VIEW,    0 }
+4599:            case EOLITE_TBTN_VIEW:
+== abrir ficheiro / open com ==
+299:static unsigned long player_launch_stamp;
+309:static void player_launch(const char *path);
+310:static void player_launch_once(void);
+2023:static int eolite_open_source(struct app_window *window, int slot);
+3205:static int eolite_open_source(struct app_window *window, int slot);
+3384:            eolite_open_source(window, slot);
+4647:            eolite_open_source(window, slot);
+6078:        eolite_open_source(&windows[slot], slot);
+6999:                eolite_open_source(window, slot);
+7428:static int eolite_open_source(struct app_window *window, int slot)
+7799:        if (eolite_open_source(window, slot) != 0)
+7808:            eolite_open_source(window, slot) != 0)
+9506:            (void)eolite_open_source(&windows[slot], slot);
+11834:    eolite_open_source(&windows[*slot], *slot);
+12023:        player_launch_once();
+12035:static void player_launch(const char *path)
+12090:static void player_launch_once(void)
+12092:    if (player_launch_stamp != 0 &&
+12093:        desktop_idle_ticks - player_launch_stamp < 50)
+12095:    player_launch_stamp = desktop_idle_ticks ? desktop_idle_ticks : 1;
+12096:    player_launch(NULL);
+12105:    player_launch_once();
+12706:    eolite_open_source(&windows[slot], slot);
+18931:        "/usr/bin/girotron_player", "girotron_player",

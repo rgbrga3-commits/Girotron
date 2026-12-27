@@ -1,0 +1,11 @@
+﻿=== ficheiros na RAM-root da imagem ===
+etc/girotron-netinit              23570  5521c77542490b0bab8f35deaa1913eb2aa50b4b8775c214451435437815b682
+usr/etc/rc.local                 111078  8891ae96c8ce732a5e482de6ce7d4d184e0851ff7546f290dd2a27320b701e37
+usr/bin/girotron                 770788  c4b03f24dc8af2892845db9d31e63edf4cd8c658d8682d0a96a5c7f80fc65a2c
+service/e1000                     62300  c9fd8c15a87deaa5471434a8a05538e94eed6395ab6424bc3642415b7ffede40
+service/rtl8169                   67468  034bc940bce3726700bd3f286295b06e5d74bb96f3e30f01a7d086f405070758
+service/rtl8139                   68412  a47e6f352f3affe8456a50ed551240f1bc695f2501d96cc5810b539dfb8f4be5
+service/virtio_net                66826  d01f767d9f1f4aa9c1f86360682b7b41428dd06a076a759ffd698396ecfba76f
+service/inet                     463765  65bce6e0cdf92e9f9e2372dacf3cb40cf18fa8669abe98fe3234fb34bc76edd4
+rc repo: 111078 8891ae96c8ce732a5e482de6ce7d4d184e0851ff7546f290dd2a27320b701e37
+img: 396361728 6c2a82c6c5caa9c7e4af3347d023e07e71fe5bfeaed17546cf32081b263d3f5e

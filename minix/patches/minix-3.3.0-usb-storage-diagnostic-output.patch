@@ -1,0 +1,50 @@
+diff --git a/minix/drivers/usb/usb_storage/common.h b/minix/drivers/usb/usb_storage/common.h
+--- a/minix/drivers/usb/usb_storage/common.h
++++ b/minix/drivers/usb/usb_storage/common.h
+@@ -11,12 +11,22 @@
+ #include <stdlib.h> /* For things, like EXIT_*, NULL, ... */
+ #include <stdio.h>
++#include <fcntl.h>
++#include <unistd.h>
+ 
+ /*---------------------------*
+  *  commonly used defines:   *
+  *---------------------------*/
+ #define THIS_EXEC_NAME "usb_storage"
++#define MASS_TRACE(message) do {					\
++	static const char prefix[] = "USB_STORAGE-TRACE: ";		\
++	static const char text[] = message "\n";			\
++	int fd;								\
++	if (access("/etc/girotron-usb-io-test", F_OK) == 0 &&		\
++	    (fd = open("/dev/tty00", O_WRONLY)) >= 0) {			\
++		write(fd, prefix, sizeof(prefix) - 1);			\
++		write(fd, text, sizeof(text) - 1);			\
++		close(fd);						\
++	}								\
++} while(0)
+ #define MASS_MSG(...) do {						\
+ 	printf(THIS_EXEC_NAME": ");					\
+ 	printf(__VA_ARGS__);						\
+ 	printf("; %s:%d\n", __func__, __LINE__);			\
+ 	} while(0)
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.c b/minix/drivers/usb/usb_storage/usb_storage.c
+--- a/minix/drivers/usb/usb_storage/usb_storage.c
++++ b/minix/drivers/usb/usb_storage/usb_storage.c
+@@ -1169,7 +1169,10 @@
+ 	if ((URB_INVALID_EP == driver_state.cur_periph->ep_in.ep_num) ||
+ 		(URB_INVALID_EP == driver_state.cur_periph->ep_out.ep_num)) {
+ 
+-		if (mass_storage_get_endpoints(&driver_state.cur_periph->ep_in,
+-					&driver_state.cur_periph->ep_out))
++		if (mass_storage_get_endpoints(&driver_state.cur_periph->ep_in,
++					&driver_state.cur_periph->ep_out)) {
++			MASS_TRACE("bulk endpoint discovery failed");
+ 			return EIO;
++		}
+ 	}
+@@ -1178,6 +1181,7 @@
+ 	if (d->open_ct == 0) {
+ 		if ((r = mass_storage_try_first_open())) {
++			MASS_TRACE("first-open SCSI initialization failed");
+ 			MASS_MSG("Opening mass storage device"
+ 				" for the first time failed");

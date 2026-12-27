@@ -1,0 +1,388 @@
+diff --git a/minix/include/ddekit/pci.h b/minix/include/ddekit/pci.h
+index dea424dc..35d18928 100644
+--- a/minix/include/ddekit/pci.h
++++ b/minix/include/ddekit/pci.h
+@@ -11,6 +11,8 @@
+ 
+ /** Copy of L4IO_PCIDEV_RES */
+ #define DDEKIT_PCIDEV_RES	 12
++#define DDEKIT_PCI_RESOURCE_IO	 0x00000100UL
++#define DDEKIT_PCI_RESOURCE_MEM	 0x00000200UL
+ 
+ struct ddekit_pci_dev;
+ 
+diff --git a/minix/lib/libddekit/src/pci.c b/minix/lib/libddekit/src/pci.c
+index 62ac39bb..62f0c0eb 100644
+--- a/minix/lib/libddekit/src/pci.c
++++ b/minix/lib/libddekit/src/pci.c
+@@ -21,6 +21,18 @@
+ #define PCI_MAX_DEVS 32
+ 
+ #define PCI_TAKE_ALL (-1)
++#define PCI_COMMAND 0x04
++#define PCI_COMMAND_IO 0x0001
++#define PCI_COMMAND_MEM 0x0002
++#define PCI_COMMAND_MASTER 0x0004
++#define PCI_CLASS_PROGIF 0x09
++#define PCI_CLASS_SUBCLASS 0x0a
++#define PCI_CLASS_BASE 0x0b
++#define PCI_SUBSYSTEM_VENDOR 0x2c
++#define PCI_SUBSYSTEM_DEVICE 0x2e
++#define PCI_INTERRUPT_LINE 0x3c
++#define PCI_BAR0 0x10
++#define PCI_BAR_COUNT 6
+ 
+ struct ddekit_pci_dev {
+ 	int devind; /* thats how we identify the defice at the pci server */
+@@ -30,9 +42,11 @@ struct ddekit_pci_dev {
+ 	int bus;
+ 	int slot; /* slot should equal index in dev array */
+ 	int func; /* don't support multiple functionalities yet -> 0 */
++	ddekit_pci_res_t resources[DDEKIT_PCIDEV_RES];
+ };
+ 
+ struct ddekit_pci_dev pci_devs[PCI_MAX_DEVS];
++static int pci_dev_count;
+ 
+ static struct ddekit_pci_dev * ddekit_get_dev_helper(int bus, int slot,
+ 	int func);
+@@ -47,7 +61,9 @@ void ddekit_pci_init_only_one(int skip)
+ 	 * and than only take on PCI device.
+ 	 */
+ 
+-	int res, count, more, take_all = 0; 
++	int res, count, devind, take_all = 0;
++	u16_t vid, did;
++	int last_devind = -1;
+ 	
+ 	if (skip == -1) {
+ 		take_all = 1;
+@@ -61,48 +77,49 @@ void ddekit_pci_init_only_one(int skip)
+ 	 * Iterate the PCI-bus
+ 	 */
+ 	
+-	more = 1;
+-	
+-	for (count = 0 ; count < PCI_MAX_DEVS ; count++) {
+-		
+-		struct ddekit_pci_dev *d = &pci_devs[count];
+-		
+-		if (more) {
+-			if ( count==0 ) { 
+-				res = pci_first_dev(&d->devind, &d->vid, &d->did);
+-			} else { 
+-				d->devind = pci_devs[count-1].devind; 
+-				res = pci_next_dev(&d->devind, &d->vid, &d->did); 
+-			}
+-			
+-			if (res && d->devind!=0 && (take_all || skip == 0)) {  
+-				
+-				DDEBUG_MSG_VERBOSE("Found pci device: "
+-				                   "(ind: %x, vid: %x, did: %x) "
+-							 	   "mapped to slot %x",
+-								   d->devind, d->vid, d->did, count);
+-				d->slot = count;
+-				d->bus  = 0;
+-				d->func = 0;
+-				res = pci_reserve_ok(d->devind);
+-				if (res != 0) {
+-					ddekit_panic("ddekit_pci_init_only_one: "
+-					             "pci_reserve_ok failed (%d)\n",res);
+-				}
+-			
+-			} else {   
+-				/* no more PCI devices */
+-				DDEBUG_MSG_VERBOSE("Found %d PCI devices.", count);
+-				d->devind = -1; 
+-				more = 0; 
+-			} /*if (res) */
+-		} else { 
+-			d->devind = -1; 
+-		}
+-		if (!take_all) {
+-			skip--;
++	pci_dev_count = 0;
++	for (count = 0; count < PCI_MAX_DEVS; count++)
++		pci_devs[count].devind = -1;
++
++	for (count = 0; count < PCI_MAX_DEVS; count++) {
++		struct ddekit_pci_dev *d;
++
++		if (count == 0)
++			res = pci_first_dev(&devind, &vid, &did);
++		else {
++			devind = last_devind;
++			res = pci_next_dev(&devind, &vid, &did);
+ 		}
+-	} 
++
++		if (!res)
++			break;
++
++		last_devind = devind;
++		if (!take_all && skip-- > 0)
++			continue;
++
++		d = &pci_devs[pci_dev_count];
++		d->devind = devind;
++		d->vid = vid;
++		d->did = did;
++		d->slot = pci_dev_count;
++		d->bus = 0;
++		d->func = 0;
++
++		DDEBUG_MSG_VERBOSE("Found pci device: "
++		    "(ind: %x, vid: %x, did: %x) mapped to slot %x",
++		    d->devind, d->vid, d->did, d->slot);
++		res = pci_reserve_ok(d->devind);
++		if (res != 0)
++			ddekit_panic("ddekit_pci_init_only_one: "
++			    "pci_reserve_ok failed (%d)\n", res);
++
++		pci_dev_count++;
++		if (!take_all)
++			break;
++	}
++
++	DDEBUG_MSG_VERBOSE("Found %d PCI devices.", pci_dev_count);
+ }
+ 
+ /****************************************************************************/
+@@ -118,7 +135,7 @@ void ddekit_pci_init(void)
+ /****************************************************************************/
+ int ddekit_pci_get_device(int nr, int *bus, int *slot, int *func) 
+ {
+-	if(nr >= 0  && nr < PCI_MAX_DEVS) {  
++	if (nr >= 0 && nr < pci_dev_count) {
+ 		
+ 		*bus = 0; 
+ 		*slot = nr;
+@@ -144,7 +161,8 @@ ddekit_get_dev_helper(int bus, int slot, int func)
+ 	if (slot >= 0  && slot < PCI_MAX_DEVS) {
+ 		ret = &pci_devs[slot];
+ 	}
+-	if (ret->devind == -1) {
++	if (ret == 0 || ret->devind == -1 || ret->bus != bus ||
++	    ret->func != func) {
+ 		ret = 0;
+ 	}
+ 	return ret;
+@@ -294,29 +312,26 @@ int ddekit_pci_writel
+ struct ddekit_pci_dev *ddekit_pci_find_device
+ (int *bus, int *slot, int *func, struct ddekit_pci_dev *start)
+ { 
+-	int i,search=0;
+-
+-	if(start)
+-		search = 1;
+-
+-	for(i=0; i < PCI_MAX_DEVS ; i++) 
+-	{
+-		/* start searching? */
+-		if (search)
+-			search = (&pci_devs[i]==start);
+-		else
+-		{
+-			struct ddekit_pci_dev * dev = &pci_devs[i];
+-			if ((*slot==dev->slot || *slot == DDEKIT_PCI_ANY_ID)
+-				&& (*func==dev->func || *func == DDEKIT_PCI_ANY_ID))
+-			{
+-				*bus  = 0;
+-				*slot = dev->slot;
+-				*func = dev->func; 
+-				return dev;
+-			}
++	int i, search = (start == 0);
++
++	for (i = 0; i < pci_dev_count; i++) {
++		struct ddekit_pci_dev *dev = &pci_devs[i];
++
++		if (!search) {
++			if (dev == start)
++				search = 1;
++			continue;
+ 		}
+-	}	
++
++		if ((*bus == dev->bus || *bus == DDEKIT_PCI_ANY_ID) &&
++		    (*slot == dev->slot || *slot == DDEKIT_PCI_ANY_ID) &&
++		    (*func == dev->func || *func == DDEKIT_PCI_ANY_ID)) {
++			*bus = dev->bus;
++			*slot = dev->slot;
++			*func = dev->func;
++			return dev;
++		}
++	}
+ 	return 0;
+ }
+ 
+@@ -336,17 +351,33 @@ unsigned short ddekit_pci_get_device_id(struct ddekit_pci_dev *dev)
+ 	return dev->did;
+ }
+ 
+-/*
+- * XXX: Those are neither used be DDEFBSD or DDELinux implement them 
+- *      when you need them  
+- */
+-
+ /****************************************************************************/
+ /*      ddekit_pci_enable_device                                            */
+ /****************************************************************************/
+ int ddekit_pci_enable_device(struct ddekit_pci_dev *dev)
+ { 
+-	WARN_UNIMPL;
++	u16_t command;
++	u32_t base, size;
++	int ioflag, i, found = 0;
++
++	if (dev == 0 || dev->devind < 0)
++		return EINVAL;
++
++	command = pci_attr_r16(dev->devind, PCI_COMMAND);
++	for (i = 0; i < PCI_BAR_COUNT; i++) {
++		if (pci_get_bar(dev->devind, PCI_BAR0 + 4 * i, &base, &size,
++		    &ioflag) != 0)
++			continue;
++		if (size == 0)
++			continue;
++		command |= ioflag ? PCI_COMMAND_IO : PCI_COMMAND_MEM;
++		found = 1;
++	}
++
++	if (!found)
++		return ENXIO;
++
++	pci_attr_w16(dev->devind, PCI_COMMAND, command);
+ 	return 0;
+ }
+ 
+@@ -355,7 +386,14 @@ int ddekit_pci_enable_device(struct ddekit_pci_dev *dev)
+ /****************************************************************************/
+ int ddekit_pci_disable_device(struct ddekit_pci_dev *dev)
+ { 
+-	WARN_UNIMPL;
++	u16_t command;
++
++	if (dev == 0 || dev->devind < 0)
++		return EINVAL;
++
++	command = pci_attr_r16(dev->devind, PCI_COMMAND);
++	command &= ~(PCI_COMMAND_IO | PCI_COMMAND_MEM | PCI_COMMAND_MASTER);
++	pci_attr_w16(dev->devind, PCI_COMMAND, command);
+ 	return 0;
+ }
+ 
+@@ -364,7 +402,13 @@ int ddekit_pci_disable_device(struct ddekit_pci_dev *dev)
+ /****************************************************************************/
+ void ddekit_pci_set_master(struct ddekit_pci_dev *dev)
+ {
+-	WARN_UNIMPL;
++	u16_t command;
++
++	if (dev == 0 || dev->devind < 0)
++		return;
++
++	command = pci_attr_r16(dev->devind, PCI_COMMAND);
++	pci_attr_w16(dev->devind, PCI_COMMAND, command | PCI_COMMAND_MASTER);
+ }
+ 
+ 
+@@ -373,8 +417,9 @@ void ddekit_pci_set_master(struct ddekit_pci_dev *dev)
+ /****************************************************************************/
+ unsigned short ddekit_pci_get_sub_vendor(struct ddekit_pci_dev *dev)
+ { 
+-	WARN_UNIMPL;
+-	return 0;
++	if (dev == 0 || dev->devind < 0)
++		return 0;
++	return pci_attr_r16(dev->devind, PCI_SUBSYSTEM_VENDOR);
+ }
+ 
+ /****************************************************************************/
+@@ -382,8 +427,9 @@ unsigned short ddekit_pci_get_sub_vendor(struct ddekit_pci_dev *dev)
+ /****************************************************************************/
+ unsigned short ddekit_pci_get_sub_device(struct ddekit_pci_dev *dev) 
+ { 
+-	WARN_UNIMPL;
+-	return 0;
++	if (dev == 0 || dev->devind < 0)
++		return 0;
++	return pci_attr_r16(dev->devind, PCI_SUBSYSTEM_DEVICE);
+ }
+ 
+ /****************************************************************************/
+@@ -391,8 +437,11 @@ unsigned short ddekit_pci_get_sub_device(struct ddekit_pci_dev *dev)
+ /****************************************************************************/
+ unsigned ddekit_pci_get_dev_class(struct ddekit_pci_dev *dev) 
+ { 
+-	WARN_UNIMPL;
+-	return 0;
++	if (dev == 0 || dev->devind < 0)
++		return 0;
++	return (pci_attr_r8(dev->devind, PCI_CLASS_BASE) << 16) |
++	    (pci_attr_r8(dev->devind, PCI_CLASS_SUBCLASS) << 8) |
++	    pci_attr_r8(dev->devind, PCI_CLASS_PROGIF);
+ }
+ 
+ /****************************************************************************/
+@@ -401,8 +450,9 @@ unsigned ddekit_pci_get_dev_class(struct ddekit_pci_dev *dev)
+ unsigned long 
+ ddekit_pci_get_irq(struct ddekit_pci_dev *dev) 
+ { 
+-	WARN_UNIMPL;
+-	return 0;
++	if (dev == 0 || dev->devind < 0)
++		return 0;
++	return pci_attr_r8(dev->devind, PCI_INTERRUPT_LINE);
+ }
+ 
+ /****************************************************************************/
+@@ -410,8 +460,9 @@ ddekit_pci_get_irq(struct ddekit_pci_dev *dev)
+ /****************************************************************************/
+ char *ddekit_pci_get_name(struct ddekit_pci_dev *dev)
+ { 
+-	WARN_UNIMPL;
+-	return 0;
++	if (dev == 0)
++		return 0;
++	return pci_dev_name(dev->vid, dev->did);
+ }
+ 
+ /****************************************************************************/
+@@ -419,8 +470,9 @@ char *ddekit_pci_get_name(struct ddekit_pci_dev *dev)
+ /****************************************************************************/
+ char *ddekit_pci_get_slot_name(struct ddekit_pci_dev *dev)
+ { 
+-	WARN_UNIMPL;
+-	return 0;
++	if (dev == 0 || dev->devind < 0)
++		return 0;
++	return pci_slot_name(dev->devind);
+ }
+ 
+ /****************************************************************************/
+@@ -429,8 +481,22 @@ char *ddekit_pci_get_slot_name(struct ddekit_pci_dev *dev)
+ ddekit_pci_res_t *
+ ddekit_pci_get_resource(struct ddekit_pci_dev *dev, unsigned int idx)
+ { 
+-	WARN_UNIMPL;
+-	return 0;
++	u32_t base, size;
++	int ioflag;
++
++	if (dev == 0 || dev->devind < 0 || idx >= PCI_BAR_COUNT)
++		return 0;
++
++	if (pci_get_bar(dev->devind, PCI_BAR0 + 4 * idx, &base, &size,
++	    &ioflag) != 0 || size == 0)
++		return 0;
++
++	dev->resources[idx].start = base;
++	dev->resources[idx].end = (unsigned long)base + size - 1;
++	dev->resources[idx].flags = ioflag ?
++	    DDEKIT_PCI_RESOURCE_IO : DDEKIT_PCI_RESOURCE_MEM;
++
++	return &dev->resources[idx];
+ }
+ 
+ /****************************************************************************/

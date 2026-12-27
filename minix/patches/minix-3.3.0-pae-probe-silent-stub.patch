@@ -1,0 +1,34 @@
+diff --git a/minix/include/minix/pae_probe.h b/minix/include/minix/pae_probe.h
+--- a/minix/include/minix/pae_probe.h
++++ b/minix/include/minix/pae_probe.h
+@@ -150,5 +150,30 @@
+ 	pae_probe_hex(pixels, stride, panel_width, panel_height,
+ 		108, 134, cr4, white);
+ }
+ 
++#else
++static void
++pae_probe_draw(volatile uint32_t *pixels, uint32_t stride,
++	uint32_t width, uint32_t height, const char *kernel_stage,
++	const char *vm_stage, uint32_t error, const char *vsp_label,
++	uint32_t vsp, const char *length_label, uint32_t length,
++	const char *region_label, uint32_t region, uint32_t cr4)
++{
++	(void)pixels;
++	(void)stride;
++	(void)width;
++	(void)height;
++	(void)kernel_stage;
++	(void)vm_stage;
++	(void)error;
++	(void)vsp_label;
++	(void)vsp;
++	(void)length_label;
++	(void)length;
++	(void)region_label;
++	(void)region;
++	(void)cr4;
++}
++#endif
++
+ #endif

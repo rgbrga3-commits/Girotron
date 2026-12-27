@@ -1,0 +1,249 @@
+diff --git a/minix/drivers/storage/ramdisk/rc b/minix/drivers/storage/ramdisk/rc
+--- a/minix/drivers/storage/ramdisk/rc
++++ b/minix/drivers/storage/ramdisk/rc
+@@ -99,7 +99,7 @@
+ then
+ 	ramimagename=/dev/`/bin/sysenv ramimagename`
+ 	echo "Loading ramdisk from $ramimagename"
+-	loadramdisk "$ramimagename" || echo "WARNING: loadramdisk failed"
++	loadramdisk "$ramimagename" || exit 1
+ fi
+ 
+ echo "Root device name is $rootdevname"
+diff --git a/minix/drivers/storage/memory/Makefile b/minix/drivers/storage/memory/Makefile
+--- a/minix/drivers/storage/memory/Makefile
++++ b/minix/drivers/storage/memory/Makefile
+@@ -8,6 +8,7 @@
+ OBJS=	${SRCS:N*.h:R:S/$/.o/g}
+ MKBUILDEXT2RD?=	no
+ 
++IMGRD_IMAGE?=	../ramdisk/image
+ RAMDISK_PATH= ${NETBSDSRCDIR}/minix/drivers/storage/ramdisk
+ DPADD+=	${LIBBLOCKDRIVER} ${LIBCHARDRIVER}
+ LDADD+=	-lblockdriver -lchardriver
+@@ -31,7 +32,7 @@
+ #	${MAKE} -C ${RAMDISK_PATH} image
+ 
+ CLEANFILES+=	imgrd.mfs
+-imgrd.mfs: ../ramdisk/image
+-	${HOST_LN} -fs ../ramdisk/image $@
++imgrd.mfs: ${IMGRD_IMAGE}
++	${HOST_LN} -fs ${IMGRD_IMAGE} $@
+ 
+ .include <minix.service.mk>
+diff --git a/releasetools/release.functions b/releasetools/release.functions
+--- a/releasetools/release.functions
++++ b/releasetools/release.functions
+@@ -65,7 +65,7 @@
+ banner=
+ menu=GiroTron (compatibility mode):multiboot /kernel bootcd=1 cdproberoot=1 rootdevname=ram disable=inet
+ menu=GiroTron (AHCI):multiboot /kernel bootcd=1 cdproberoot=1 rootdevname=ram disable=inet ahci=yes
+-menu=GiroTron VBE:vesa 1024x768x32;multiboot /kernel bootcd=1 cdproberoot=1 rootdevname=ram console=tty00
++menu=GiroTron VBE:vesa 1024x768x32;multiboot /kernel rootdevname=ram ramimagename=imgrd console=tty00
+ menu=Edit GiroTron boot options:edit
+ menu=Drop to boot prompt:prompt
+ clear=1
+diff --git a/releasetools/x86_hdimage.sh b/releasetools/x86_hdimage.sh
+--- a/releasetools/x86_hdimage.sh
++++ b/releasetools/x86_hdimage.sh
+@@ -17,6 +17,9 @@
+ : ${BUILDVARS=}
+ : ${BUILDSH=build.sh}
+ : ${CREATE_IMAGE_ONLY=0}
++: ${RAMROOT=0}
++: ${RAMROOT_SIZE=320}
++: ${RAMROOT_MFS=}
+ : ${RC=minix_x86.rc}
+ 
+ #
+@@ -58,7 +61,11 @@
+ then	
+ 	# In iso mode, make all FSes fit (i.e. as small as possible), but
+ 	# leave some space on /
+-	ROOTSIZEARG="-x 5"
++	if [ "${RAMROOT}" = "1" ]; then
++		ROOTSIZEARG="-b $((${RAMROOT_SIZE} * 256))"
++	else
++		ROOTSIZEARG="-x 5"
++	fi
+ else	
+ 	# In hd image mode, FSes have fixed sizes
+ 	ROOTSIZEARG="-b $((${ROOT_SIZE} / 8))"
+@@ -113,11 +120,17 @@
+ # create a fstab entry in /etc this is normally done during the
+ # setup phase on x86
+ #
++if [ "${RAMROOT}" = "1" ]; then
++cat >${FSTAB} <<END_FSTAB
++none		/sys	devman	rw,rslabel=devman	0	0
++END_FSTAB
++else
+ cat >${FSTAB} <<END_FSTAB
+ /dev/c0d0p2	/usr	mfs	rw			0	2
+ /dev/c0d0p3	/home	mfs	rw			0	2
+ none		/sys	devman	rw,rslabel=devman	0	0
+ END_FSTAB
++fi
+ 
+ rm -f ${DESTDIR}/SETS.*
+ 
+@@ -136,7 +149,12 @@
+ # read METALOG and use mtree to convert the user and group names into uid and gids
+ # FIX put "input somewhere clean"
+ #
+-cat ${DESTDIR}/METALOG.sanitised | ${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
++if [ "${RAMROOT}" = "1" ]; then
++	${CROSS_TOOLS}/nbmtree -c -p ${DESTDIR} -k type,uid,gid,mode,size,time,link,device |
++		${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
++else
++	cat ${DESTDIR}/METALOG.sanitised | ${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
++fi
+ 
+ # add rc (if any)
+ if [ -f ${RC} ]; then
+@@ -148,13 +166,19 @@
+ echo "./etc/fstab type=file uid=0 gid=0 mode=0755 size=747 time=1365060731.000000000" >> ${IMG_DIR}/input
+ 
+ # fill root.img (skipping /usr entries while keeping the /usr directory)
+-cat ${IMG_DIR}/input  | grep -v "^./usr/" | ${CROSS_TOOLS}/nbtoproto -b ${DESTDIR} -o ${IMG_DIR}/root.proto
+-
++if [ "${RAMROOT}" = "1" ]; then
++    cat ${IMG_DIR}/input | ${CROSS_TOOLS}/nbtoproto -b ${DESTDIR} -o ${IMG_DIR}/root.proto
++else
++    cat ${IMG_DIR}/input | grep -v "^./usr/" | ${CROSS_TOOLS}/nbtoproto -b ${DESTDIR} -o ${IMG_DIR}/root.proto
++fi
++
++if [ "${RAMROOT}" != "1" ]; then
+ #
+ # Create proto files for /usr and /home using toproto.
+ #
+ cat ${IMG_DIR}/input  | grep  "^\./usr/\|^. "  | sed "s,\./usr,\.,g" | ${CROSS_TOOLS}/nbtoproto -b ${DESTDIR}/usr -o ${IMG_DIR}/usr.proto
+ cat ${IMG_DIR}/input  | grep  "^\./home/\|^. "  | sed "s,\./home,\.,g" | ${CROSS_TOOLS}/nbtoproto -b ${DESTDIR}/home -o ${IMG_DIR}/home.proto
++fi
+ 
+ if [ "x${ISOMODE}" = "x1" ]
+ then
+@@ -175,21 +199,34 @@
+ #
+ echo "Writing Minix filesystem images"
+ ROOT_START=${ISO_SIZE}
+-echo " - ROOT"
+-_ROOT_SIZE=$((`${CROSS_TOOLS}/nbmkfs.mfs -d ${ROOTSIZEARG} -I $((${ROOT_START}*512)) ${IMG} ${IMG_DIR}/root.proto`/512))
+-USR_START=$((${ROOT_START} + ${_ROOT_SIZE}))
+-echo " - USR"
+-_USR_SIZE=$((`${CROSS_TOOLS}/nbmkfs.mfs  -d ${USRSIZEARG}  -I $((${USR_START}*512))  ${IMG}  ${IMG_DIR}/usr.proto`/512))
+-HOME_START=$((${USR_START} + ${_USR_SIZE}))
+-echo " - HOME"
+-_HOME_SIZE=$((`${CROSS_TOOLS}/nbmkfs.mfs -d ${HOMESIZEARG} -I $((${HOME_START}*512)) ${IMG} ${IMG_DIR}/home.proto`/512))
++if [ "${RAMROOT}" = "1" ]; then
++	if [ -z "${RAMROOT_MFS}" ]; then
++		echo "RAMROOT_MFS must name the standalone root MFS image" >&2
++		exit 1
++	fi
++	echo " - RAM ROOT (embedded in memory service)"
++	${CROSS_TOOLS}/nbmkfs.mfs -d ${ROOTSIZEARG} ${RAMROOT_MFS} ${IMG_DIR}/root.proto
++else
++	echo " - ROOT"
++	_ROOT_SIZE=$((`${CROSS_TOOLS}/nbmkfs.mfs -d ${ROOTSIZEARG} -I $((${ROOT_START}*512)) ${IMG} ${IMG_DIR}/root.proto`/512))
++	USR_START=$((${ROOT_START} + ${_ROOT_SIZE}))
++	echo " - USR"
++	_USR_SIZE=$((`${CROSS_TOOLS}/nbmkfs.mfs  -d ${USRSIZEARG}  -I $((${USR_START}*512))  ${IMG}  ${IMG_DIR}/usr.proto`/512))
++	HOME_START=$((${USR_START} + ${_USR_SIZE}))
++	echo " - HOME"
++	_HOME_SIZE=$((`${CROSS_TOOLS}/nbmkfs.mfs -d ${HOMESIZEARG} -I $((${HOME_START}*512)) ${IMG} ${IMG_DIR}/home.proto`/512))
++fi
+ 
+ #
+ # Write the partition table using the natively compiled
+ # minix partition utility
+ #
+-${CROSS_TOOLS}/nbpartition -m ${IMG} 0 81:${ISO_SIZE} \
+-	81:${_ROOT_SIZE} 81:${_USR_SIZE} 81:${_HOME_SIZE}
++if [ "${RAMROOT}" = "1" ]; then
++	${CROSS_TOOLS}/nbpartition -m ${IMG} 0 81:${ISO_SIZE}
++else
++	${CROSS_TOOLS}/nbpartition -m ${IMG} 0 81:${ISO_SIZE} \
++		81:${_ROOT_SIZE} 81:${_USR_SIZE} 81:${_HOME_SIZE}
++fi
+ 
+ mods="`( cd ${MODDIR}; echo mod* | tr ' ' ',' )`"
+ if [ "x${ISOMODE}" = "x1" ]
+diff --git a/releasetools/x86_hdimage.sh b/releasetools/x86_hdimage.sh
+--- a/releasetools/x86_hdimage.sh
++++ b/releasetools/x86_hdimage.sh
+@@ -151,6 +151,7 @@
+ #
+ if [ "${RAMROOT}" = "1" ]; then
+ 	${CROSS_TOOLS}/nbmtree -c -p ${DESTDIR} -k type,uid,gid,mode,size,time,link,device |
++		grep -v "^./boot/minix/.temp/" |
+ 		${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
+ else
+ 	cat ${DESTDIR}/METALOG.sanitised | ${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
+diff --git a/releasetools/x86_hdimage.sh b/releasetools/x86_hdimage.sh
+--- a/releasetools/x86_hdimage.sh
++++ b/releasetools/x86_hdimage.sh
+@@ -150,8 +150,9 @@
+ # FIX put "input somewhere clean"
+ #
+ if [ "${RAMROOT}" = "1" ]; then
+-	${CROSS_TOOLS}/nbmtree -c -p ${DESTDIR} -k type,uid,gid,mode,size,time,link,device |
+-		grep -v "^./boot/minix/.temp/" |
++	${CROSS_TOOLS}/nbmtree -c -p ${RAMROOT_METALOG_DIR:-${DESTDIR}} -k type,uid,gid,mode,size,time,link,device |
++		grep -v '^\./SETS\.' |
++		grep -v '^\./boot/minix/.temp/' |
+ 		${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
+ else
+ 	cat ${DESTDIR}/METALOG.sanitised | ${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
+diff --git a/releasetools/x86_hdimage.sh b/releasetools/x86_hdimage.sh
+--- a/releasetools/x86_hdimage.sh
++++ b/releasetools/x86_hdimage.sh
+@@ -207,6 +207,7 @@
+ 		exit 1
+ 	fi
+ 	echo " - RAM ROOT (embedded in memory service)"
++	truncate -s $((${RAMROOT_SIZE} * 1024 * 1024)) ${RAMROOT_MFS}
+ 	${CROSS_TOOLS}/nbmkfs.mfs -d ${ROOTSIZEARG} ${RAMROOT_MFS} ${IMG_DIR}/root.proto
+ else
+ 	echo " - ROOT"
+diff --git a/releasetools/x86_hdimage.sh b/releasetools/x86_hdimage.sh
+--- a/releasetools/x86_hdimage.sh
++++ b/releasetools/x86_hdimage.sh
+@@ -151,8 +151,8 @@
+ #
+ if [ "${RAMROOT}" = "1" ]; then
+ 	${CROSS_TOOLS}/nbmtree -c -p ${RAMROOT_METALOG_DIR:-${DESTDIR}} -k type,uid,gid,mode,size,time,link,device |
+-		grep -v '^\./SETS\.' |
+-		grep -v '^\./boot/minix/.temp/' |
++		grep -F -v './SETS.' |
++		grep -F -v './boot/minix/.temp/' |
+ 		${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
+ else
+ 	cat ${DESTDIR}/METALOG.sanitised | ${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
+diff --git a/releasetools/x86_hdimage.sh b/releasetools/x86_hdimage.sh
+--- a/releasetools/x86_hdimage.sh
++++ b/releasetools/x86_hdimage.sh
+@@ -151,9 +151,9 @@
+ #
+ if [ "${RAMROOT}" = "1" ]; then
+ 	${CROSS_TOOLS}/nbmtree -c -p ${RAMROOT_METALOG_DIR:-${DESTDIR}} -k type,uid,gid,mode,size,time,link,device |
++		${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device |
+ 		grep -F -v './SETS.' |
+-		grep -F -v './boot/minix/.temp/' |
+-		${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
++		grep -F -v './boot/minix/.temp/' > ${IMG_DIR}/input
+ else
+ 	cat ${DESTDIR}/METALOG.sanitised | ${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
+ fi
+diff --git a/minix/drivers/storage/ramdisk/rc b/minix/drivers/storage/ramdisk/rc
+--- a/minix/drivers/storage/ramdisk/rc
++++ b/minix/drivers/storage/ramdisk/rc
+@@ -109,7 +109,8 @@
+ 
+ # Change root from temporary boot ramdisk to the configure
+ # root device
+-/bin/mount -n $bin_img"$rootdevname" /
++/bin/mount -n $bin_img"$rootdevname" / || exit 1
++echo "Root filesystem mounted from $rootdevname"
+ 
+ /bin/mount -e -n -t procfs none /proc || echo "WARNING: couldn't mount procfs"
+ 

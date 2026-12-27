@@ -1,0 +1,202 @@
+--- a/minix/include/minix/com.h
++++ b/minix/include/minix/com.h
+@@ -264,3 +264,4 @@
+ #  define SYS_PADCONF (KERNEL_CALL + 57)	/* sys_padconf() */
+ 
++#  define SYS_AI (KERNEL_CALL + 58)		/* sys_ai() */
+ /* Total */
+@@ -267,1 +268,1 @@
+-#define NR_SYS_CALLS	58	/* number of kernel calls */
++#define NR_SYS_CALLS	59	/* number of kernel calls */
+@@ -270,6 +271,6 @@
+ #define SYS_BASIC_CALLS \
+     SYS_EXIT, SYS_SAFECOPYFROM, SYS_SAFECOPYTO, SYS_VSAFECOPY, SYS_GETINFO, \
+     SYS_TIMES, SYS_SETALARM, SYS_SETGRANT, \
+-    SYS_PROFBUF, SYS_DIAGCTL, SYS_STATECTL, SYS_SAFEMEMSET
++    SYS_PROFBUF, SYS_DIAGCTL, SYS_STATECTL, SYS_SAFEMEMSET, SYS_AI
+ 
+ /* Field names for SYS_DEVIO, SYS_VDEVIO, SYS_SDEVIO. */
+--- a/minix/include/minix/ipc.h
++++ b/minix/include/minix/ipc.h
+@@ -984,6 +984,21 @@
+ } mess_lsys_krn_schedctl;
+ _ASSERT_MSG_SIZE(mess_lsys_krn_schedctl);
+ 
++typedef struct {
++	uint32_t request;
++	int cpu;
++	uint32_t abi_version;
++	uint32_t ncpus;
++	uint32_t bsp_cpu;
++	uint32_t my_cpu;
++	uint32_t apic_id;
++	uint32_t pae;
++	uint32_t avx;
++	uint64_t phys_high;
++	uint8_t padding[12];
++} mess_lsys_krn_ai;
++_ASSERT_MSG_SIZE(mess_lsys_krn_ai);
++
+ typedef struct {
+ 	endpoint_t endpoint;
+ 	int quantum;
+@@ -2140,6 +2154,7 @@
+ 		mess_lsys_getsysinfo	m_lsys_getsysinfo;
+ 		mess_lsys_krn_readbios	m_lsys_krn_readbios;
+ 		mess_lsys_kern_safecopy	m_lsys_kern_safecopy;
++		mess_lsys_krn_ai	m_lsys_krn_ai;
+ 		mess_lsys_krn_schedctl	m_lsys_krn_schedctl;
+ 		mess_lsys_krn_schedule	m_lsys_krn_schedule;
+ 		mess_lsys_krn_sys_abort m_lsys_krn_sys_abort;
+--- a/minix/include/minix/syslib.h
++++ b/minix/include/minix/syslib.h
+@@ -15,5 +15,6 @@
+ struct reg86u;
+ struct rs_pci;
+ struct rusage;
++struct minixai_query;
+ 
+ #define SYSTASK SYSTEM
+@@ -40,7 +41,8 @@
+ int sys_schedule(endpoint_t proc_ep, int priority, int quantum, int
+ 	cpu);
+ int sys_schedctl(unsigned flags, endpoint_t proc_ep, int priority, int
+ 	quantum, int cpu);
++int sys_ai(unsigned int request, int cpu, struct minixai_query *query);
+ 
+ /* Shorthands for sys_runctl() system call. */
+ #define sys_stop(proc_ep) sys_runctl(proc_ep, RC_STOP, 0)
+--- a/minix/kernel/system.c
++++ b/minix/kernel/system.c
+@@ -269,6 +269,7 @@
+   map(SYS_READBIOS, do_readbios);	/* read from BIOS locations */
+   map(SYS_IOPENABLE, do_iopenable); 	/* Enable I/O */
+   map(SYS_SDEVIO, do_sdevio);		/* phys_insb, _insw, _outsb, _outsw */
++  map(SYS_AI, do_ai);			/* GiroTron AI topology and CPU control */
+ #endif
+ 
+   /* Machine state switching. */
+--- a/minix/kernel/system.h
++++ b/minix/kernel/system.h
+@@ -205,6 +205,7 @@
+ 
+ int do_schedule(struct proc * caller, message *m_ptr);
+ int do_schedctl(struct proc * caller, message *m_ptr);
++int do_ai(struct proc * caller, message *m_ptr);
+ 
+ int do_statectl(struct proc * caller, message *m_ptr);
+ #if ! USE_STATECTL
+--- a/minix/kernel/system/Makefile.inc
++++ b/minix/kernel/system/Makefile.inc
+@@ -39,7 +39,8 @@
+ 	do_mcontext.c \
+ 	do_schedule.c \
+ 	do_schedctl.c \
+-	do_statectl.c
++	do_statectl.c \
++	do_ai.c
+ 
+ .if ${MACHINE_ARCH} == "i386"
+ SRCS+=  \
+--- a/minix/kernel/system/do_ai.c
++++ b/minix/kernel/system/do_ai.c
+@@ -0,0 +1,51 @@
++#include "kernel/system.h"
++#include <minix/minixai.h>
++#ifdef CONFIG_SMP
++#include "kernel/smp.h"
++#endif
++
++int do_ai(struct proc *caller, message *m_ptr)
++{
++	unsigned int request;
++	int cpu;
++
++	request = m_ptr->m_lsys_krn_ai.request;
++	cpu = m_ptr->m_lsys_krn_ai.cpu;
++
++	switch (request) {
++	case AI_QUERY:
++		m_ptr->m_lsys_krn_ai.abi_version = MINIXAI_KERNEL_ABI;
++#ifdef CONFIG_SMP
++		m_ptr->m_lsys_krn_ai.ncpus = ncpus;
++		m_ptr->m_lsys_krn_ai.bsp_cpu = bsp_cpu_id;
++		m_ptr->m_lsys_krn_ai.my_cpu = cpuid;
++		m_ptr->m_lsys_krn_ai.apic_id = cpuid2apicid[cpuid];
++#else
++		m_ptr->m_lsys_krn_ai.ncpus = 1;
++		m_ptr->m_lsys_krn_ai.bsp_cpu = 0;
++		m_ptr->m_lsys_krn_ai.my_cpu = 0;
++		m_ptr->m_lsys_krn_ai.apic_id = 0;
++#endif
++		m_ptr->m_lsys_krn_ai.pae = 0;
++		m_ptr->m_lsys_krn_ai.avx = 0;
++		m_ptr->m_lsys_krn_ai.phys_high = 0;
++		return OK;
++
++	case AI_PIN_SELF:
++		if (cpu < 0)
++			return EINVAL;
++#ifdef CONFIG_SMP
++		return sched_proc(caller, -1, -1, cpu);
++#else
++		return cpu == 0 ? OK : EINVAL;
++#endif
++
++	case AI_ALLOC_WINDOW:
++	case AI_SLIDE_WINDOW:
++	case AI_BIND_ARENA:
++		return ENOSYS;
++
++	default:
++		return EINVAL;
++	}
++}
+--- a/minix/lib/libsys/sys_ai.c
++++ b/minix/lib/libsys/sys_ai.c
+@@ -0,0 +1,29 @@
++#include "syslib.h"
++#include <errno.h>
++#include <minix/minixai.h>
++
++int sys_ai(unsigned int request, int cpu, struct minixai_query *query)
++{
++	message m;
++	int r;
++
++	if (request == AI_QUERY && query == NULL)
++		return EINVAL;
++
++	m.m_lsys_krn_ai.request = request;
++	m.m_lsys_krn_ai.cpu = cpu;
++	r = _kernel_call(SYS_AI, &m);
++	if (r != OK || request != AI_QUERY)
++		return r;
++
++	query->abi_version = m.m_lsys_krn_ai.abi_version;
++	query->ncpus = m.m_lsys_krn_ai.ncpus;
++	query->bsp_cpu = m.m_lsys_krn_ai.bsp_cpu;
++	query->my_cpu = m.m_lsys_krn_ai.my_cpu;
++	query->apic_id = m.m_lsys_krn_ai.apic_id;
++	query->pae = m.m_lsys_krn_ai.pae;
++	query->avx = m.m_lsys_krn_ai.avx;
++	query->phys_high = m.m_lsys_krn_ai.phys_high;
++
++	return OK;
++}
+--- a/minix/lib/libsys/Makefile
++++ b/minix/lib/libsys/Makefile
+@@ -56,5 +56,6 @@
+ 	sys_safecopy.c \
+ 	sys_safememset.c \
+ 	sys_schedctl.c \
++	sys_ai.c \
+ 	sys_schedule.c \
+ 	sys_setalarm.c \
+--- a/minix/include/minix/Makefile
++++ b/minix/include/minix/Makefile
+@@ -30,2 +30,3 @@
+ INCS+=	girotron_hdc.h girotron_ipc.h
+ INCS+=	girotron_hdc_raw.h girotron_hdc_region.h
++INCS+=	minixai.h
+*** End Patch

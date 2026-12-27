@@ -1,0 +1,72 @@
+﻿228: # era isso que deixava o rato lento depois do comando `inet` (2026-12-20).
+229: if [ ! -s /var/run/girotron-net-pci.log ]; then
+230:     echo "ETAPA PCI: sem inventario PCI disponivel"
+231: fi
+232: if [ ! -s /var/run/girotron-net-pci.log ]; then
+233:     # SEM inventario PCI (procfs indisponivel): tentar os drivers DIRECTAMENTE.
+234:     # Nao depende do /proc/pci, logo a rede funciona mesmo sem procfs.
+235:     # A ordem comeca pelo Realtek rtl8169 (o ethernet do HP EliteDesk 705 G1)
+236:     # para acertar a' primeira e nao pagar 4 tentativas.
+237:     echo "ETAPA PCI: sem /proc/pci -- a tentar os drivers directamente"
+238:     net_console "sem inventario PCI; a tentar os drivers"
+239:     for cand in rtl8169 e1000 rtl8139 virtio_net; do
+240:         if try_driver "$cand"; then
+241:             break
+242:         fi
+243:     done
+244:     if [ -z "$net_driver" ]; then
+245:         echo "PCI-INDISPONIVEL" >"$net_status"
+246:         net_console "PCI-INDISPONIVEL: nenhum driver arrancou"
+247:         exit 1
+248:     fi
+249: fi
+250: # Casa pelo ID do dispositivo (vendor:device) onde ele estiver na linha.
+251: # O codigo antigo usava um awk posicional ($2 era a classe e $3 o ID, com o
+252: # filtro "2/0/"); se o formato do /proc/pci nao for exatamente esse, NUNCA casa
+253: # e o resultado e um "SEM-DRIVER" que parece falta de hardware (visto em
+254: # 2026-12-02: o operador correu o inet quatro vezes e nunca passou daqui).
+255: #
+256: # BUG CORRIGIDO (2026-12-09, HP EliteDesk 705 G1): o procfs imprime o ID em
+257: # MAIUSCULAS (buf_printf "%04X:%04X", ver minix/fs/procfs/root.c) enquanto o
+258: # /etc/girotron-net-pci lista minusculas. Com `grep -q` (case-sensitive) o
+259: # `10ec:8168` do ficheiro nunca casava com o `10EC:8168` do /proc/pci: o
+260: # resultado era SEM-DRIVER em todas as maquinas, com a placa presente. Agora a
+261: # comparacao e case-insensitive (`grep -qi`).
+262: drv=
+263: while read -r pci_id pci_driver; do
+264:     [ -n "$pci_id" ] || continue
+265:     [ -n "$pci_driver" ] || continue
+266:     if grep -qi "$pci_id" /var/run/girotron-net-pci.log 2>/dev/null; then
+267:         drv=$pci_driver
+268:         break
+269:     fi
+270: done </etc/girotron-net-pci
+271: if [ -n "$drv" ]; then
+272:     if [ ! -x "/service/$drv" ]; then
+273:         echo "SEM-BINARIO driver=$drv" >"$net_status"
+274:         net_console "SEM-BINARIO driver=$drv"
+275:         exit 1
+276:     fi
+277:     echo "a testar /service/$drv"
+278:     # 2026-12-21: se o driver do inventario nao ficar ACTIVO (215 = morreu),
+279:     # nao se desiste com DRIVER-FALHOU: cai-se na tentativa directa dos outros
+280:     # candidatos (era isto que deixava a rede sem driver numa maquina cujo
+281:     # inventario estava errado).
+282:     if ! try_driver "$drv"; then
+283:         echo "DRIVER-FALHOU driver=$drv (a tentar os outros candidatos)"
+284:         for cand in rtl8169 e1000 rtl8139 virtio_net; do
+285:             [ "$cand" = "$drv" ] && continue
+286:             if try_driver "$cand"; then
+287:                 break
+288:             fi
+289:         done
+290:         if [ -z "$net_driver" ]; then
+291:             echo "DRIVER-FALHOU driver=$drv" >"$net_status"
+292:             net_console "DRIVER-FALHOU driver=$drv"
+293:             exit 1
+294:         fi
+295:     fi
+296: fi
+297: fi
+298: if [ -z "$net_driver" ]; then
+299:     # Nao basta dizer "sem driver": a proxima leitura precisa de saber o que a

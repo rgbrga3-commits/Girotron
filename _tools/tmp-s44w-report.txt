@@ -1,0 +1,352 @@
+== A. tsc_util.c (nonpae) ==
+
+#include <stdio.h>
+#include <time.h>
+#include <sys/times.h>
+#include <sys/types.h>
+#include <minix/u64.h>
+#include <minix/config.h>
+#include <minix/const.h>
+#include <minix/minlib.h>
+#include <machine/archtypes.h>
+
+#include "sysutil.h"
+
+/* S44T (2026-12-22): o kernel SMP (CONFIG_SMP) tem CONFIG_MAX_CPUS=4 e o
+ * GET_CPUINFO copia sizeof(struct cpu_info) * CONFIG_MAX_CPUS (64 bytes).
+ * Do lado do utilizador CONFIG_MAX_CPUS nao vem definido: com 1 entrada
+ * (16 bytes) o sys_getcpuinfo() escrevia 48 bytes fora do buffer, na pilha
+ * do chamador.  O buffer tem o tamanho maximo do kernel e o comprimento
+ * vai explicito em val_len (o kernel recusa com E2BIG em vez de transbordar).
+ */
+#ifndef CONFIG_MAX_CPUS
+#define CONFIG_MAX_CPUS 16
+#endif
+
+#define MICROHZ		1000000		/* number of micros per second */
+#define MICROSPERTICK(h)	(MICROHZ/(h))	/* number of micros per HZ tick */
+
+#define CALIBRATE 						\
+	if(!calibrated) {					\
+		int r;						\
+		if((r=tsc_calibrate()) != OK)			\
+			panic("calibrate failed: %d", r); \
+	}
+
+static u32_t calib_mhz, Hz = 0;
+static int calibrated = 0;
+
+int
+tsc_calibrate(void)
+{
+	struct cpu_info cpu_info[CONFIG_MAX_CPUS];
+
+	/* Get HZ. */
+	Hz = sys_hz();
+
+	/* Obtain CPU frequency from kernel (com o comprimento explicito) */
+	if (sys_getinfo(GET_CPUINFO, cpu_info, sizeof(cpu_info), 0, 0) != OK) {
+		printf("tsc_calibrate: cannot get cpu info\n");
+		return -1;
+	}
+	
+	/* For now, use the frequency of the first CPU; everything here will 
+	 * break down in case we get scheduled on multiple CPUs with different 
+	 * frequencies regardless
+	 */
+	calib_mhz = cpu_info[0].freq;
+	calibrated = 1;
+
+	return OK;
+}
+
+int
+micro_delay(u32_t micros)
+{
+	u64_t now, end;
+
+	/* Start of delay. */
+	read_tsc_64(&now);
+
+	CALIBRATE;
+
+	/* We have to know when to end the delay. */
+	end = now + ((u64_t)micros * calib_mhz);
+
+	/* If we have to wait for at least one HZ tick, use the regular
+	 * tickdelay first. Round downwards on purpose, so the average
+	 * half-tick we wait short (depending on where in the current tick
+	 * we call tickdelay). We can correct for both overhead of tickdelay
+	 * itself and the short wait in the busywait later.
+	 */
+	if(micros >= MICROSPERTICK(Hz))
+		tickdelay(micros*Hz/MICROHZ);
+
+	/* Wait (the rest) of the delay time using busywait. */
+	while(now < end)
+		read_tsc_64(&now);
+
+	return OK;
+}
+
+u32_t tsc_64_to_micros(u64_t tsc)
+{
+	u64_t tmp;
+
+	CALIBRATE;
+
+	tmp = tsc / calib_mhz;
+	if (ex64hi(tmp)) {
+		printf("tsc_64_to_micros: more than 2^32ms\n");
+		return ~0UL;
+	} else {
+		return ex64lo(tmp);
+	}
+}
+
+u32_t tsc_to_micros(u32_t low, u32_t high)
+{
+	return tsc_64_to_micros(make64(low, high));
+}
+
+u32_t tsc_get_khz(void)
+{
+	CALIBRATE;
+
+	return calib_mhz * 1000;
+}
+
+#define frclock_64_to_micros tsc_64_to_micros
+#define read_frclock_64 read_tsc_64
+
+u64_t delta_frclock_64(u64_t base, u64_t cur)
+{
+        return cur - base;
+}
+
+== B. sys_getinfo prototipo (nonpae) ==
+175:/* Shorthands for sys_getinfo() system call. */
+176:#define sys_getkinfo(dst)	sys_getinfo(GET_KINFO, dst, 0,0,0)
+177:#define sys_getloadinfo(dst)	sys_getinfo(GET_LOADINFO, dst, 0,0,0)
+178:#define sys_getmachine(dst)	sys_getinfo(GET_MACHINE, dst, 0,0,0)
+179:#define sys_getcpuinfo(dst)     sys_getinfo(GET_CPUINFO, dst, 0,0,0)
+180:#define sys_getproctab(dst)	sys_getinfo(GET_PROCTAB, dst, 0,0,0)
+181:#define sys_getprivtab(dst)	sys_getinfo(GET_PRIVTAB, dst, 0,0,0)
+182:#define sys_getproc(dst,nr)	sys_getinfo(GET_PROC, dst, 0,0, nr)
+183:#define sys_getrandomness(dst)	sys_getinfo(GET_RANDOMNESS, dst, 0,0,0)
+184:#define sys_getrandom_bin(d,b)	sys_getinfo(GET_RANDOMNESS_BIN, d, 0,0,b)
+185:#define sys_getimage(dst)	sys_getinfo(GET_IMAGE, dst, 0,0,0)
+186:#define sys_getirqhooks(dst)	sys_getinfo(GET_IRQHOOKS, dst, 0,0,0)
+187:#define sys_getirqactids(dst)	sys_getinfo(GET_IRQACTIDS, dst, 0,0,0)
+188:#define sys_getmonparams(v,vl)	sys_getinfo(GET_MONPARAMS, v,vl, 0,0)
+189:#define sys_getschedinfo(v1,v2)	sys_getinfo(GET_SCHEDINFO, v1,0, v2,0)
+190:#define sys_getpriv(dst, nr)	sys_getinfo(GET_PRIV, dst, 0,0, nr)
+191:#define sys_getidletsc(dst)	sys_getinfo(GET_IDLETSC, dst, 0,0,0)
+192:#define sys_getregs(dst,nr)	sys_getinfo(GET_REGS, dst, 0,0, nr)
+193:#define sys_getrusage(dst, nr)  sys_getinfo(GET_RUSAGE, dst, 0,0, nr)
+194:int sys_getinfo(int request, void *val_ptr, int val_len, void *val_ptr2,
+195-	int val_len2);
+196-int sys_whoami(endpoint_t *ep, char *name, int namelen, int
+197-	*priv_flags);
+198-
+== C. sys_getinfo implementacao (nonpae) ==
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c:47:	if (sys_getinfo(GET_CPUINFO, cpu_info, sizeof(cpu_info), 0, 0) != OK) {
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-48-		printf("tsc_calibrate: cannot get cpu info\n");
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-49-		return -1;
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-50-	}
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-51-	
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-52-	/* For now, use the frequency of the first CPU; everything here will 
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-53-	 * break down in case we get scheduled on multiple CPUs with different 
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-54-	 * frequencies regardless
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-55-	 */
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-56-	calib_mhz = cpu_info[0].freq;
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-57-	calibrated = 1;
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-58-
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-59-	return OK;
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-60-}
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/arch/i386/tsc_util.c-61-
+--
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c:50:  m.m_lsys_krn_sys_getinfo.request = GET_MONPARAMS;
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c:51:  m.m_lsys_krn_sys_getinfo.endpt = SELF;
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c:52:  m.m_lsys_krn_sys_getinfo.val_len = sizeof(mon_params);
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c:53:  m.m_lsys_krn_sys_getinfo.val_ptr = mon_params;
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-54-  if ((s=_kernel_call(SYS_GETINFO, &m)) != OK) {
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-55-	printf("SYS_GETINFO: %d (size %u)\n", s, sizeof(mon_params));
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-56-	return(s);
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-57-  }
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-58-
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-59-  /* We got a copy, now search requested key. */
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-60-  if ((key_value = find_key(mon_params, key)) == NULL)
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-61-	return(ESRCH);
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-62-
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-63-  /* Value found, see if it fits in the client's buffer. Callers assume that
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-64-   * their buffer is unchanged on error, so don't make a partial copy.
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-65-   */
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-66-  if ((strlen(key_value)+1) > (size_t) max_len) return(E2BIG);
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/env_get_prm.c-67-
+--
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile:60:	sys_getinfo.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-61-	sys_getsig.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-62-	sys_hz.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-63-	sys_irqctl.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-64-	sys_kill.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-65-	sys_mcontext.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-66-	sys_memset.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-67-	sys_padconf.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-68-	sys_physcopy.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-69-	sys_privctl.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-70-	sys_profbuf.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-71-	sys_runctl.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-72-	sys_safecopy.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-73-	sys_safememset.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile-74-	sys_schedctl.c \
+--
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile.orig:60:	sys_getinfo.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile.orig-61-	sys_getsig.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile.orig-62-	sys_hz.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile.orig-63-	sys_irqctl.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile.orig-64-	sys_kill.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile.orig-65-	sys_mcontext.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile.orig-66-	sys_memset.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile.orig-67-	sys_padconf.c \
+/root/minix-nonpae-fix-ps2/minix/lib/libsys/Makefile.orig-68-	sys_physcopy.c \
+== D. m_lsys_krn_sys_getinfo (nonpae ipc.h) ==
+2178:		mess_lsys_krn_sys_getinfo m_lsys_krn_sys_getinfo;
+2179-		mess_lsys_krn_sys_getmcontext m_lsys_krn_sys_getmcontext;
+2180-		mess_lsys_krn_sys_iopenable m_lsys_krn_sys_iopenable;
+2181-		mess_lsys_krn_sys_irqctl m_lsys_krn_sys_irqctl;
+2182-		mess_lsys_krn_sys_memset m_lsys_krn_sys_memset;
+2183-		mess_lsys_krn_sys_privctl m_lsys_krn_sys_privctl;
+2184-		mess_lsys_krn_sys_profbuf m_lsys_krn_sys_profbuf;
+2185-		mess_lsys_krn_sys_sdevio m_lsys_krn_sys_sdevio;
+2186-		mess_lsys_krn_sys_setalarm m_lsys_krn_sys_setalarm;
+2187-		mess_lsys_krn_sys_setgrant m_lsys_krn_sys_setgrant;
+2188-		mess_lsys_krn_sys_setmcontext m_lsys_krn_sys_setmcontext;
+== E. m_lsys_krn_sys_getinfo (minix-src ipc.h) ==
+2212:		mess_lsys_krn_sys_getinfo m_lsys_krn_sys_getinfo;
+2213-		mess_lsys_krn_sys_getmcontext m_lsys_krn_sys_getmcontext;
+2214-		mess_lsys_krn_sys_iopenable m_lsys_krn_sys_iopenable;
+2215-		mess_lsys_krn_sys_irqctl m_lsys_krn_sys_irqctl;
+2216-		mess_lsys_krn_sys_memset m_lsys_krn_sys_memset;
+2217-		mess_lsys_krn_sys_privctl m_lsys_krn_sys_privctl;
+2218-		mess_lsys_krn_sys_profbuf m_lsys_krn_sys_profbuf;
+2219-		mess_lsys_krn_sys_sdevio m_lsys_krn_sys_sdevio;
+2220-		mess_lsys_krn_sys_setalarm m_lsys_krn_sys_setalarm;
+2221-		mess_lsys_krn_sys_setgrant m_lsys_krn_sys_setgrant;
+2222-		mess_lsys_krn_sys_setmcontext m_lsys_krn_sys_setmcontext;
+== F. do_getinfo (nonpae) ==
+/* The kernel call implemented in this file:
+ *   m_type:	SYS_GETINFO
+ *
+ * The parameters for this kernel call are:
+ *   m_lsys_krn_sys_getinfo.request	(what info to get)
+ *   m_lsys_krn_sys_getinfo.val_ptr 	(where to put it)
+ *   m_lsys_krn_sys_getinfo.val_len 	(maximum length expected, optional)
+ *   m_lsys_krn_sys_getinfo.val_ptr2	(second, optional pointer)
+ *   m_lsys_krn_sys_getinfo.val_len2_e	(second length or process nr)
+ *
+ * Upon return of the GETWHOAMI request the following parameters are used:
+ *   m_krn_lsys_sys_getwhoami.endpt	(the caller endpoint)
+ *   m_krn_lsys_sys_getwhoami.privflags	(the caller priviledes)
+ *   m_krn_lsys_sys_getwhoami.name	(the caller process name)
+ *
+ */
+
+#include <string.h>
+
+#include "kernel/system.h"
+
+#ifdef __i386__
+#include <machine/framebuffer.h>
+#endif
+
+#if USE_GETINFO
+
+#include <minix/u64.h>
+#include <sys/resource.h>
+
+/*===========================================================================*
+ *			        update_idle_time			     *
+ *===========================================================================*/
+static void update_idle_time(void)
+{
+	int i;
+	struct proc * idl = proc_addr(IDLE);
+
+	idl->p_cycles = make64(0, 0);
+
+	for (i = 0; i < CONFIG_MAX_CPUS ; i++) {
+		idl->p_cycles += get_cpu_var(i, idle_proc).p_cycles;
+	}
+}
+
+/*===========================================================================*
+ *			        do_getinfo				     *
+ *===========================================================================*/
+int do_getinfo(struct proc * caller, message * m_ptr)
+{
+/* Request system information to be copied to caller's address space. This
+ * call simply copies entire data structures to the caller.
+ */
+  size_t length;
+  vir_bytes src_vir; 
+  int nr_e, nr, r;
+  int wipe_rnd_bin = -1;
+  struct proc *p;
+  struct rusage r_usage;
+
+  /* Set source address and length based on request type. */
+  switch (m_ptr->m_lsys_krn_sys_getinfo.request) {
+    case GET_MACHINE: {
+        length = sizeof(struct machine);
+        src_vir = (vir_bytes) &machine;
+        break;
+    }
+    case GET_KINFO: {
+        length = sizeof(struct kinfo);
+        src_vir = (vir_bytes) &kinfo;
+        break;
+    }
+#ifdef __i386__
+    case GET_KINFO_FRAMEBUFFER: {
+        length = sizeof(kinfo_framebuffer);
+        src_vir = (vir_bytes) &kinfo_framebuffer;
+        break;
+    }
+#endif
+    case GET_LOADINFO: {
+        length = sizeof(struct loadinfo);
+        src_vir = (vir_bytes) &kloadinfo;
+        break;
+    }
+    case GET_CPUINFO: {
+        length = sizeof(cpu_info);
+        src_vir = (vir_bytes) &cpu_info;
+        break;
+    }
+    case GET_HZ: {
+== G. e1000.c nonpae: BOOT/announce/tsc ==
+76:	    panic("netdriver_receive failed: %d", r);
+99:		panic("illegal message: %d", m.m_type);
+142:    if((r = tsc_calibrate()) != OK)
+144:        panic("tsc_calibrate failed: %d", r);
+148:    netdriver_announce();
+293:        panic("failed to reserve PCI device: %d", r);
+299:		panic("failed to get PCI BAR (%d)", r);
+300:    if (ioflag) panic("PCI BAR is not for memory");
+304:		panic("failed to map hardware registers from PCI");
+336:            panic("e1000: couldn't map in flash.");
+377:        panic("sys_irqsetpolicy failed: %d", r);
+381:	panic("sys_irqenable failed: %d", r);
+497:		panic("failed to allocate RX descriptors");
+510:	    panic("failed to allocate RX buffers");
+526:		panic("failed to allocate TX descriptors");
+539:	    panic("failed to allocate TX buffers");
+622:	    panic("sys_safecopyfrom() failed: %d", r);
+647:		panic("sys_safecopyfrom() failed: %d", r);
+714:	    panic("sys_safecopyfrom() failed: %d", r);
+750:		panic("sys_safecopyto() failed: %d", r);
+801:	panic("e1000_getstat: ipc_send() failed: %d", r);
+823:	panic("failed to re-enable IRQ");
+1193:        panic("ipc_send() failed: %d", r);
+1206:        panic("unable to send reply message");

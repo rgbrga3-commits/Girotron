@@ -1,0 +1,19 @@
+--- a/minix/drivers/tty/tty/arch/i386/console.c
++++ b/minix/drivers/tty/tty/arch/i386/console.c
+@@ -860,4 +860,4 @@
+ 	if (do_map) {
+-		mapreqvm.vaddr_ret = vm_map_phys(user_endpt,
+-			(void *) mapreqvm.phys_offset, mapreqvm.size);
++		mapreqvm.vaddr_ret = vm_map_phys64(user_endpt,
++			mapreqvm.phys_offset, mapreqvm.size);
+ 		r = sys_safecopyto(endpt, grant, 0, (vir_bytes) &mapreqvm,
+@@ -987,3 +987,3 @@
+ 	wrap = 0;
+ 
+-	console_memory = vm_map_phys(SELF, (void *) vid_base, vid_size);
++	console_memory = vm_map_phys64(SELF, vid_base, vid_size);
+@@ -992,3 +992,3 @@
+   		panic("Console couldn't map video memory");
+ 
+-	font_memory = vm_map_phys(SELF, (void *)GA_VIDEO_ADDRESS, GA_FONT_SIZE);
++	font_memory = vm_map_phys64(SELF, GA_VIDEO_ADDRESS, GA_FONT_SIZE);

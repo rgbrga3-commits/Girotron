@@ -1,0 +1,14 @@
+diff --git a/minix/kernel/proc.c b/minix/kernel/proc.c
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -918,6 +918,10 @@
+ 
+   if (RTS_ISSET(dst_ptr, RTS_NO_ENDPOINT))
+   {
++	if (_ENDPOINT_P(dst_e) == RS_PROC_NR) {
++		pae_rs_endpoint_debugcon_puts("PAE mini_send RTS_NO_ENDPOINT: ");
++		pae_rs_endpoint_debugcon(dst_e, caller_ptr, dst_ptr);
++	}
+ 	return EDEADSRCDST;
+   }
+ 

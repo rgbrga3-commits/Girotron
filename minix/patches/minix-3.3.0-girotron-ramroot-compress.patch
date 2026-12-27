@@ -1,0 +1,84 @@
+diff --git a/minix/drivers/storage/memory/Makefile b/minix/drivers/storage/memory/Makefile
+--- a/minix/drivers/storage/memory/Makefile
++++ b/minix/drivers/storage/memory/Makefile
+@@ -12,6 +12,12 @@
+ RAMDISK_PATH= ${NETBSDSRCDIR}/minix/drivers/storage/ramdisk
+ DPADD+=	${LIBBLOCKDRIVER} ${LIBCHARDRIVER}
+ LDADD+=	-lblockdriver -lchardriver
++.if defined(IMGRD_COMPRESSED)
++CPPFLAGS.memory.c+=	-DGIROTRON_IMGRD_COMPRESSED
++DPADD+=	${LIBZ}
++LDADD+=	-lz
++.endif
++
+ 
+ CPPFLAGS.memory.c+=	-I${NETBSDSRCDIR}/minix
+ 
+diff --git a/minix/drivers/storage/memory/memory.c b/minix/drivers/storage/memory/memory.c
+--- a/minix/drivers/storage/memory/memory.c
++++ b/minix/drivers/storage/memory/memory.c
+@@ -18,6 +18,10 @@
+ #include <assert.h>
+ #include <minix/drivers.h>
+ #include <minix/chardriver.h>
++#ifdef GIROTRON_IMGRD_COMPRESSED
++#include <stdlib.h>
++#include <zlib.h>
++#endif
+ #include <minix/blockdriver.h>
+ #include <sys/ioc_memory.h>
+ #include <minix/ds.h>
+@@ -43,6 +47,10 @@
+ static struct device m_geom[NR_DEVS];  /* base and size of each device */
+ static vir_bytes m_vaddrs[NR_DEVS];
+ 
++#ifdef GIROTRON_IMGRD_COMPRESSED
++static unsigned char *imgrd_uncompressed;
++#endif
++
+ static int openct[NR_DEVS];
+ 
+ static ssize_t m_char_read(devminor_t minor, u64_t position, endpoint_t endpt,
+@@ -150,9 +158,42 @@
+ #endif
+ 
+   /* Ramdisk image built into the memory driver */
++#ifdef GIROTRON_IMGRD_COMPRESSED
++  {
++	const unsigned char *header = imgrd;
++	uLongf output_size, actual_size;
++	int zerr;
++
++	if (imgrd_size < 4)
++		panic("memory: compressed imgrd header is truncated");
++
++	output_size = (uLongf)header[0] |
++		((uLongf)header[1] << 8) |
++		((uLongf)header[2] << 16) |
++		((uLongf)header[3] << 24);
++	if (output_size == 0 || imgrd_size == 4)
++		panic("memory: compressed imgrd has invalid size");
++
++	imgrd_uncompressed = malloc(output_size);
++	if (imgrd_uncompressed == NULL)
++		panic("memory: cannot allocate %lu bytes for imgrd",
++			(unsigned long)output_size);
++
++	actual_size = output_size;
++	zerr = uncompress(imgrd_uncompressed, &actual_size, header + 4,
++		(uLong)(imgrd_size - 4));
++	if (zerr != Z_OK || actual_size != output_size)
++		panic("memory: cannot decompress imgrd (zlib error %d)", zerr);
++
++	m_geom[IMGRD_DEV].dv_base = 0;
++	m_geom[IMGRD_DEV].dv_size = output_size;
++	m_vaddrs[IMGRD_DEV] = (vir_bytes)imgrd_uncompressed;
++  }
++#else
+   m_geom[IMGRD_DEV].dv_base= 0;
+   m_geom[IMGRD_DEV].dv_size= imgrd_size;
+   m_vaddrs[IMGRD_DEV] = (vir_bytes) imgrd;
++#endif
+ 
+   for(i = 0; i < NR_DEVS; i++)
+ 	openct[i] = 0;

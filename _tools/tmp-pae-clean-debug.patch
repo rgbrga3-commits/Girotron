@@ -1,0 +1,21 @@
+diff --git a/minix/kernel/arch/i386/memory.c b/minix/kernel/arch/i386/memory.c
+--- a/minix/kernel/arch/i386/memory.c
++++ b/minix/kernel/arch/i386/memory.c
+@@ -118,2 +118,1 @@
+-	if(!get_cpulocal_var(ptproc)->p_seg.p_cr3_v) printf("PAEDEBUG ptproc=%d cr3=%lx\n", get_cpulocal_var(ptproc)->p_nr, (unsigned long)get_cpulocal_var(ptproc)->p_seg.p_cr3);
+ 	assert(get_cpulocal_var(ptproc)->p_seg.p_cr3_v);
+@@ -646,14 +645,2 @@
+ 			if (whoptr) {
+-				printf("PAEDEBUG vm_memset caller=%d(%s) target=%d(%s) ph=%llx cur=%llx ptr=%lx count=%llx chunk=%lx pfa=%lx target-cr3=%lx target-v=%lx pde=%llx\n",
+-					caller->p_endpoint, caller->p_name,
+-					whoptr->p_endpoint, whoptr->p_name,
+-					(unsigned long long)ph,
+-					(unsigned long long)cur_ph,
+-					(unsigned long)ptr,
+-					(unsigned long long)count,
+-					(unsigned long)chunk, (unsigned long)pfa,
+-					(unsigned long)whoptr->p_seg.p_cr3,
+-					(unsigned long)whoptr->p_seg.p_cr3_v,
+-					whoptr->p_seg.p_cr3_v ?
+-					(unsigned long long)i386_pae_read(&whoptr->p_seg.p_cr3_v[I386_VM_PDE(cur_ph)]) : 0ULL);
+ 				vm_suspend(caller, whoptr, ph, count,

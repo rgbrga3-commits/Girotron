@@ -1,0 +1,154 @@
+== 1. lib/libsys/sys_getinfo.c ==
+
+#include <string.h>
+#include <sys/param.h>
+#include "syslib.h"
+
+/*===========================================================================*
+ *                                sys_getinfo				     *
+ *===========================================================================*/
+int sys_getinfo(request, ptr, len, ptr2, len2)
+int request; 				/* system info requested */
+void *ptr;				/* pointer where to store it */
+int len;				/* max length of value to get */
+void *ptr2;				/* second pointer */
+int len2;				/* length or process nr */ 
+{
+    message m;
+
+    m.m_lsys_krn_sys_getinfo.request = request;
+    m.m_lsys_krn_sys_getinfo.endpt = SELF;	/* always store values at caller */
+    m.m_lsys_krn_sys_getinfo.val_ptr = ptr;
+    m.m_lsys_krn_sys_getinfo.val_len = len;
+    m.m_lsys_krn_sys_getinfo.val_ptr2 = ptr2;
+    m.m_lsys_krn_sys_getinfo.val_len2_e = len2;
+
+    return(_kernel_call(SYS_GETINFO, &m));
+}
+
+/*===========================================================================*
+ *                                sys_whoami				     *
+ *===========================================================================*/
+int sys_whoami(endpoint_t *who_ep, char *who_name, int len,
+	int *priv_flags)
+{
+	message m;
+	int r;
+	int lenmin;
+
+	m.m_lsys_krn_sys_getinfo.request = GET_WHOAMI;
+
+	if(len < 2)
+		return EINVAL;
+
+	if((r = _kernel_call(SYS_GETINFO, &m)) != OK)
+		return r;
+
+	lenmin = MIN((size_t) len, sizeof(m.m_krn_lsys_sys_getwhoami.name)) - 1;
+
+	strncpy(who_name, m.m_krn_lsys_sys_getwhoami.name, lenmin);
+	who_name[lenmin] = '\0';
+	*who_ep = m.m_krn_lsys_sys_getwhoami.endpt;
+	*priv_flags = m.m_krn_lsys_sys_getwhoami.privflags;
+
+	return OK;
+}
+
+== 2. do_getinfo.c linhas 225-260 ==
+    }
+    default:
+	printf("do_getinfo: invalid request %d\n",
+		m_ptr->m_lsys_krn_sys_getinfo.request);
+        return(EINVAL);
+  }
+
+  /* Try to make the actual copy for the requested data. */
+  if (m_ptr->m_lsys_krn_sys_getinfo.val_len > 0 &&
+	length > m_ptr->m_lsys_krn_sys_getinfo.val_len)
+	return (E2BIG);
+
+  r = data_copy_vmcheck(caller, KERNEL, src_vir, caller->p_endpoint,
+	m_ptr->m_lsys_krn_sys_getinfo.val_ptr, length);
+
+  if(r != OK) return r;
+
+	if(wipe_rnd_bin >= 0 && wipe_rnd_bin < RANDOM_SOURCES) {
+		krandom.bin[wipe_rnd_bin].r_size = 0;
+		krandom.bin[wipe_rnd_bin].r_next = 0;
+	}
+
+  return(OK);
+}
+
+#endif /* USE_GETINFO */
+== 3. e1000.c linhas 125-160 (nonpae) ==
+/*===========================================================================*
+ *		            sef_cb_init_fresh                                *
+ *===========================================================================*/
+static int sef_cb_init_fresh(int UNUSED(type), sef_init_info_t *UNUSED(info))
+{
+/* Initialize the e1000 driver. */
+    long v;
+    int r;
+
+    v = 0;
+    (void) env_parse("instance", "d", 0, &v, 0, 255);
+    e1000_instance = (int) v;
+
+    /* Clear state. */
+    memset(&e1000_state, 0, sizeof(e1000_state));
+
+    /* Perform calibration. */
+    if((r = tsc_calibrate()) != OK)
+    {
+        panic("tsc_calibrate failed: %d", r);
+    }
+
+    /* Announce we are up! */
+    netdriver_announce();
+
+    return(OK);
+}
+
+/*===========================================================================*
+ *			   sef_cb_signal_handler			     *
+ *===========================================================================*/
+static void sef_cb_signal_handler(int signo)
+{
+    e1000_t *e;
+    e = &e1000_state;
+
+== 4. grep E1K_DBG no e1000.c ==
+== 5. tmp-s44u-build.sh ==
+#!/bin/sh
+# S44U (2026-12-22): rasto 0xE9 no e1000 da ARVORE DA IMAGEM
+# (/root/minix-nonpae-fix-ps2, objdir /root/obj.i386-nonpae).
+#
+# Contexto: com os drivers compilados nessa arvore (phys_bytes 32) o
+# `service -c up /service/e1000` passou a dar 215 (EDEADEPT) -- o driver morre
+# no arranque.  Estas marcas dizem se chega ao BOOT (sef_cb_init_fresh) e se
+# passa do tsc_calibrate ("E1K announce").
+set -eu
+NB=/root/obj.i386-nonpae/nbmake-i386
+T=/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools
+OBJ=/root/obj.i386-nonpae/minix/drivers/net/e1000/e1000
+E1000_SRC=/root/minix-nonpae-fix-ps2/minix/drivers/net/e1000/e1000.c
+export E1000_SRC
+
+echo "== 1) instrumentar e1000.c (arvore da imagem) =="
+python3 "$T/tmp-s44r-e1000-trace.py"
+cd /root/minix-nonpae-fix-ps2/minix/drivers/net/e1000
+rm -f "$OBJ"
+$NB > /tmp/nonpae-e1000-trace.log 2>&1 || { tail -30 /tmp/nonpae-e1000-trace.log; exit 1; }
+ls -l "$OBJ"
+
+echo "== 2) imagem de ensaio =="
+cd "$T"
+python3 tmp-make-s44-diagimg.py
+
+echo "== 3) restaurar e1000.c e reconstruir =="
+python3 "$T/tmp-s44r-e1000-trace.py" --restore
+cd /root/minix-nonpae-fix-ps2/minix/drivers/net/e1000
+rm -f "$OBJ"
+$NB > /tmp/nonpae-e1000-clean.log 2>&1 || { tail -30 /tmp/nonpae-e1000-clean.log; exit 1; }
+sha256sum "$OBJ"

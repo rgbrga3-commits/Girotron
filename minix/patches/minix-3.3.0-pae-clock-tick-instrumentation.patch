@@ -1,0 +1,12 @@
+--- a/minix/kernel/clock.c
++++ b/minix/kernel/clock.c
+@@ -96,6 +96,9 @@
+ 
+ 	if (cpu_is_bsp(cpuid)) {
+ 		monotonic++;
++		printf("timer_tick: cpu=%d bsp=%d mono=%lu realtime=%lu\n",
++			cpuid, bsp_cpu_id, (unsigned long)monotonic,
++			(unsigned long)realtime);
+ 
+ 		/* if adjtime_delta has ticks remaining, apply one to realtime.
+ 		 * limit changes to every other interrupt.

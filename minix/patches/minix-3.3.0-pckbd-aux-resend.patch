@@ -1,0 +1,138 @@
+diff --git a/minix/drivers/hid/pckbd/pckbd.h b/minix/drivers/hid/pckbd/pckbd.h
+--- a/minix/drivers/hid/pckbd/pckbd.h
++++ b/minix/drivers/hid/pckbd/pckbd.h
+@@ -8,5 +8,6 @@
+ #define KB_COMMAND	0x64	/* I/O port for commands on AT */
+ #define KB_STATUS	0x64	/* I/O port for status on AT */
+ #define KB_ACK		0xFA	/* keyboard ack response */
++#define KB_RESEND	0xFE	/* device requests command retransmission */
+ #define KB_AUX_BYTE	0x20	/* Auxiliary Device Output Buffer Full */
+ #define KB_OUT_FULL	0x01	/* status bit set when keypress char pending */
+@@ -24,4 +25,7 @@
+ #define KBC_WAIT_TIME	100000	/* wait this many usecs for a status update */
+ #define KBC_READ_TIME	1000000	/* wait this many usecs for a result byte */
+ 
++#define KBC_AUX_MAX_RETRIES	3	/* retries after an AUX RESEND */
++#define KBC_AUX_RETRY_DELAY	1000	/* pause one millisecond before retry */
++
+ #define KBC_IN_DELAY	7	/* wait 7 microseconds when polling */
+diff --git a/minix/drivers/hid/pckbd/pckbd.c b/minix/drivers/hid/pckbd/pckbd.c
+--- a/minix/drivers/hid/pckbd/pckbd.c
++++ b/minix/drivers/hid/pckbd/pckbd.c
+@@ -225,43 +225,77 @@
+ kbc_aux_cmd(unsigned char command)
+ {
+ 	spin_t spin;
+ 	u32_t status, response;
+-	int r;
+-
+-	if (!kb_wait())
+-		return EIO;
+-	if ((r = sys_outb(KB_COMMAND, KBC_WR_AUX)) != OK) {
+-		printf("PCKBD: AUX command select failed: %d\n", r);
+-		return r;
+-	}
+-	if (!kb_wait())
+-		return EIO;
+-	if ((r = sys_outb(KEYBD, command)) != OK) {
+-		printf("PCKBD: AUX command write failed: %d\n", r);
+-		return r;
+-	}
+-
+-	SPIN_FOR(&spin, KBC_READ_TIME) {
+-		if ((r = sys_inb(KB_STATUS, &status)) != OK) {
+-			printf("PCKBD: AUX response status read failed: %d\n", r);
+-			return r;
+-		}
+-		if (!(status & KB_OUT_FULL))
+-			continue;
+-		micro_delay(KBC_IN_DELAY);
+-		if ((r = sys_inb(KEYBD, &response)) != OK) {
+-			printf("PCKBD: AUX response read failed: %d\n", r);
+-			return r;
+-		}
+-		if (status & KB_AUX_BYTE) {
+-			if (response == KB_ACK)
+-				return OK;
+-			printf("PCKBD: AUX command 0x%x returned 0x%x\n",
+-			    command, response);
+-			return EIO;
+-		}
+-	}
+-
+-	printf("PCKBD: AUX command 0x%x timed out\n", command);
+-	return EIO;
++	int r, attempt, response_received;
++
++	for (attempt = 1; attempt <= KBC_AUX_MAX_RETRIES + 1; attempt++) {
++		response_received = 0;
++		printf("PCKBD: AUX command 0x%x attempt %d/%d\n",
++		    command, attempt, KBC_AUX_MAX_RETRIES + 1);
++
++		if (!kb_wait()) {
++			printf("PCKBD: AUX command 0x%x not ready on attempt %d\n",
++			    command, attempt);
++			return EIO;
++		}
++		if ((r = sys_outb(KB_COMMAND, KBC_WR_AUX)) != OK) {
++			printf("PCKBD: AUX command select failed on attempt %d: %d\n",
++			    attempt, r);
++			return r;
++		}
++		if (!kb_wait()) {
++			printf("PCKBD: AUX command 0x%x not ready for data on "
++			    "attempt %d\n", command, attempt);
++			return EIO;
++		}
++		if ((r = sys_outb(KEYBD, command)) != OK) {
++			printf("PCKBD: AUX command write failed on attempt %d: %d\n",
++			    attempt, r);
++			return r;
++		}
++
++		SPIN_FOR(&spin, KBC_READ_TIME) {
++			if ((r = sys_inb(KB_STATUS, &status)) != OK) {
++				printf("PCKBD: AUX response status read failed "
++				    "on attempt %d: %d\n", attempt, r);
++				return r;
++			}
++			if (!(status & KB_OUT_FULL))
++				continue;
++			micro_delay(KBC_IN_DELAY);
++			if ((r = sys_inb(KEYBD, &response)) != OK) {
++				printf("PCKBD: AUX response read failed on "
++				    "attempt %d: %d\n", attempt, r);
++				return r;
++			}
++			if (!(status & KB_AUX_BYTE))
++				continue;
++
++			response_received = 1;
++			printf("PCKBD: AUX command 0x%x attempt %d response "
++			    "0x%x\n", command, attempt, response);
++			if (response == KB_ACK)
++				return OK;
++			if (response == KB_RESEND) {
++				if (attempt <= KBC_AUX_MAX_RETRIES) {
++					printf("PCKBD: AUX retrying after RESEND; "
++					    "next attempt %d/%d\n", attempt + 1,
++					    KBC_AUX_MAX_RETRIES + 1);
++					micro_delay(KBC_AUX_RETRY_DELAY);
++					break;
++				}
++				printf("PCKBD: AUX retry limit reached after "
++				    "%d attempts\n", attempt);
++			}
++			return EIO;
++		}
++
++		if (!response_received) {
++			printf("PCKBD: AUX command 0x%x timed out on attempt "
++			    "%d\n", command, attempt);
++			return EIO;
++		}
++	}
++
++	return EIO;
+ }
+

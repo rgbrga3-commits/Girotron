@@ -1,0 +1,8 @@
+diff --git a/minix/commands/service/parse.c b/minix/commands/service/parse.c
+--- a/minix/commands/service/parse.c
++++ b/minix/commands/service/parse.c
+@@ -754,3 +754,4 @@
+ 	{ "VFS_MMAP",		VM_VFS_MMAP },
+ 	{ "VFS_REPLY",		VM_VFS_REPLY },
++	{ "AI_WINDOW",		VM_AI_WINDOW },
+ 	{ NULL,			0 },

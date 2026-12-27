@@ -1,0 +1,90 @@
+/*
+ * Run exactly one USB transaction (a single TD) synchronously and report how
+ * many bytes moved. The HCD core re-enters the driver for every packet of a
+ * control or bulk transfer and ends the data stage on a short packet, so each
+ * stage must move one packet only: doing the whole transfer inside setup_stage
+ * left the core reading the same buffer forever, which is why the enumeration
+ * stopped right after the first control endpoint event.
+ *
+ * The queue head is installed in every frame list entry. With the QH only in
+ * entry 0 the controller waits for the frame counter to come back to zero,
+ * which can take a full second and made the 500 ms control timeout expire.
+ */
+static int
+uhci_token_transfer(struct uhci_controller *controller, unsigned int pid,
+	unsigned int endpoint, unsigned int toggle, unsigned int dma_offset,
+	unsigned int length, int low_speed)
+{
+	struct uhci_td *td = &controller->tds[0];
+	uint32_t status;
+	unsigned int wait;
+	unsigned int index;
+	int actual;
+
+	uhci_td_prepare(td, pid, controller->active_address, endpoint, toggle,
+		length, (uint32_t)(controller->data_physical + dma_offset),
+		low_speed, 1);
+	td->link = UHCI_TD_LINK_TERMINATE;
+	controller->qh->head = UHCI_TD_LINK_TERMINATE;
+	controller->qh->element = (uint32_t)controller->tds_physical;
+	for (index = 0; index < UHCI_FRAME_COUNT; index++)
+		controller->frame_list[index] =
+			(uint32_t)controller->qh_physical;
+
+	for (wait = 0; wait < UHCI_CONTROL_TIMEOUT_MS; wait++) {
+		if ((td->status & UHCI_TD_STS_ACTIVE) == 0)
+			break;
+		ddekit_thread_msleep(1);
+	}
+	for (index = 0; index < UHCI_FRAME_COUNT; index++)
+		controller->frame_list[index] = UHCI_TD_LINK_TERMINATE;
+
+	status = td->status;
+	if (status & UHCI_TD_STS_ACTIVE) {
+		uhci_trace_value("UHCI: transaction timed out, TD status",
+			status);
+		controller->last_status = EXIT_FAILURE;
+		controller->last_actual = 0;
+		return EXIT_FAILURE;
+	}
+	if (status & UHCI_TD_STS_ERRORS) {
+		uhci_trace_value("UHCI: transaction failed, TD status",
+			status);
+		controller->last_status = EXIT_FAILURE;
+		controller->last_actual = 0;
+		return EXIT_FAILURE;
+	}
+	actual = (int)(status & UHCI_TD_STS_ACTLEN_MASK);
+	/*
+	 * Actual length counts "bytes - 1" on real controllers; the emulated UHCI
+	 * used here also stores the byte count itself. Accept both and never
+	 * report more than what was asked for.
+	 */
+	if (actual != (int)length && actual + 1 == (int)length)
+		actual++;
+	if (actual < 0)
+		actual = 0;
+	if (actual > (int)length)
+		actual = (int)length;
+	controller->last_actual = actual;
+	controller->last_status = EXIT_SUCCESS;
+	return EXIT_SUCCESS;
+}
+
+/*
+ * Size of the packet to move next: the endpoint maximum packet size, never
+ * more than the bytes still expected and never more than the DMA window.
+ */
+static unsigned int
+uhci_packet_size(hcd_device_state *device, int data_left, unsigned int limit)
+{
+	unsigned int packet = (device == NULL) ? 0u : device->max_packet_size;
+
+	if (packet == 0)
+		packet = HCD_LS_MAXPACKETSIZE;
+	if (data_left >= 0 && packet > (unsigned int)data_left)
+		packet = (unsigned int)data_left;
+	if (packet > limit)
+		packet = limit;
+	return packet;
+}

@@ -1,0 +1,5 @@
+c9fd8c15a87deaa5471434a8a05538e94eed6395ab6424bc3642415b7ffede40  /root/obj.i386-nonpae/minix/drivers/net/e1000/e1000
+034bc940bce3726700bd3f286295b06e5d74bb96f3e30f01a7d086f405070758  /root/obj.i386-nonpae/minix/drivers/net/rtl8169/rtl8169
+-rw-r--r-- 1 root root 188284 Dec 22 19:49 /root/minix-src/obj/destdir.i386/usr/lib/libsys.a
+-rw-r--r-- 1 root root 188268 Dec  5 17:47 /root/minix-src/obj/destdir.i386/usr/lib/libsys.a.s44ad-bak
+qemu: 0

@@ -1,0 +1,259 @@
+===== S61 NETDIAG Sun Dec 27 16:23:10 GMT 2026 =====
+rede: a ligar (pedido explicito) - log em /var/run/girotron-net.log
+rede: driver rtl8169 (1/5)
+rede: driver rtl8169 activo
+rede: DL_CONF nao fechou (driver sem placa)
+rede: driver bcm5762 (2/5)
+rede: driver bcm5762 activo
+rede: DL_CONF nao fechou (driver sem placa)
+rede: driver e1000 (3/5)
+rede: driver e1000 activo
+rede: driver e1000 activo
+rede: dhcp
+rede: ip=10.0.2.15 driver=e1000; a verificar a internet
+rede: CONFIGURADO ip=10.0.2.15 internet=nao
+S61 netinit exit=0 (inicio Sun Dec 27 16:23:11 GMT 2026 fim Sun Dec 27 16:24:41 GMT 2026)
+--- log do netinit ---
+== rede (pos-desktop): Sun Dec 27 16:23:11 GMT 2026 ==
+ETAPA PCI: /proc/pci ausente e sem inventario anterior; pci NAO e' refrescado; sem montar procfs (lentidao); tentativa directa de drivers
+devmand vivo (pid=62); nada a repor
+log/syslogd presente (/var/log/messages legivel)
+a testar /service/rtl8169
+up rtl8169: /bin/service up /service/rtl8169 -label rtl8169_0 -config /etc/system.conf.d/rtl8169 -args instance=0 -period 5HZ
+driver rtl8169: exit=0
+service(rtl8169) disse:
+comando: /bin/service up /service/rtl8169 -label rtl8169_0 -args instance=0 -period 5HZ -config /etc/system.conf.d/rtl8169 exit=0
+driver=rtl8169 anunciou-se (exit=0)
+inet.conf: eth0 rtl8169 0 { default; };
+service(inet) disse:
+comando: /bin/service up /service/inet -dev /dev/ip exit=0
+inet ativo com rtl8169 (tentativa 1)
+DL_CONF: o driver rtl8169 respondeu ENXIO (sem placa) em 1s
+DRIVER-FALHOU driver=rtl8169 (dl falhou, exit=0)
+[2]   Killed                  /usr/bin/hostadd...
+derrubar rtl8169: service down rtl8169_0 exit=0
+mensagens depois de derrubar rtl8169:
+Dec 27 16:22:34 minix kernel: VM: pagefault: SIGSEGV 5 bad addr 0x0; err 0x4 nopage read
+Dec 27 16:22:34 minix kernel: VM: pagefault: SIGSEGV 5 bad addr 0x0; err 0x4 nopage read
+Dec 27 16:23:25 minix kernel: rtl8169: DL_CONF recebido
+Dec 27 16:23:25 minix kernel: rtl8169#0: sem placa (re_seen=0) -> DL_CONF ENXIO
+rasto de rtl8169 (/var/run/girotron-rtl8169.log):
+rtl8169: init: comecei (instance=0)
+rtl8169: init: buffers prontos; a anunciar
+rtl8169: init: anunciado (drv.net.<label>)
+rtl8169: DL_CONF recebido (first_time=1)
+rtl8169: probe: visivel devind=2 8086:100e
+rtl8169: probe: sem placa Realtek suportada (ver visiveis)
+rtl8169: DL_CONF -> ENXIO (re_seen=0)
+a testar /service/bcm5762
+up bcm5762: /bin/service up /service/bcm5762 -label bcm5762_0 -config /etc/system.conf.d/bcm5762 -args instance=0 -period 5HZ
+driver bcm5762: exit=0
+service(bcm5762) disse:
+comando: /bin/service up /service/bcm5762 -label bcm5762_0 -args instance=0 -period 5HZ -config /etc/system.conf.d/bcm5762 exit=0
+driver=bcm5762 anunciou-se (exit=0)
+inet.conf: eth0 bcm5762 0 { default; };
+service(inet) disse:
+comando: /bin/service up /service/inet -dev /dev/ip exit=0
+inet ativo com bcm5762 (tentativa 1)
+DL_CONF: o driver bcm5762 respondeu ENXIO (sem placa) em 1s
+DRIVER-FALHOU driver=bcm5762 (dl falhou, exit=0)
+[2]   Killed                  /usr/bin/hostadd...
+derrubar bcm5762: service down bcm5762_0 exit=0
+mensagens depois de derrubar bcm5762:
+Dec 27 16:23:43 minix kernel: bcm5762: probe: sem Broadcom BCM5762 (ver visiveis)
+Dec 27 16:23:43 minix kernel: bcm5762: probe: sem Broadcom BCM5762 (ver visiveis)
+Dec 27 16:23:44 minix kernel: bcm5762: DL_CONF recebido (first_time=0)
+Dec 27 16:23:44 minix kernel: bcm5762: DL_CONF -> ENXIO (seen=0)
+Dec 27 16:23:44 minix kernel: bcm5762#0: sem placa (seen=0) -> DL_CONF ENXIO
+rasto de bcm5762 (/var/run/girotron-bcm5762.log):
+bcm5762: init: comecei (instance=0)
+bcm5762: init_buf: 151552 bytes contiguos em 0x269e0000
+bcm5762: init: buffers prontos; a anunciar
+bcm5762: init: anunciado (drv.net.<label>)
+bcm5762: probe: visivel devind=2 8086:100e
+bcm5762: probe: sem Broadcom BCM5762 (ver visiveis)
+bcm5762: DL_CONF recebido (first_time=0)
+bcm5762: DL_CONF -> ENXIO (seen=0)
+a testar /service/e1000
+up e1000: /bin/service up /service/e1000 -label e1000_0 -config /etc/system.conf.d/e1000 -args instance=0 -period 5HZ
+driver e1000: exit=0
+service(e1000) disse:
+comando: /bin/service up /service/e1000 -label e1000_0 -args instance=0 -period 5HZ -config /etc/system.conf.d/e1000 exit=0
+driver=e1000 anunciou-se (exit=0)
+inet.conf: eth0 e1000 0 { default; };
+service(inet) disse:
+comando: /bin/service up /service/inet -dev /dev/ip exit=0
+inet ativo com e1000 (tentativa 1)
+DL_CONF: hostaddr respondeu (52:54:00:12:34:56)
+driver=e1000 VALIDADO (DL_CONF ok)
+RESUMO: rtl8169=nao(dl=0) bcm5762=nao(dl=0) e1000=OK
+rasto do driver bcm5762 (/var/run/girotron-bcm5762.log):
+bcm5762: init: comecei (instance=0)
+bcm5762: init_buf: 151552 bytes contiguos em 0x269e0000
+bcm5762: init: buffers prontos; a anunciar
+bcm5762: init: anunciado (drv.net.<label>)
+bcm5762: probe: visivel devind=2 8086:100e
+bcm5762: probe: sem Broadcom BCM5762 (ver visiveis)
+bcm5762: DL_CONF recebido (first_time=0)
+bcm5762: DL_CONF -> ENXIO (seen=0)
+rasto do driver rtl8169 (/var/run/girotron-rtl8169.log):
+rtl8169: init: comecei (instance=0)
+rtl8169: init: buffers prontos; a anunciar
+rtl8169: init: anunciado (drv.net.<label>)
+rtl8169: DL_CONF recebido (first_time=1)
+rtl8169: probe: visivel devind=2 8086:100e
+rtl8169: probe: sem placa Realtek suportada (ver visiveis)
+rtl8169: DL_CONF -> ENXIO (re_seen=0)
+rasto PCI (/var/run/girotron-pci-init.log):
+  dispositivos vistos: 7
+first_dev result=1 devind=3
+reserve caller=163867 devind=3 result=0
+acl entry=2 label=rtl8169_0 endpoint=196646 nrdev=10 nrcls=1
+first_dev caller=196646 acl=1 nrdev=10 nrcls=1
+first_dev result=1 devind=2
+acl entry=2 label=bcm5762_0 endpoint=196648 nrdev=1 nrcls=1
+first_dev caller=196648 acl=1 nrdev=1 nrcls=1
+first_dev result=1 devind=2
+acl entry=2 label=e1000_0 endpoint=196650 nrdev=7 nrcls=0
+first_dev caller=196650 acl=1 nrdev=7 nrcls=0
+first_dev result=1 devind=2
+reserve caller=196650 devind=2 result=0
+dhcpd lancado (pid 1192, -d1)
+/dev/eth0: Ethernet address is 52:54:00:12:34:56
+/dev/eth0: Broadcast DHCP DISCOVER
+Memory use = 21476
+/dev/eth0: Got a DHCP OFFER from 10.0.2.2
+/dev/eth0: Broadcast DHCP REQUEST
+/dev/eth0: Got a DHCP ACK from 10.0.2.2
+/dev/ip0: Address set to 10.0.2.15/24
+Memory use = 25572
+[2]   Terminated              ("${@}"; echo "$...
+[2]   Terminated              ("${@}"; echo "$...
+ping (ultima tentativa):
+[2]   Terminated              ("${@}"; echo "$...
+
+----8.8.8.8 PING Statistics----
+1 packets transmitted, 1 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 633.333333/633.333333/633.333333/0.000000 ms
+conectividade: nao (gw=desconhecido)
+estado: CONFIGURADO driver=e1000 ip=10.0.2.15 internet=nao
+--- rasto do bcm5762 ---
+bcm5762: init: comecei (instance=0)
+bcm5762: init_buf: 151552 bytes contiguos em 0x269e0000
+bcm5762: init: buffers prontos; a anunciar
+bcm5762: init: anunciado (drv.net.<label>)
+bcm5762: probe: visivel devind=2 8086:100e
+bcm5762: probe: sem Broadcom BCM5762 (ver visiveis)
+bcm5762: DL_CONF recebido (first_time=0)
+bcm5762: DL_CONF -> ENXIO (seen=0)
+--- rasto do bcm5762 (/tmp) ---
+--- linhas bcm5762 no /var/log/messages ---
+Dec 27 16:23:39 minix kernel: bcm5762: init: comecei (instance=0)
+Dec 27 16:23:39 minix kernel: bcm5762: init_buf: 151552 bytes contiguos em 0x269e0000
+Dec 27 16:23:39 minix kernel: bcm5762: init: buffers prontos; a anunciar
+Dec 27 16:23:39 minix kernel: bcm5762: init: anunciado (drv.net.<label>)
+Dec 27 16:23:43 minix kernel: bcm5762: probe: visivel devind=2 8086:100e
+Dec 27 16:23:43 minix kernel: bcm5762: probe: sem Broadcom BCM5762 (ver visiveis)
+Dec 27 16:23:44 minix kernel: bcm5762: DL_CONF recebido (first_time=0)
+Dec 27 16:23:44 minix kernel: bcm5762: DL_CONF -> ENXIO (seen=0)
+Dec 27 16:23:44 minix kernel: bcm5762#0: sem placa (seen=0) -> DL_CONF ENXIO
+--- rasto do rtl8169 ---
+rtl8169: init: comecei (instance=0)
+rtl8169: init: buffers prontos; a anunciar
+rtl8169: init: anunciado (drv.net.<label>)
+rtl8169: DL_CONF recebido (first_time=1)
+rtl8169: probe: visivel devind=2 8086:100e
+rtl8169: probe: sem placa Realtek suportada (ver visiveis)
+rtl8169: DL_CONF -> ENXIO (re_seen=0)
+--- rasto do PCI (dev/acl/first_dev/bridge) ---
+dev 0 0.0.0 8086:29c0 sub 1af4:1100 cls 06/00/00
+dev 1 0.1.0 1002:5046 sub 1af4:1100 cls 03/00/00
+dev 2 0.2.0 8086:100e sub 1af4:1100 cls 02/00/00
+dev 3 0.3.0 106b:003f sub 1af4:1100 cls 0c/03/10
+dev 4 0.31.0 8086:2918 sub 1af4:1100 cls 06/01/00
+dev 5 0.31.2 8086:2922 sub 1af4:1100 cls 01/06/01
+dev 6 0.31.3 8086:2930 sub 1af4:1100 cls 0c/05/00
+init_complete=0
+acl entry=0 label=at_wini_0 endpoint=131097 nrdev=3 nrcls=1
+first_dev caller=131097 acl=1 nrdev=3 nrcls=1
+first_dev result=0 devind=-1
+acl entry=0 label=ahci_0 endpoint=131098 nrdev=0 nrcls=4
+first_dev caller=131098 acl=1 nrdev=0 nrcls=4
+first_dev result=1 devind=5
+reserve caller=131098 devind=5 result=0
+acl entry=1 label=usbd endpoint=163867 nrdev=0 nrcls=4
+first_dev caller=163867 acl=1 nrdev=0 nrcls=4
+first_dev result=1 devind=3
+reserve caller=163867 devind=3 result=0
+first_dev caller=163867 acl=1 nrdev=0 nrcls=4
+first_dev result=1 devind=3
+reserve caller=163867 devind=3 result=0
+first_dev caller=163867 acl=1 nrdev=0 nrcls=4
+first_dev result=1 devind=3
+reserve caller=163867 devind=3 result=0
+acl entry=2 label=rtl8169_0 endpoint=196646 nrdev=10 nrcls=1
+first_dev caller=196646 acl=1 nrdev=10 nrcls=1
+first_dev result=1 devind=2
+acl entry=2 label=bcm5762_0 endpoint=196648 nrdev=1 nrcls=1
+first_dev caller=196648 acl=1 nrdev=1 nrcls=1
+first_dev result=1 devind=2
+acl entry=2 label=e1000_0 endpoint=196650 nrdev=7 nrcls=0
+first_dev caller=196650 acl=1 nrdev=7 nrcls=0
+first_dev result=1 devind=2
+reserve caller=196650 devind=2 result=0
+--- /etc/system.conf.d (config dos drivers) ---
+atl2
+bcm5762
+e1000
+fxp
+hdaudio
+ipc
+lance
+rtl8139
+rtl8169
+usb_hid
+usb_hub
+usb_storage
+usbd
+virtio_net
+--- ping ao gateway 10.0.2.2 (-w 3) ---
+PING 10.0.2.2 (10.0.2.2): 64 data bytes
+64 bytes from 10.0.2.2: icmp_seq=0 ttl=255 time=0.000000 ms
+
+----10.0.2.2 PING Statistics----
+1 packets transmitted, 1 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 0.000000/0.000000/0.000000/0.000000 ms
+ping gw rc=0
+--- ping 8.8.8.8 (-w 3) ---
+rede: CONFIGURADO ip=10.0.2.15 internet=internet (tardia)
+PING 8.8.8.8 (8.8.8.8): 64 data bytes
+64 bytes from 8.8.8.8: icmp_seq=0 ttl=255 time=33.333334 ms
+
+----8.8.8.8 PING Statistics----
+1 packets transmitted, 1 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 33.333334/33.333334/33.333334/0.000000 ms
+ping publico rc=0
+OK ao fim de 0 x 5 s (Sun Dec 27 16:25:30 GMT 2026)
+--- estado da rede ---
+CONFIGURADO driver=e1000 ip=10.0.2.15 internet=internet
+--- fim do girotron-net.log ---
+----8.8.8.8 PING Statistics----
+1 packets transmitted, 1 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 633.333333/633.333333/633.333333/0.000000 ms
+conectividade: nao (gw=desconhecido)
+estado: CONFIGURADO driver=e1000 ip=10.0.2.15 internet=nao
+conectividade tardia: 8.8.8.8 respondeu ao fim de 5 s
+--- mensagens (drivers) ---
+Dec 27 16:23:25 minix kernel: rtl8169: DL_CONF recebido
+Dec 27 16:23:25 minix kernel: rtl8169#0: sem placa (re_seen=0) -> DL_CONF ENXIO
+Dec 27 16:23:39 minix kernel: bcm5762: init: comecei (instance=0)
+Dec 27 16:23:39 minix kernel: bcm5762: init_buf: 151552 bytes contiguos em 0x269e0000
+Dec 27 16:23:39 minix kernel: bcm5762: init: buffers prontos; a anunciar
+Dec 27 16:23:39 minix kernel: bcm5762: init: anunciado (drv.net.<label>)
+Dec 27 16:23:43 minix kernel: bcm5762: probe: visivel devind=2 8086:100e
+Dec 27 16:23:43 minix kernel: bcm5762: probe: sem Broadcom BCM5762 (ver visiveis)
+Dec 27 16:23:44 minix kernel: bcm5762: DL_CONF recebido (first_time=0)
+Dec 27 16:23:44 minix kernel: bcm5762: DL_CONF -> ENXIO (seen=0)
+Dec 27 16:23:44 minix kernel: bcm5762#0: sem placa (seen=0) -> DL_CONF ENXIO
+Dec 27 16:24:00 minix kernel: e1000#0: Intel PRO/1000 MT Desktop Adapter (8086/100e/00) at 0.2.0
+===== S61 FIM ====

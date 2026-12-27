@@ -1,0 +1,293 @@
+GiroTron: rc.local started
+GiroTron: VBE handoff=
+GiroTron: terminal aceita escrita; diagnostico tambem no ecra/serie
+GiroTron: nos de bloco preparados (MAKEDEV)
+GiroTron: rede a pedido (inet/rede no console; nada no arranque)
+GiroTron: varrimento USB do arranque: no (pendrive a pedido: F5 no Eolita)
+GiroTron: preparing graphics devices
+GiroTron: USB experimental selecionado no boot (girotron_usb_controller=ehci+ohci)
+GiroTron: framebuffer service requested
+GiroTron: HDC aguardando desktop
+GiroTron: waiting for desktop before USB boot-log startup
+GiroTron: VBE em accao; o texto do arranque termina no primeiro frame
+GiroTron: launching desktop
+GiroTron: rede a cargo do desktop (ver /var/run/girotron-net.log)
+GiroTron: first framebuffer frame; starting input
+GiroTron: waiting for HDC startup before USB boot log
+GiroTron: iniciando ACPI
+GiroTron: iniciando input
+GiroTron: iniciando input: ativo
+GiroTron: iniciando teclado pckbd
+GiroTron: iniciando ACPI: ativo
+GiroTron: iniciando teclado pckbd: ativo
+service up /service/input exit=0
+aviso RS (inofensivo): Request 0x700 to RS failed: specified endpoint is not alive (error 215)
+aviso RS: endpoint anterior morto; isto nao significa que o service up abaixo falhou
+service up /service/pckbd exit=0
+GiroTron: iniciando PCI
+GiroTron: entrada kbdmux=presente mousemux=presente (o desktop exige os dois)
+GiroTron: iniciando PCI: aguardando init_complete
+GiroTron: PCI service up request returned 0
+GiroTron: PCI inicializado (init_complete=0)
+GiroTron: rasto do arranque do PCI (init_complete=yes init_complete=0; na convencao da MINIX OK=0)
+service callback not reached
+callback_entered=0
+sys_getmachine=0
+apic_enabled=1
+acpi_endpoint_lookup_begin=0
+acpi_endpoint_lookup_result=0
+pci_intel_init_entered=0
+pci_config_probe_begin=0
+pci_config_vendor_read=32902
+pci_config_device_read=10688
+pci_config_clear_begin=0
+pci_config_clear_result=0
+pci_bus_scan_begin=0
+probe_bus_entered=0
+probe_bus_slot=0
+record_irq_begin=0
+record_irq_complete=0
+probe_bus_slot=8
+record_irq_begin=1
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=1
+probe_bus_slot=16
+record_irq_begin=2
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=2
+probe_bus_slot=24
+record_irq_begin=3
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=3
+probe_bus_slot=32
+probe_bus_slot=40
+probe_bus_slot=48
+probe_bus_slot=56
+probe_bus_slot=64
+probe_bus_slot=72
+probe_bus_slot=80
+probe_bus_slot=88
+probe_bus_slot=96
+probe_bus_slot=104
+probe_bus_slot=112
+probe_bus_slot=120
+probe_bus_slot=128
+probe_bus_slot=136
+probe_bus_slot=144
+probe_bus_slot=152
+probe_bus_slot=160
+probe_bus_slot=168
+probe_bus_slot=176
+probe_bus_slot=184
+probe_bus_slot=192
+probe_bus_slot=200
+probe_bus_slot=208
+probe_bus_slot=216
+probe_bus_slot=224
+probe_bus_slot=232
+probe_bus_slot=240
+probe_bus_slot=248
+record_irq_begin=4
+record_irq_complete=4
+probe_bus_slot=249
+probe_bus_slot=250
+record_irq_begin=5
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=5
+probe_bus_slot=251
+record_irq_begin=6
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=6
+probe_bus_slot=252
+probe_bus_slot=253
+probe_bus_slot=254
+probe_bus_slot=255
+pci_bus_scan_complete=0
+pci_intel_init=0
+init_complete=0
+GiroTron: som de abertura em /desktop/sons (a pedido)
+GiroTron: iniciando at_wini
+GiroTron: iniciando at_wini: ativo
+GiroTron: iniciando ahci
+GiroTron: iniciando ahci: ativo
+GiroTron: ahci ativo (SATA)
+GiroTron: ahci dono do /dev/c0d0; particoes a pedido (Eolita)
+GiroTron: drivers de disco ativos; girotron_hdc nao arranca no boot
+GiroTron: HDC startup worker exited (239)
+GiroTron: blindagem USB: usbd aguardou o disco 0s (HDC=indisponivel (worker exit 239))
+GiroTron: ensuring USB device manager is available
+GiroTron: USB device manager and PCI active
+GiroTron: starting USB host controller
+GiroTron: processos: devmand.pid=62 usbd=presente
+GiroTron: USB HCD/devman/URB ready after 1s (nao prova disco nem HID)
+GiroTron: devmand pid=62 vivo=sim log_bytes=    4376
+GiroTron: devmand log (arranque do usbd; ultimas 40 linhas)
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 547:  parse_config()| Done.
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 493:  parse_config()| Parsing config dir /usr/pkg/etc/devmand 
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 498:  parse_config()| Failed to read directory '/usr/pkg/etc/devmand':No such file or directory (skipping) 
+
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 552:  parse_config()| Parsing configuration directories done... 
+DEVMAND-TRACE: configuration parsed; cleaning device nodes
+DEVMAND-TRACE: clean begin driver=usb_disk
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/block clean usb_disk "
+DEVMAND-TRACE: clean end driver=usb_disk
+DEVMAND-TRACE: clean begin driver=usb_hid
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_hid "
+DEVMAND-TRACE: clean end driver=usb_hid
+DEVMAND-TRACE: clean begin driver=usb_hid
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_hid "
+DEVMAND-TRACE: clean end driver=usb_hid
+DEVMAND-TRACE: clean begin driver=usb_mouse
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_mouse "
+DEVMAND-TRACE: clean end driver=usb_mouse
+DEVMAND-TRACE: clean begin driver=usb_keyboard
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_keyboard "
+DEVMAND-TRACE: clean end driver=usb_keyboard
+DEVMAND-TRACE: entering event loop path=/sys/
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c:1139:     main_loop()| handle_event:  ADD ./devices/USB0/intf0/ 0x00000002
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c:1039:  handle_event()| USB interface added: (/sys/./devices/USB0/intf0/, devid: = 2)
+DEVMAND-TRACE: intf event accepted path=/sys/./devices/USB0/intf0/ id=2
+DEVMAND-TRACE: intf add path=/sys/./devices/USB0/intf0/ devman_id=2
+DEVMAND-TRACE: driver usb_keyboard matched for /sys/./devices/USB0/intf0/
+DEVMAND-TRACE: launched label=usb_keyboard2 major=65 devman_id=2 pid=757
+devmand: launched driver /service/usb_hid with label usb_keyboard2 for device 2 (pid 757)
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 130:  run_upscript()| Running Upscript:  "/etc/devmand/scripts/singlechar up usb_keyboard2 65 2"
+DEVMAND-TRACE: service up ok label=usb_keyboard2 devman_id=2
+Started driver with label usb_keyboard2 for device 2.
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c:1139:     main_loop()| handle_event:  ADD ./devices/USB1/intf0/ 0x00000004
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c:1039:  handle_event()| USB interface added: (/sys/./devices/USB1/intf0/, devid: = 4)
+DEVMAND-TRACE: intf event accepted path=/sys/./devices/USB1/intf0/ id=4
+DEVMAND-TRACE: intf add path=/sys/./devices/USB1/intf0/ devman_id=4
+DEVMAND-TRACE: driver usb_mouse matched for /sys/./devices/USB1/intf0/
+DEVMAND-TRACE: launched label=usb_mouse4 major=73 devman_id=4 pid=765
+devmand: launched driver /service/usb_hid with label usb_mouse4 for device 4 (pid 765)
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 130:  run_upscript()| Running Upscript:  "/etc/devmand/scripts/singlechar up usb_mouse4 73 4"
+GiroTron: OHCI HCD trace (last 100 lines)
+USBD: USBD: ohci active (2 device(s))
+USBD-TRACE: USBD: forced host controller(s) ready
+USBD-TRACE: after HCD initialization
+USBD-TRACE: before devman initialization
+USBD-TRACE: after devman initialization
+USBD-TRACE: before USB server loop
+USBD-TRACE: USBD_ACTIVE: HCD, devman, USB server and URB scheduler initialized
+USBD-TRACE: DDEKit USB callbacks registered
+USBD: OHCI: root port 1 connected (status 0x00000101)
+USBD-TRACE: OHCI: root port connected
+USBD: Started USB device thread dev0
+USBD: OHCI: root port 2 connected (status 0x00000101)
+USBD-TRACE: OHCI: root port connected
+USBD: Started USB device thread dev1
+USBD: Starting USB device enumeration
+USBD: Resetting USB device
+USBD-TRACE: OHCI: reset port 1/0
+USBD-TRACE: OHCI: reset status 257/0
+USBD: OHCI: resetting device on root port 1
+USBD: Starting USB device enumeration
+USBD-TRACE: OHCI: reset wait status 1048835/0
+USBD: OHCI: root port 1 reset, status 0x00100103
+USBD: USB device reset completed
+USBD-TRACE: HCD: requesting device descriptor
+USBD-TRACE: OHCI: setup device/endpoint 0/0
+USBD-TRACE: OHCI: control request/length 6/18
+USBD: OHCI: control request 6 type 0x80 length 18
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: device descriptor complete
+USBD-TRACE: HCD: setting device address
+USBD-TRACE: HCD: SET_ADDRESS URB event received
+USBD-TRACE: OHCI: control request/length 5/0
+USBD: OHCI: control request 5 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: SET_ADDRESS URB handled
+USBD-TRACE: HCD: set address urb status ok
+USBD-TRACE: HCD: set address size ok
+USBD-TRACE: HCD: control urb has no data
+USBD-TRACE: HCD: control len zero
+USBD-TRACE: HCD: device address set
+USBD-TRACE: HCD: requesting configuration descriptors
+USBD-TRACE: OHCI: setup device/endpoint 1/0
+USBD-TRACE: OHCI: control request/length 6/9
+USBD: OHCI: control request 6 type 0x80 length 9
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: control request/length 6/34
+USBD: OHCI: control request 6 type 0x80 length 34
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: configuration descriptors complete
+USBD-TRACE: HCD: setting configuration
+USBD-TRACE: OHCI: control request/length 9/0
+USBD: OHCI: control request 9 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: enumeration complete
+USBD: Resetting USB device
+USBD-TRACE: OHCI: reset port 2/0
+USBD-TRACE: OHCI: reset status 257/0
+USBD: OHCI: resetting device on root port 2
+USBD: USB device enumeration completed
+USBD-TRACE: OHCI: reset wait status 1048835/0
+USBD: OHCI: root port 2 reset, status 0x00100103
+USBD: USB device reset completed
+USBD-TRACE: HCD: requesting device descriptor
+USBD-TRACE: OHCI: control request/length 6/18
+USBD: OHCI: control request 6 type 0x80 length 18
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: device descriptor complete
+USBD-TRACE: HCD: setting device address
+USBD-TRACE: HCD: SET_ADDRESS URB event received
+USBD-TRACE: OHCI: control request/length 5/0
+USBD: OHCI: control request 5 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: SET_ADDRESS URB handled
+USBD-TRACE: HCD: set address urb status ok
+USBD-TRACE: HCD: set address size ok
+USBD-TRACE: HCD: control urb has no data
+USBD-TRACE: HCD: control len zero
+USBD-TRACE: HCD: device address set
+USBD-TRACE: HCD: requesting configuration descriptors
+USBD-TRACE: OHCI: setup device/endpoint 2/0
+USBD-TRACE: OHCI: control request/length 6/9
+USBD: OHCI: control request 6 type 0x80 length 9
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: control request/length 6/34
+USBD: OHCI: control request 6 type 0x80 length 34
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: configuration descriptors complete
+USBD-TRACE: HCD: setting configuration
+USBD-TRACE: OHCI: control request/length 9/0
+USBD: OHCI: control request 9 type 0x00 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: HCD: enumeration complete
+USBD: USB device enumeration completed
+USBD-TRACE: OHCI: control request/length 6/1024
+USBD: OHCI: control request 6 type 0x80 length 1024
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: control request/length 11/0
+USBD: OHCI: control request 11 type 0x21 length 0
+USBD-TRACE: HCD: control endpoint event received
+USBD-TRACE: OHCI: setup device/endpoint 1/1
+GiroTron: usb_hid log linhas=      14 teclado=1 rato=0 configurados=2
+GiroTron: rato USB nos: /dev/usb_mouse4; mousemux=presente
+GiroTron: USB boot-log worker exited (239)

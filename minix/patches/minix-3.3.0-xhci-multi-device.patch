@@ -1,0 +1,414 @@
+diff --git a/minix/drivers/usb/usbd/include/usbd/hcd_interface.h b/minix/drivers/usb/usbd/include/usbd/hcd_interface.h
+--- a/minix/drivers/usb/usbd/include/usbd/hcd_interface.h
++++ b/minix/drivers/usb/usbd/include/usbd/hcd_interface.h
+@@ -55,6 +55,9 @@ struct hcd_driver_state {
+ 	/* Controller's private data (like mapped registers) */
+ 	void *		private_data;
+ 
++	/* Serializes HCD operations that share controller transfer state. */
++	hcd_device_state * active_device;
++	hcd_lock * device_lock;
++
+ 	/* Root-port devices, indexed from zero by the HCD. */
+ 	hcd_device_state * port_device[HCD_MAX_ROOT_PORTS];
+ 
+diff --git a/minix/drivers/usb/usbd/hcd/hcd.c b/minix/drivers/usb/usbd/hcd/hcd.c
+--- a/minix/drivers/usb/usbd/hcd/hcd.c
++++ b/minix/drivers/usb/usbd/hcd/hcd.c
+@@ -4,6 +4,7 @@
+ #include <string.h>				/* memcpy */
+ 
++#include <ddekit/semaphore.h>
+ #include <minix/drivers.h>			/* errno with sign */
+ 
+ #include <usbd/hcd_common.h>
+@@ -265,10 +266,21 @@ hcd_device_thread(void * thread_args)
+ 	this_device = (hcd_device_state *)thread_args;
+ 
+ 	USB_MSG("Starting USB device enumeration");
++	if (this_device->driver->device_lock != NULL)
++		ddekit_sem_down(this_device->driver->device_lock);
++	this_device->driver->active_device = this_device;
+ 
+ 	/* Enumeration sequence */
+-	if (EXIT_SUCCESS != hcd_enumerate(this_device))
++	if (EXIT_SUCCESS != hcd_enumerate(this_device)) {
++		this_device->driver->active_device = NULL;
++		if (this_device->driver->device_lock != NULL)
++			ddekit_sem_up(this_device->driver->device_lock);
+ 		hcd_device_finish(this_device, "USB device enumeration failed");
++	}
++	this_device->driver->active_device = NULL;
++	if (this_device->driver->device_lock != NULL)
++		ddekit_sem_up(this_device->driver->device_lock);
+ 
+ 	USB_MSG("USB device enumeration completed");
+ 
+@@ -284,7 +296,13 @@ hcd_device_thread(void * thread_args)
+ 	for(;;) {
+ 		/* Block and wait for something like 'submit URB' */
+ 		hcd_device_wait(this_device, HCD_EVENT_URB, HCD_UNUSED_VAL);
++		if (this_device->driver->device_lock != NULL)
++			ddekit_sem_down(this_device->driver->device_lock);
++		this_device->driver->active_device = this_device;
+ 		hcd_handle_urb(this_device);
++		this_device->driver->active_device = NULL;
++		if (this_device->driver->device_lock != NULL)
++			ddekit_sem_up(this_device->driver->device_lock);
+ 	}
+ 
+ 	/* Finish device handling to avoid leaving thread */
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -145,6 +145,7 @@ struct xhci_slot {
+ 	struct xhci_ring *endpoint[32];
+ 	unsigned int port;
+ 	unsigned int speed_id;
++	unsigned int address;
+ };
+ 
+ struct xhci_controller {
+@@ -162,6 +163,7 @@ struct xhci_controller {
+ 	volatile int stopping;
+ 	ddekit_thread_t *worker;
+ 	ddekit_sem_t *command_lock;
++	ddekit_sem_t *device_lock;
+ 
+ 	unsigned int cap_length;
+@@ -191,13 +193,13 @@ struct xhci_controller {
+ 	int port_connected[XHCI_MAX_PORTS];
+ 	int port_supported[XHCI_MAX_PORTS];
+ 	int port_scan_active_reported;
+-	unsigned int claimed_port;
+ 	unsigned int active_port;
+ 	unsigned int active_slot;
+ 	hcd_device_state *active_device;
+ 
+ 	volatile int command_done;
+@@ -207,6 +209,7 @@ struct xhci_controller {
+ 	volatile unsigned int transfer_code;
+ 	volatile unsigned int transfer_actual;
+ 	unsigned int transfer_requested;
++	hcd_device_state *transfer_device;
+ 	unsigned int transfer_slot;
+ 	unsigned int transfer_dci;
+@@ -584,6 +587,13 @@ xhci_enable_device(struct xhci_controller *controller)
+ 	port = controller->active_port;
+ 	if (port == 0 || port > controller->max_ports)
+ 		return EXIT_FAILURE;
++	for (slot_id = 1; slot_id <= controller->max_slots; slot_id++) {
++		slot = &controller->slots[slot_id];
++		if (slot->port == port && slot->input_context != NULL) {
++			controller->active_slot = slot_id;
++			return EXIT_SUCCESS;
++		}
++	}
+ 	USB_MSG("xHCI: resetting root port %u", port);
+ 	status = xhci_read(controller, controller->operational +
+ 		XHCI_OP_PORTSC(port));
+@@ -742,17 +752,30 @@ static void
+ xhci_signal_endpoint(struct xhci_controller *controller,
+ 	unsigned int endpoint)
+ {
+ 	usbd_trace("xHCI: signaling endpoint");
+-	if (controller->active_device != NULL) {
+-		hcd_device_continue(controller->active_device, HCD_EVENT_ENDPOINT,
+-			(hcd_reg1)endpoint);
++	hcd_device_state *device;
++
++	device = controller->driver.active_device;
++	if (device != NULL) {
++		hcd_device_continue(device, HCD_EVENT_ENDPOINT,
++			(hcd_reg1)endpoint);
+ 		usbd_trace("xHCI: endpoint event dispatched");
+ 	} else {
+ 		usbd_trace("xHCI: no active device for endpoint signal");
+ 	}
+ }
+ 
++static void
++xhci_signal_device_endpoint(struct xhci_controller *controller,
++	hcd_device_state *device, unsigned int endpoint)
++{
++	if (device != NULL)
++		hcd_device_continue(device, HCD_EVENT_ENDPOINT,
++			(hcd_reg1)endpoint);
++	else
++		USB_MSG("xHCI: endpoint completion has no device");
++	(void)controller;
++}
++
+ static int
+ xhci_submit_control(struct xhci_controller *controller,
+ 	hcd_ctrlrequest *setup)
+@@ -800,6 +823,7 @@ xhci_submit_control(struct xhci_controller *controller,
+ 	controller->transfer_code = 0;
+ 	controller->transfer_actual = 0;
+ 	controller->transfer_requested = length;
++	controller->transfer_device = controller->driver.active_device;
+ 	controller->transfer_slot = controller->active_slot;
+ 	controller->transfer_dci = 1;
+@@ -853,6 +877,7 @@ xhci_submit_bulk(struct xhci_controller *controller,
+ 	controller->transfer_code = 0;
+ 	controller->transfer_actual = 0;
+ 	controller->transfer_requested = length;
++	controller->transfer_device = controller->driver.active_device;
+ 	controller->transfer_slot = controller->active_slot;
+ 	controller->transfer_dci = dci;
+@@ -875,26 +900,78 @@ xhci_submit_bulk(struct xhci_controller *controller,
+ 	return EXIT_SUCCESS;
+ }
+ 
++static unsigned int
++xhci_port_for_device(struct xhci_controller *controller,
++	hcd_device_state *device)
++{
++	unsigned int index;
++
++	if (device == NULL)
++		return 0;
++	for (index = 0; index < controller->max_ports; index++) {
++		if (controller->driver.port_device[index] == device)
++			return index + 1u;
++	}
++	return 0;
++}
++
++static unsigned int
++xhci_slot_for_port(struct xhci_controller *controller, unsigned int port)
++{
++	unsigned int slot_id;
++
++	for (slot_id = 1; slot_id <= controller->max_slots; slot_id++) {
++		if (controller->slots[slot_id].port == port &&
++				controller->slots[slot_id].input_context != NULL)
++			return slot_id;
++	}
++	return 0;
++}
++
++static unsigned int
++xhci_slot_for_address(struct xhci_controller *controller,
++	unsigned int address)
++{
++	unsigned int slot_id;
++
++	if (address == 0)
++		return 0;
++	for (slot_id = 1; slot_id <= controller->max_slots; slot_id++) {
++		if (controller->slots[slot_id].address == address &&
++				controller->slots[slot_id].input_context != NULL)
++			return slot_id;
++	}
++	return 0;
++}
++
+ static void
+ xhci_setup_device(void *private_data, hcd_reg1 endpoint, hcd_reg1 address,
+ 	hcd_datatog *tx_toggle, hcd_datatog *rx_toggle)
+ {
+ 	struct xhci_controller *controller = private_data;
++	unsigned int port;
++	unsigned int slot_id;
+ 
+ 	(void)tx_toggle;
+ 	(void)rx_toggle;
+-	controller->active_device = controller->active_port != 0 ?
+-		controller->driver.port_device[controller->active_port - 1u] :
+-		NULL;
+-	if (endpoint > HCD_LAST_EP || address > HCD_LAST_ADDR)
++	controller->active_device = controller->driver.active_device;
++	port = xhci_port_for_device(controller, controller->active_device);
++	slot_id = address == 0 ? xhci_slot_for_port(controller, port) :
++		xhci_slot_for_address(controller, address);
++	if (slot_id == 0 ||
++			(port != 0 && controller->slots[slot_id].port != port) ||
++			endpoint > HCD_LAST_EP || address > HCD_LAST_ADDR) {
+ 		controller->last_code = 0;
++		controller->active_slot = 0;
++		return;
++	}
++	controller->active_slot = slot_id;
++	controller->active_port = controller->slots[slot_id].port;
+ }
+ 
+ static int
+@@ -902,11 +979,15 @@ xhci_reset_device(void *private_data, hcd_speed *speed)
+ 	struct xhci_controller *controller = private_data;
+ 	unsigned int status;
+ 	unsigned int speed_id;
++	hcd_device_state *device;
+ 
+-	if (controller->active_port == 0 ||
+-			controller->active_device == NULL)
++	device = controller->driver.active_device;
++	controller->active_device = device;
++	controller->active_port = xhci_port_for_device(controller, device);
++	if (controller->active_port == 0)
+ 		return EXIT_FAILURE;
++	controller->active_slot = 0;
+ 	USB_MSG("xHCI: resetting connected device");
+ 	status = xhci_read(controller, controller->operational +
+@@ -938,7 +1019,10 @@ xhci_setup_stage(void *private_data, hcd_ctrlrequest *setup)
+ 	if (request == 5 && setup->wLength == 0 &&
+ 			setup->bRequestType == 0) {
+-		if (xhci_address_device(controller, 0) == EXIT_SUCCESS) {
++		if (value != 0 && value <= HCD_LAST_ADDR &&
++				xhci_address_device(controller, 0) ==
++				EXIT_SUCCESS) {
++			controller->slots[controller->active_slot].address = value;
+ 			usbd_trace("xHCI: address-device command completed");
+ 			USB_MSG("xHCI: address-device command completed");
+@@ -1045,6 +1129,7 @@ xhci_process_transfer_event(struct xhci_controller *controller,
+ 	unsigned int code;
+ 	unsigned int residual;
+ 	unsigned int actual;
++	hcd_device_state *device;
+ 
+ 	slot = event->control >> 24;
+@@ -1056,6 +1141,7 @@ xhci_process_transfer_event(struct xhci_controller *controller,
+ 	if (!controller->transfer_active ||
+ 			slot != controller->transfer_slot ||
+ 			dci != controller->transfer_dci)
+ 		return;
++	device = controller->transfer_device;
+ 
+ 	actual = residual > controller->transfer_requested ? 0 :
+@@ -1097,14 +1183,15 @@ xhci_process_transfer_event(struct xhci_controller *controller,
+ 		if (controller->last_actual == 0 &&
+ 				controller->transfer_requested != 0)
+ 			controller->last_code = 0;
+ 		if (controller->last_code == XHCI_CC_SUCCESS &&
+-				controller->active_device != NULL &&
+-				controller->active_device->urb != NULL &&
+-				controller->active_device->urb->in_setup != NULL &&
+-				controller->active_device->urb->in_setup->bRequest
++				device != NULL &&
++				device->urb != NULL &&
++				device->urb->in_setup != NULL &&
++				device->urb->in_setup->bRequest
+ 					== 9) {
+ 			USB_MSG("xHCI: device configured, VID=%04x PID=%04x",
+-				UGETW(controller->active_device->device_desc.idVendor),
+-				UGETW(controller->active_device->device_desc.idProduct));
++				UGETW(device->device_desc.idVendor),
++				UGETW(device->device_desc.idProduct));
+ 		}
+ 	} else {
+@@ -1112,7 +1199,9 @@ xhci_process_transfer_event(struct xhci_controller *controller,
+ 		controller->last_mode = controller->transfer_in ?
+ 			XHCI_DATA_BULK_IN : XHCI_DATA_NONE;
+ 	}
+-	xhci_signal_endpoint(controller, controller->transfer_endpoint);
++	controller->transfer_device = NULL;
++	xhci_signal_device_endpoint(controller, device,
++		controller->transfer_endpoint);
+ }
+ 
+ static void
+@@ -1129,6 +1218,7 @@ xhci_scan_port(struct xhci_controller *controller, unsigned int port)
+ 	unsigned int index;
+ 	unsigned int speed_id;
++	unsigned int slot_id;
+ 	uint32_t status;
+@@ -1155,18 +1245,12 @@ xhci_scan_port(struct xhci_controller *controller, unsigned int port)
+ 			USB_MSG("xHCI: root port %u connected at unsupported "
+ 				"speed ID %u", port, speed_id);
+ 			return;
+ 		}
+ 		usbd_trace("xHCI root port speed supported");
+-		if (controller->claimed_port != 0) {
+-			USB_MSG("xHCI: additional root port %u is not supported",
+-				port);
+-			return;
+-		}
+-		controller->claimed_port = port;
+-		controller->active_port = port;
+ 		controller->port_supported[index] = 1;
+ 		hcd_update_port(&controller->driver, (hcd_reg1)index,
+ 			HCD_EVENT_CONNECTED);
+ 		device = controller->driver.port_device[index];
+-		controller->active_device = device;
+ 		USB_MSG("xHCI: root port %u connected (speed ID %u)",
+ 			port, speed_id);
+ 		hcd_handle_event(device, HCD_EVENT_CONNECTED, HCD_UNUSED_VAL);
+@@ -1175,17 +1259,23 @@ xhci_scan_port(struct xhci_controller *controller, unsigned int port)
+ 	if (!controller->port_connected[index])
+ 		return;
+ 	controller->port_connected[index] = 0;
++	slot_id = xhci_slot_for_port(controller, port);
+ 	device = controller->driver.port_device[index];
+ 	if (device != NULL) {
+ 		if (controller->transfer_active &&
+-				controller->transfer_slot == controller->active_slot) {
++				slot_id != 0 &&
++				controller->transfer_slot == slot_id) {
+ 			controller->transfer_active = 0;
+ 			controller->last_code = 0;
+-			xhci_signal_endpoint(controller,
+-				controller->transfer_endpoint);
++			xhci_signal_device_endpoint(controller,
++				controller->transfer_device,
++				controller->transfer_endpoint);
++			controller->transfer_device = NULL;
+ 		}
+ 		if (controller->active_device == device)
+ 			controller->active_device = NULL;
+@@ -1194,18 +1284,18 @@ xhci_scan_port(struct xhci_controller *controller, unsigned int port)
+ 		hcd_update_port(&controller->driver, (hcd_reg1)index,
+ 			HCD_EVENT_DISCONNECTED);
+ 	}
+-	if (controller->active_slot != 0 &&
+-			controller->slots[controller->active_slot].port == port) {
+-		unsigned int slot_id = controller->active_slot;
++	if (slot_id != 0) {
+ 		(void)xhci_command(controller, 0, 0,
+ 			XHCI_TRB_TYPE(XHCI_TRB_DISABLE_SLOT) |
+ 			(slot_id << 24), NULL);
+ 		xhci_free_slot(controller, slot_id);
+-		controller->active_slot = 0;
++		if (controller->active_slot == slot_id)
++			controller->active_slot = 0;
+ 	}
+ 	controller->port_supported[index] = 0;
+-	if (controller->claimed_port == port) {
+-		controller->claimed_port = 0;
++	if (controller->active_port == port)
+ 		controller->active_port = 0;
+-	}
+ 	USB_MSG("xHCI: root port %u disconnected", port);
+ }
+@@ -1259,6 +1349,9 @@ xhci_worker(void *argument)
+ 				controller->transfer_code = 0;
+ 				controller->last_code = 0;
+ 				controller->last_actual = 0;
+-				xhci_signal_endpoint(controller,
+-					controller->transfer_endpoint);
++				xhci_signal_device_endpoint(controller,
++					controller->transfer_device,
++					controller->transfer_endpoint);
++				controller->transfer_device = NULL;
+ 			}
+ 		}
+@@ -1627,7 +1720,13 @@ xhci_pci_init(void)
+ 	if (xhci.command_lock == NULL) {
+ 		USB_MSG("xHCI: failed to initialize command lock");
+ 		return EXIT_FAILURE;
+ 	}
++	xhci.device_lock = ddekit_sem_init(1);
++	if (xhci.device_lock == NULL) {
++		USB_MSG("xHCI: failed to initialize device lock");
++		goto fail;
++	}
+ 	xhci.driver.private_data = &xhci;
++	xhci.driver.device_lock = xhci.device_lock;
+ 	xhci.driver.setup_device = xhci_setup_device;
+@@ -1752,6 +1851,10 @@ xhci_pci_deinit(void)
+ 		xhci.command_lock = NULL;
+ 	}
++	if (xhci.device_lock != NULL) {
++		ddekit_sem_deinit(xhci.device_lock);
++		xhci.device_lock = NULL;
++	}
+ }

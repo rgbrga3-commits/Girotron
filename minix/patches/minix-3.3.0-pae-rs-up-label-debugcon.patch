@@ -1,0 +1,36 @@
+diff --git a/minix/servers/rs/request.c b/minix/servers/rs/request.c
+--- a/minix/servers/rs/request.c
++++ b/minix/servers/rs/request.c
+@@ -23,6 +23,24 @@
+       r = sys_outb(0xe9, (unsigned char) line[i]);
+       if(r != OK) {
+           printf("PAE RS_UP_TRACE: debugcon write failed: %d\n", r);
++          return;
++      }
++  }
++}
++
++static void rs_up_debugcon_label(const char *label)
++{
++  char line[64];
++  int length, i, r;
++
++  length = snprintf(line, sizeof(line), "PAE RS_UP_SERVICE: %s\n", label);
++  if(length < 0 || length >= (int) sizeof(line))
++      return;
++
++  for(i = 0; i < length; i++) {
++      r = sys_outb(0xe9, (unsigned char) line[i]);
++      if(r != OK) {
++          printf("PAE RS_UP_TRACE: debugcon label write failed: %d\n", r);
+           return;
+       }
+   }
+@@ -96,6 +114,7 @@
+   }
+ 
+   /* All information was gathered. Now try to start the system service. */
++  rs_up_debugcon_label(rpub->label);
+   r = start_service(rp);
+   if(r != OK) {
+       rs_up_debugcon("start_service", r);

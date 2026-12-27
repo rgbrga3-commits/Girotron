@@ -1,0 +1,11 @@
+diff --git a/minix/drivers/usb/usbd/base/usbd.c b/minix/drivers/usb/usbd/base/usbd.c
+--- a/minix/drivers/usb/usbd/base/usbd.c
++++ b/minix/drivers/usb/usbd/base/usbd.c
+@@ -153,6 +153,7 @@
+ 		if (usbd_init_scheduler()) {
+ 			USB_MSG("Failed to start URB scheduler");
+ 		} else {
++			usbd_trace("USBD_ACTIVE: HCD, devman, USB server and URB scheduler initialized");
+ 			/* This will lock current thread until DDEKit exits */
+ 			ddekit_minix_wait_exit();
+ 		}

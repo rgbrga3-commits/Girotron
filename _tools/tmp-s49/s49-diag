@@ -1,0 +1,51 @@
+#!/bin/sh
+# S49 (2026-12-24): quem e' o "SYSTEM: denied request 53"?  Passo a passo.
+p=0
+while [ -d /var/run/girotron-pci.lock ] && [ "$p" -lt 150 ]; do
+    sleep 1
+    p=$((p + 1))
+done
+w=0
+while [ ! -f /var/run/girotron.desktop.ready ] && [ "$w" -lt 120 ]; do
+    sleep 2
+    w=$((w + 1))
+done
+sleep 60
+exec >>/dev/tty00 2>&1
+printf '\n===== S49 DIAG %s =====\n' "$(date)"
+printf -- '--- 0. netinit ---\n'
+/bin/cat /etc/s48-netcfg > /var/run/girotron-netcfg 2>/dev/null
+GIROTRON_NET_REQUEST=1 /bin/sh /etc/girotron-netinit
+printf 'netinit rc=%s\n' "$?"
+printf -- '--- msg depois do netinit (filtro) ---\n'
+/usr/bin/tail -n 40 /var/log/messages |
+    sed -n -e '/denied request/p' -e '/couldn.t exit/p' -e '/panic/p' \
+        -e '/rtl8169/p' -e '/e1000/p'
+printf -- '--- 1. service down inet ---\n'
+/bin/service down inet
+printf 'down inet rc=%s\n' "$?"
+sleep 4
+printf -- '--- messages apos down inet ---\n'
+/usr/bin/tail -n 8 /var/log/messages
+printf -- '--- 2. service up rtl8169 (s49rtl_0) ---\n'
+/bin/service up /service/rtl8169 -label s49rtl_0 -args instance=0 -period 5HZ
+printf 'up s49rtl rc=%s\n' "$?"
+sleep 3
+printf -- '--- 3. service down s49rtl_0 ---\n'
+/bin/service down s49rtl_0
+printf 'down s49rtl rc=%s\n' "$?"
+sleep 4
+printf -- '--- messages apos down s49rtl ---\n'
+/usr/bin/tail -n 8 /var/log/messages
+printf -- '--- 4. service down e1000_0 (o do netinit) ---\n'
+/bin/service down e1000_0
+printf 'down e1000 rc=%s\n' "$?"
+sleep 4
+printf -- '--- messages apos down e1000 ---\n'
+/usr/bin/tail -n 8 /var/log/messages
+printf -- '--- 5. dhcpd -d2 durante 12 s ---\n'
+/usr/bin/dhcpd -d2 &
+s49dp=$!
+sleep 12
+kill -KILL "$s49dp" 2>/dev/null
+printf '===== S49 DIAG FIM =====\n'

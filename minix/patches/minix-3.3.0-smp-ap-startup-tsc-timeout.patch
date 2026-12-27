@@ -1,0 +1,50 @@
+diff --git a/minix/kernel/arch/i386/arch_smp.c b/minix/kernel/arch/i386/arch_smp.c
+--- a/minix/kernel/arch/i386/arch_smp.c
++++ b/minix/kernel/arch/i386/arch_smp.c
+@@ -108,6 +108,12 @@
+ 	u32_t biosresetvector;
+ 	phys_bytes __ap_id_phys;
+ 	struct proc *bootstrap_pt = get_cpulocal_var(ptproc);
++	u64_t start_tsc, current_tsc, timeout_tsc;
++
++	if (ncpus <= 1) {
++		bsp_finish_booting();
++		NOT_REACHABLE;
++	}
+ 
+ 	/* TODO hack around the alignment problem */
+ 
+@@ -151,18 +157,23 @@
+ 			continue;
+ 		}
+ 
+-		/* wait for 5 secs for the processors to boot */
+-		lapic_set_timer_one_shot(5000000); 
+-
+-		while (lapic_read(LAPIC_TIMER_CCR)) {
+-			if (ap_cpu_ready == cpu) {
+-				cpu_set_flag(cpu, CPU_IS_READY);
+-				break;
+-			}
++		if (cpu_hz[cpuid] == 0) {
++			printf("WARNING: TSC frequency unavailable for CPU %d startup timeout\n",
++				cpu);
++		} else {
++			read_tsc_64(&start_tsc);
++			timeout_tsc = cpu_hz[cpuid] * 5;
++			do {
++				if (ap_cpu_ready == cpu)
++					break;
++				read_tsc_64(&current_tsc);
++			} while (current_tsc - start_tsc < timeout_tsc);
+ 		}
+-		if (ap_cpu_ready == -1) {
++
++		if (ap_cpu_ready == cpu)
++			cpu_set_flag(cpu, CPU_IS_READY);
++		else
+ 			printf("WARNING : CPU %d didn't boot\n", cpu);
+-		}
+ 	}
+ 
+ 	phys_copy((phys_bytes) &biosresetvector, 0x467, sizeof(u32_t));

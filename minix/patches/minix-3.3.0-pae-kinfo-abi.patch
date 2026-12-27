@@ -1,0 +1,9 @@
+diff --git a/minix/include/minix/param.h b/minix/include/minix/param.h
+--- a/minix/include/minix/param.h
++++ b/minix/include/minix/param.h
+@@ -18,3 +18,3 @@
+-        multiboot_memory_map_t  memmap[MAXMEMMAP]; /* free mem list */
+-        phys_bytes              mem_high_phys;
++        multiboot_memory_map_t  memmap[MAXMEMMAP]; /* free mem list */
++        unsigned int            mem_high_phys; /* Preserve the i386 kinfo ABI. */
+         int                     mmap_size;

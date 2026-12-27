@@ -1,0 +1,113 @@
+/* ============================= Sonda GiroTron =============================
+ *
+ * Comando `sonda` do console (embutido, nao passa pelo /bin/sh).
+ *
+ * REFORMULADA em 2026-12-17 a pedido do operador: a sonda e' SO' LEITURA DOS
+ * REGISTOS DE /var/run. Nao abre dispositivos de /dev, nao monta volumes, nao
+ * manda DIOCFLUSH, nao lanca processos nem filhos, nao espera (nem sleep nem
+ * alarm) e nao fala com servico nenhum: copia os ficheiros que o arranque, os
+ * servicos, os controladores e o proprio desktop ja' gravaram em /var/run
+ * (mfs, RAM) -- incluindo o registo do Gerenciador de Status
+ * (/var/run/girotron-status.log) -- e escreve o relatorio no clipboard
+ * (/var/run/girotron-clipboard.txt), que o F11 do Eolita grava em sonda.md.
+ *
+ * Porque assim: as versoes anteriores abriam os nos de bloco em O_RDWR,
+ * mandavam DIOCFLUSH, montavam gntfs/gfat, liam o $Bitmap/FAT inteiro em
+ * pedidos de 4 KB e escreviam um espaco em /dev/tty00 -- o HD ficava a ler e a
+ * gravar e, como o VFS serve um pedido de cada vez, o ciclo da interface
+ * esperava pelo disco (INVENTARIO §8.12 e §8.13). Ler ficheiros de /var/run
+ * (RAM) e' barato e nunca fica preso num disco.
+ *
+ * O que a sonda le esta' em tres tabelas fixas (nada e' descoberto com opendir:
+ * `opendir` nao entra no ciclo do desktop -- .clinerules):
+ *   sonda_statuses[]  os .status (estado de cada servico);
+ *   sonda_markers[]   os marcadores/pid do arranque (so' stat, sem kill());
+ *   sonda_logs[]      os registos (copiados pelo fim, com tecto por ficheiro e
+ *                     tecto global do relatorio).
+ * Todo o ficheiro e' classificado primeiro com stat() e SO' os ficheiros
+ * regulares sao abertos (o FIFO /var/run/girotron-usb.request nunca e' aberto:
+ * open() nele bloqueava a interface -- diagnostico de 2026-11-23).
+ * ======================================================================== */
+
+/* O que sobra do tecto do relatorio (SONDA_REPORT_MAX) para o que falta
+ * escrever: a copia de um registo nunca passa disto. */
+static size_t sonda_room;
+
+/* Escreve no relatorio e guarda os primeiros 255 bytes no espelho em memoria
+ * (sonda_report), o excerto que o console volta a mostrar depois de LIMPAR. */
+static void sonda_emit(FILE *report, const char *bytes, size_t length)
+{
+    if (report == NULL || length == 0 || sonda_room == 0)
+        return;
+    if (length > sonda_room)
+        length = sonda_room;
+    fwrite(bytes, 1, length, report);
+    sonda_room -= length;
+    if (sonda_report_length < 255) {
+        size_t keep = length;
+
+        if (keep > 255 - sonda_report_length)
+            keep = 255 - sonda_report_length;
+        memcpy(sonda_report + sonda_report_length, bytes, keep);
+        sonda_report_length += keep;
+        sonda_report[sonda_report_length] = '\0';
+    }
+}
+
+static void sonda_line(FILE *report, const char *format, ...)
+{
+    char chunk[SONDA_CHUNK_MAX];
+    va_list arguments;
+    int written;
+
+    va_start(arguments, format);
+    written = vsnprintf(chunk, sizeof(chunk), format, arguments);
+    va_end(arguments);
+    if (written <= 0)
+        return;
+    if ((size_t)written >= sizeof(chunk))
+        written = (int)sizeof(chunk) - 1;
+    sonda_emit(report, chunk, (size_t)written);
+}
+
+/* "23-11-2026 22:14:03" (hora local) a partir de um time_t. */
+static void sonda_stamp(time_t when, char *value, size_t capacity)
+{
+    struct tm *local;
+
+    if (capacity == 0)
+        return;
+    value[0] = '\0';
+    if (when == (time_t)-1)
+        return;
+    local = localtime(&when);
+    if (local == NULL)
+        return;
+    if (strftime(value, capacity, TASKBAR_CLOCK_FORMAT, local) == 0)
+        value[0] = '\0';
+}
+
+/* "ha 12s" / "ha 3m05s" / "ha 1h07m": a idade e o que faltava para saber se um
+ * estado transitivo ainda esta a caminho ou ja morreu. */
+static void sonda_age(time_t when, char *value, size_t capacity)
+{
+    time_t now = time(NULL);
+    long seconds;
+
+    if (capacity == 0)
+        return;
+    value[0] = '\0';
+    if (when == (time_t)-1 || now == (time_t)-1)
+        return;
+    seconds = (long)(now - when);
+    if (seconds < 0)
+        seconds = 0;
+    if (seconds < 60)
+        snprintf(value, capacity, "ha %lds", seconds);
+    else if (seconds < 3600)
+        snprintf(value, capacity, "ha %ldm%02lds", seconds / 60,
+            seconds % 60);
+    else
+        snprintf(value, capacity, "ha %ldh%02ldm", seconds / 3600,
+            (seconds % 3600) / 60);
+}

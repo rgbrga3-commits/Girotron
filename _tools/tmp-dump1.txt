@@ -1,0 +1,318 @@
+########## A: player_startup_sound (12040-12100)
+        return;
+    if (child != 0)
+        return;
+    {
+        int log = open(PLAYER_LOG_PATH, O_WRONLY | O_CREAT | O_APPEND, 0644);
+
+        if (log >= 0) {
+            (void)dup2(log, STDOUT_FILENO);
+            (void)dup2(log, STDERR_FILENO);
+            if (log > STDERR_FILENO)
+                close(log);
+        }
+    }
+    if (path != NULL && path[0] != '\0')
+        execl("/usr/bin/player", "player", path, (char *)NULL);
+    else
+        execl("/usr/bin/player", "player", PLAYER_LIBRARY, (char *)NULL);
+    _exit(127);
+}
+
+/*
+ * Som de abertura do GiroTron: toca /desktop/sons/girotron-startup.wav uma vez,
+ * num filho (o desktop nunca espera pelo audio). E chamado do main, depois do
+ * som_activate(): o rc.local nao pode tocar isto porque os processos que ele
+ * deixa em segundo plano morrem quando o rc termina.
+ */
+static void player_startup_sound(void)
+{
+    if (startup_sound_done)
+        return;
+    /* O desktop pode arrancar antes de o rc.local ter movido o WAV para
+     * /desktop/sons: enquanto o ficheiro nao existir, tenta-se outra vez
+     * (player_poll chama isto a cada 200 ms). */
+    if (access(PLAYER_STARTUP_SOUND, F_OK) != 0)
+        return;
+    startup_sound_done = 1;
+    if (!eolite_audio_present_cached())
+        return;
+    /*
+     * Um so player para tudo: o som de abertura e pedido ao mesmo processo que
+     * serve o botao PLAY, em vez de lancar um segundo player. Dois processos
+     * a abrir /dev/audio ao mesmo tempo nao funciona -- o driver recusa a
+     * segunda abertura ("Sub device 0 is already opened"), que era o que
+     * deixava o botao PLAY sem tocar nada.
+     */
+    player_command("once " PLAYER_STARTUP_SOUND);
+}
+
+/* Lanca o player no maximo uma vez por gesto (~2,5 s), para o par
+ * "carregar faixa" + "play" nao abrir dois processos. */
+static void player_launch_once(void)
+{
+    if (player_launch_stamp != 0 &&
+        desktop_idle_ticks - player_launch_stamp < 50)
+        return;
+    player_launch_stamp = desktop_idle_ticks ? desktop_idle_ticks : 1;
+    player_launch(NULL);
+}
+
+/* Se o player nao estiver a correr (o fifo so existe enquanto ele corre),
+ * lanca-o. O comando seguinte fica no pedido pendente e e aplicado ao arrancar. */
+########## B: chamada 12160-12195
+}
+
+/* Le o estado publicado pelo player. Devolve 1 se algo mudou. */
+static int player_poll(void)
+{
+    FILE *file;
+    char line[256];
+    char *fields[8];
+    int count = 0;
+    int changed = 0;
+    int slot;
+    char *cursor;
+
+    if (desktop_idle_ticks - player_last_poll < PLAYER_POLL_TICKS)
+        return 0;
+    player_last_poll = desktop_idle_ticks;
+    /* Som de abertura: se o WAV ainda nao estava la no arranque, e aqui (o
+     * ciclo) que ele acaba por ser lancado, sem bloquear nada. */
+    player_startup_sound();
+    for (slot = 0; slot < MAX_WINDOWS; slot++) {
+        if (windows[slot].open && windows[slot].app == APP_PLAYER) {
+            player_log_load(windows[slot].player_log,
+                sizeof(windows[slot].player_log));
+            break;
+        }
+    }
+
+    file = fopen(PLAYER_STATE_PATH, "r");
+    if (file == NULL)
+        return 0;
+    if (fgets(line, sizeof(line), file) == NULL) {
+        fclose(file);
+        return 0;
+    }
+    fclose(file);
+    {
+########## C: chamada 16740-16780
+     */
+    (void)open_input_devices();
+    /* O leitor de entrada passa para um filho; o ciclo principal le o pipe
+     * e nunca bloqueia no /dev/kbdmux. */
+    (void)start_input_reader();
+
+    /*
+     * Servicos menos criticos, ja com a entrada a responder: icones do
+     * ambiente de trabalho, contagem de uso do dock, estado do som e a
+     * saudacao sonora de abertura (num filho, uma unica vez).
+     *
+     * O audio continua a ser A PEDIDO (icone SOM, PLAY no Player ou comando
+     * do console -> som_activate()): nunca se arranca um servico de som no
+     * arranque, porque isso coincide com a tomada do disco pelo at_wini/ahci
+     * e parte as unidades do HD real.
+     */
+    desktop_icons_rescan();
+    dock_usage_load();
+    som_volume_load();
+    som_volume_apply();
+    som_status_load();
+    idle_status_publish();
+    player_startup_sound();
+
+    /*
+     * Eolita: fontes e montagem. A lista nasce aqui (RAM-disk e ambiente de
+     * trabalho, fontes MINIX, sem um unico open() a um no de dispositivo); a
+     * sonda de volumes (filho) so' arranca quando a entrada estiver publicada
+     * (eolite_boot_scan_poll, no ciclo). Ver eolite_diag_autorun: a sonda a
+     * correr cedo punha os opens de /dev em fila a' frente da publicacao de
+     * /dev/kbdmux e /dev/mousemux e deixava a interface sem teclado e sem rato.
+     */
+    {
+        /*
+         * A sonda de volumes (filho) esta' DESLIGADA neste ponto
+         * (eolite_diag_autorun = 0). O rc so' arranca /service/input e
+         * /service/pckbd depois do marcador girotron.desktop.ready, e o filho
+         * da sonda (que percorre /dev e faz open() a nos de bloco) punha esses
+         * pedidos ao devman a' frente da publicacao de /dev/kbdmux e
+         * /dev/mousemux -- era isso que deixava o GiroTron SEM teclado e SEM
+         * rato no PC real. Quem liga a sonda e' eolite_boot_scan_poll(), no
+########## D: F3 em eolite 7040-7215
+        break;
+    case INPUT_KEY_PAGE_DOWN:
+        window->eolite_selected += eolite_list_rows(window);
+        break;
+    case INPUT_KEY_HOME:
+        window->eolite_selected = 0;
+        break;
+    case INPUT_KEY_END:
+        window->eolite_selected = window->eolite_count - 1;
+        break;
+    case INPUT_KEY_ENTER:
+        eolite_enter(window, slot);
+        break;
+    case INPUT_KEY_BACKSPACE:
+        eolite_go_up(window, slot);
+        break;
+    case INPUT_KEY_F1:
+        window->eolite_needs_refresh = 1;
+        break;
+    case INPUT_KEY_F2:
+        if (item != NULL && strcmp(item->name, "..") != 0)
+            eolite_begin_name(window, 1, item->name);
+        break;
+    case INPUT_KEY_F3:
+    case INPUT_KEY_F4:
+        if (item != NULL && !eolite_item_is_directory(item)) {
+            if (eolite_read_text(window, slot, item) >= 0) {
+                snprintf(window->eolite_input,
+                    sizeof(window->eolite_input), "%s", item->name);
+                window->eolite_input_length =
+                    (int)strlen(window->eolite_input);
+                window->eolite_mode = code == INPUT_KEY_F4 ?
+                    EOLITE_MODE_EDIT : EOLITE_MODE_PREVIEW;
+            } else {
+                snprintf(window->eolite_message,
+                    sizeof(window->eolite_message), "erro ao ler %s",
+                    item->name);
+            }
+        }
+        break;
+    case INPUT_KEY_F5:
+        /* GiroTron 2026-12-13 (sec. 47): o F5 e o ponto que varre o USB. */
+        eolite_diag_scan_usb = 1;
+        /* Atualizar a listagem *e* forcar o disco a gravar o que ainda esta no
+         * cache (FLUSH CACHE); a atualizacao tambem volta a procurar unidades. */
+        eolite_flush_volume(window, slot);
+        /*
+         * Voltar a procurar unidades: um pendrive ligado depois de o Eolita
+         * abrir so aparece no Goto depois de uma nova varredura. A varredura
+         * corre no filho da sonda (o pai nao abre nem lista /dev: e IPC para o
+         * devman e pode bloquear -- regra R3), que anuncia o que encontrar.
+         */
+        eolite_diag_start();
+        window->eolite_needs_refresh = 1;
+        snprintf(window->eolite_message, sizeof(window->eolite_message),
+            "fontes/lista atualizadas; cache gravado (FLUSH CACHE)");
+        break;
+    case INPUT_KEY_F6:
+        eolite_begin_name(window, 2, "NOVA PASTA");
+        break;
+    case INPUT_KEY_F7:
+        eolite_begin_name(window, 3, "novo.txt");
+        break;
+    case INPUT_KEY_F8:
+        /* Pedido explicito de escrita num volume NTFS (o de arranque nunca). */
+        eolite_ntfs_request_write(window, slot);
+        break;
+    case INPUT_KEY_DELETE:
+        if (item != NULL && strcmp(item->name, "..") != 0) {
+            window->eolite_mode = EOLITE_MODE_CONFIRM;
+            snprintf(window->eolite_message, sizeof(window->eolite_message),
+                "apagar %s? (s/n)", item->name);
+        }
+        break;
+    case INPUT_KEY_F9:
+    case INPUT_KEY_F10:
+        if (item != NULL && strcmp(item->name, "..") != 0) {
+            window->eolite_clipboard_cut = code == INPUT_KEY_F10;
+            eolite_copy_selected(window, item);
+        }
+        break;
+    case INPUT_KEY_F11:
+        /* Sem nada marcado no Eolita, F11 escreve o clipboard do console (o
+         * relatorio da sonda) na pasta atual. */
+        if (window->eolite_clipboard[0] == '\0')
+            eolite_paste_clipboard_text(window, slot);
+        else
+            eolite_paste_run(window, slot);
+        break;
+    case INPUT_KEY_F12:
+        /* Copia o texto do ficheiro marcado para o clipboard do sistema. */
+        eolite_copy_text_clipboard(window, slot);
+        break;
+    default:
+        if (ch == 'c' && item != NULL && strcmp(item->name, "..") != 0) {
+            window->eolite_clipboard_cut = 0;
+            eolite_copy_selected(window, item);
+        } else if (ch == 'x' && item != NULL &&
+            strcmp(item->name, "..") != 0) {
+            window->eolite_clipboard_cut = 1;
+            eolite_copy_selected(window, item);
+        } else if (ch == 'v') {
+            if (window->eolite_clipboard[0] == '\0')
+                eolite_paste_clipboard_text(window, slot);
+            else
+                eolite_paste_run(window, slot);
+        } else if (ch == 'n') {
+            eolite_begin_name(window, 3, "novo.txt");
+        } else if (ch == 'k') {
+            eolite_begin_name(window, 2, "NOVA PASTA");
+        } else if (ch == 'g' || ch == 'o') {
+            eolite_begin_name(window, 4, "");
+        }
+        break;
+    }
+    eolite_keep_selection_visible(window);
+}
+
+static void eolite_key(struct app_window *window, int slot,
+    const struct input_event *event)
+{
+    int code = event->code;
+    char ch = key_to_char((uint16_t)code);
+
+    dirty = 1;
+    if (window->eolite_mode == EOLITE_MODE_NAME) {
+        if (code == INPUT_KEY_ENTER) {
+            eolite_apply_name(window, slot);
+            return;
+        }
+        if (code == INPUT_KEY_BACKSPACE) {
+            if (window->eolite_input_length > 0) {
+                window->eolite_input_length--;
+                window->eolite_input[window->eolite_input_length] = '\0';
+            }
+            return;
+        }
+        if (ch != '\0' && window->eolite_input_length < EOLITE_NAME_MAX - 1) {
+            window->eolite_input[window->eolite_input_length++] = ch;
+            window->eolite_input[window->eolite_input_length] = '\0';
+        }
+        return;
+    }
+    if (window->eolite_mode == EOLITE_MODE_CONFIRM) {
+        if (ch == 's' || ch == 'y' || code == INPUT_KEY_ENTER)
+            eolite_delete_selected(window, slot);
+        else
+            window->eolite_mode = EOLITE_MODE_LIST;
+        return;
+    }
+    if (window->eolite_mode == EOLITE_MODE_EDIT) {
+        eolite_edit_key(window, slot, code, ch);
+        return;
+    }
+    if (window->eolite_mode == EOLITE_MODE_PREVIEW) {
+        if (code == INPUT_KEY_F4)
+            window->eolite_mode = EOLITE_MODE_EDIT;
+        else if (code == INPUT_KEY_F3 || code == INPUT_KEY_BACKSPACE)
+            window->eolite_mode = EOLITE_MODE_LIST;
+        return;
+    }
+    /*
+     * TAB troca o foco entre a lista de ficheiros e o contentor das unidades
+     * montadas (painel "Goto"). Com o foco nas unidades, as setas percorrem-nas
+     * e ENTER monta a escolhida (ver eolite_list_key).
+     */
+    if (code == INPUT_KEY_TAB) {
+        window->eolite_focus = window->eolite_focus == EOLITE_FOCUS_SOURCES ?
+            EOLITE_FOCUS_LIST : EOLITE_FOCUS_SOURCES;
+        snprintf(window->eolite_message, sizeof(window->eolite_message),
+            window->eolite_focus == EOLITE_FOCUS_SOURCES ?
+                "foco nas unidades (setas escolhem, ENTER monta, TAB volta)" :
+                "foco na lista de ficheiros (setas percorrem, ENTER abre)");
+        return;
+    }
+    eolite_list_key(window, slot, code, ch);

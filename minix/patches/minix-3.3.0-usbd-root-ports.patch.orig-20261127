@@ -1,0 +1,202 @@
+diff --git a/minix/drivers/usb/usbd/include/usbd/hcd_interface.h b/minix/drivers/usb/usbd/include/usbd/hcd_interface.h
+--- a/minix/drivers/usb/usbd/include/usbd/hcd_interface.h
++++ b/minix/drivers/usb/usbd/include/usbd/hcd_interface.h
+@@ -30,4 +30,7 @@
+ /*===========================================================================*
+  *    HCD driver structure to be filled                                      *
+  *===========================================================================*/
++/* USB hub descriptors use an 8-bit port count. */
++#define HCD_MAX_ROOT_PORTS 255u
++
+ struct hcd_driver_state {
+@@ -49,9 +52,8 @@ struct hcd_driver_state {
+ 	/* Controller's private data (like mapped registers) */
+ 	void *		private_data;
+ 
+-	/* TODO: Only one port for each driver */
+-	/* Represents device attached to USB port handled by this driver */
+-	hcd_device_state * port_device;
++	/* Root-port devices, indexed from zero by the HCD. */
++	hcd_device_state * port_device[HCD_MAX_ROOT_PORTS];
+ 
+ 	/* Array to hold information of unused device addresses */
+ 	hcd_addr_state dev_addr[HCD_TOTAL_ADDR];
+@@ -65,7 +67,7 @@
+ void hcd_handle_event(hcd_device_state *, hcd_event, hcd_reg1);
+ 
+ /* This resolves port's device structure for given driver and event */
+-void hcd_update_port(hcd_driver_state *, hcd_event);
++void hcd_update_port(hcd_driver_state *, hcd_reg1, hcd_event);
+ 
+ 
+ #endif /* !_HCD_INTERFACE_H_ */
+diff --git a/minix/drivers/usb/usbd/hcd/hcd.c b/minix/drivers/usb/usbd/hcd/hcd.c
+--- a/minix/drivers/usb/usbd/hcd/hcd.c
++++ b/minix/drivers/usb/usbd/hcd/hcd.c
+@@ -206,35 +206,37 @@
+  *    hcd_update_port                                                        *
+  *===========================================================================*/
+ void
+-hcd_update_port(hcd_driver_state * driver, hcd_event event)
++hcd_update_port(hcd_driver_state * driver, hcd_reg1 port, hcd_event event)
+ {
+ 	DEBUG_DUMP;
+ 
++	USB_ASSERT(port < HCD_MAX_ROOT_PORTS, "Invalid root port");
++
+ 	switch (event) {
+ 		case HCD_EVENT_CONNECTED:
+ 			/* Check if already assigned */
+-			USB_ASSERT(NULL == driver->port_device,
++			USB_ASSERT(NULL == driver->port_device[port],
+ 				"Device was already connected before "
+ 				"receiving 'connection' event");
+ 
+ 			/* Assign new blank device */
+-			driver->port_device = hcd_new_device();
++			driver->port_device[port] = hcd_new_device();
+ 
+ 			/* Associate this device with driver */
+-			driver->port_device->driver = driver;
++			driver->port_device[port]->driver = driver;
+ 			break;
+ 
+ 		case HCD_EVENT_DISCONNECTED:
+ 			/* Check if already released */
+-			USB_ASSERT(NULL != driver->port_device,
++			USB_ASSERT(NULL != driver->port_device[port],
+ 				"Device was already disconnected before "
+ 				"receiving 'disconnection' event");
+ 
+ 			/* Release device */
+-			hcd_delete_device(driver->port_device);
++			hcd_delete_device(driver->port_device[port]);
+ 
+ 			/* Clear port device pointer */
+-			driver->port_device = NULL;
++			driver->port_device[port] = NULL;
+ 			break;
+ 
+ 		default:
+diff --git a/minix/drivers/usb/usbd/include/usbd/hcd_common.h b/minix/drivers/usb/usbd/include/usbd/hcd_common.h
+--- a/minix/drivers/usb/usbd/include/usbd/hcd_common.h
++++ b/minix/drivers/usb/usbd/include/usbd/hcd_common.h
+@@ -313,11 +313,16 @@
+ /* Generic method for disabling interrupts */
+ void hcd_os_interrupt_disable(int);
+ 
+ /* Returns pointer to memory mapped for given arguments */
+ void * hcd_os_regs_init(hcd_addr, unsigned long);
+ 
+ /* Unregisters mapped memory */
+ int hcd_os_regs_deinit(hcd_addr, unsigned long);
++/* Allocates a page-aligned, physically contiguous DMA region. */
++void * hcd_os_dma_alloc(unsigned long, hcd_addr *);
++
++/* Releases a DMA region allocated by hcd_os_dma_alloc. */
++int hcd_os_dma_free(void *, unsigned long);
+ 
+ /* Configure clocking */
+ int hcd_os_clkconf(unsigned long, unsigned long, unsigned long);
+diff --git a/minix/drivers/usb/usbd/hcd/hcd_common.c b/minix/drivers/usb/usbd/hcd/hcd_common.c
+--- a/minix/drivers/usb/usbd/hcd/hcd_common.c
++++ b/minix/drivers/usb/usbd/hcd/hcd_common.c
+@@ -147,3 +147,49 @@
++/*===========================================================================*
++ *    hcd_os_dma_alloc                                                       *
++ *===========================================================================*/
++void *
++hcd_os_dma_alloc(unsigned long len, hcd_addr * phys_addr)
++{
++	phys_bytes address;
++	void * memory;
++
++	if (0 == len) {
++		USB_MSG("Cannot allocate a zero-length DMA region");
++		return NULL;
++	}
++
++	memory = alloc_contig(len, AC_ALIGN4K,
++		(NULL == phys_addr) ? NULL : &address);
++	if (NULL == memory) {
++		USB_MSG("Allocating a contiguous DMA region failed");
++		return NULL;
++	}
++
++	if (NULL != phys_addr)
++		*phys_addr = (hcd_addr)address;
++
++	return memory;
++}
++
++/*===========================================================================*
++ *    hcd_os_dma_free                                                        *
++ *===========================================================================*/
++int
++hcd_os_dma_free(void * memory, unsigned long len)
++{
++	if (NULL == memory || 0 == len) {
++		USB_MSG("Invalid DMA region supplied for release");
++		return EXIT_FAILURE;
++	}
++
++	if (0 != free_contig(memory, len)) {
++		USB_MSG("Releasing a DMA region failed");
++		return EXIT_FAILURE;
++	}
++
++	return EXIT_SUCCESS;
++}
++
+ /*===========================================================================*
+  *    hcd_os_clkconf                                                         *
+  *===========================================================================*/
+diff --git a/minix/drivers/usb/usbd/hcd/musb/musb_am335x.c b/minix/drivers/usb/usbd/hcd/musb/musb_am335x.c
+--- a/minix/drivers/usb/usbd/hcd/musb/musb_am335x.c
++++ b/minix/drivers/usb/usbd/hcd/musb/musb_am335x.c
+@@ -348,5 +348,5 @@
+ 		ctrl->driver.read_data = musb_read_data;
+ 		ctrl->driver.check_error = musb_check_error;
+-		ctrl->driver.port_device = NULL;
++		ctrl->driver.port_device[0] = NULL;
+ 	}
+ #endif
+@@ -389,6 +389,6 @@
+ 		ctrl->driver.read_data = musb_read_data;
+ 		ctrl->driver.check_error = musb_check_error;
+-		ctrl->driver.port_device = NULL;
++		ctrl->driver.port_device[0] = NULL;
+ 	}
+ 
+ 	return musb_am335x_internal_init();
+@@ -565,25 +565,25 @@
+ 	if (irqstat1 & AM335X_VAL_USBXIRQENABLEXXX1_CONNECTED) {
+ 		USB_DBG("Device connected");
+ 		CLEAR_IRQ1(AM335X_VAL_USBXIRQENABLEXXX1_CONNECTED);
+-		hcd_update_port(driver, HCD_EVENT_CONNECTED);
+-		hcd_handle_event(driver->port_device, HCD_EVENT_CONNECTED,
++		hcd_update_port(driver, 0, HCD_EVENT_CONNECTED);
++		hcd_handle_event(driver->port_device[0], HCD_EVENT_CONNECTED,
+ 				HCD_UNUSED_VAL);
+ 		return;
+ 	}
+ 
+ 	if (irqstat1 & AM335X_VAL_USBXIRQENABLEXXX1_DISCONNECTED) {
+ 		USB_DBG("Device disconnected");
+ 		CLEAR_IRQ1(AM335X_VAL_USBXIRQENABLEXXX1_DISCONNECTED);
+-		hcd_handle_event(driver->port_device, HCD_EVENT_DISCONNECTED,
++		hcd_handle_event(driver->port_device[0], HCD_EVENT_DISCONNECTED,
+ 				HCD_UNUSED_VAL);
+-		hcd_update_port(driver, HCD_EVENT_DISCONNECTED);
++		hcd_update_port(driver, 0, HCD_EVENT_DISCONNECTED);
+ 		return;
+ 	}
+ 
+ 	if (0 != irqstat0) {
+ 		USB_DBG("EP interrupt");
+ 		CLEAR_IRQ0(irqstat0);
+-		hcd_handle_event(driver->port_device, HCD_EVENT_ENDPOINT,
++		hcd_handle_event(driver->port_device[0], HCD_EVENT_ENDPOINT,
+ 				musb_am335x_irqstat0_to_ep(irqstat0));
+ 		return;
+ 	}

@@ -1,0 +1,17 @@
+diff --git a/minix/include/minix/Makefile b/minix/include/minix/Makefile
+--- a/minix/include/minix/Makefile
++++ b/minix/include/minix/Makefile
+@@ -26,3 +26,4 @@
+ INCS+=	girotron_hdc.h girotron_ipc.h
++INCS+=	girotron_hdc_raw.h girotron_hdc_region.h
+ 
+ .include <bsd.kinc.mk>
+diff --git a/distrib/sets/lists/minix/mi b/distrib/sets/lists/minix/mi
+--- a/distrib/sets/lists/minix/mi
++++ b/distrib/sets/lists/minix/mi
+@@ -1352,3 +1352,5 @@
+ ./usr/include/minix/girotron_hdc.h	minix-sys
+ ./usr/include/minix/girotron_ipc.h	minix-sys
++./usr/include/minix/girotron_hdc_raw.h	minix-sys
++./usr/include/minix/girotron_hdc_region.h	minix-sys
+ ./usr/include/minix/gpio.h		minix-sys

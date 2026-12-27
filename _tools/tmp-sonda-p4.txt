@@ -1,0 +1,132 @@
+
+/* Marcadores/pid do arranque: stat() e, quando e' texto pequeno, o valor. */
+static void sonda_markers_dump(FILE *report)
+{
+    size_t i;
+
+    sonda_line(report, "\n== MARCADORES E PID DO ARRANQUE (so' stat) ==\n");
+    for (i = 0; i < sizeof(sonda_markers) / sizeof(sonda_markers[0]); i++) {
+        const char *path = sonda_markers[i];
+        struct stat info;
+        char age[32];
+        char value[64];
+
+        if (stat(path, &info) != 0) {
+            sonda_line(report, "  %-36s ausente (errno %d)\n", path,
+                errno != 0 ? errno : ENOENT);
+            continue;
+        }
+        sonda_age(info.st_mtime, age, sizeof(age));
+        if (S_ISFIFO(info.st_mode)) {
+            sonda_line(report, "  %-36s FIFO -- nao e' aberto (open bloquearia)"
+                "  %s\n", path, age);
+        } else if (S_ISDIR(info.st_mode)) {
+            sonda_line(report, "  %-36s diretorio  %s\n", path, age);
+        } else if (info.st_size == 0) {
+            sonda_line(report, "  %-36s marcador presente (0 bytes)  %s\n", path,
+                age);
+        } else {
+            value[0] = '\0';
+            sonda_read_small(path, value, sizeof(value));
+            sonda_line(report, "  %-36s %llu bytes '%s'  %s\n", path,
+                (unsigned long long)info.st_size, value, age);
+        }
+    }
+}
+
+/*
+ * Copia o FIM de um registo. Tectos: `log->max_bytes` por ficheiro e o que
+ * sobra do relatorio (sonda_room); quando o relatorio enche, os registos
+ * seguintes dizem-se por ler em vez de serem truncados a meio.
+ */
+static void sonda_log_dump(FILE *report, const sonda_log_t *log)
+{
+    struct stat info;
+    char buffer[SONDA_CHUNK_MAX];
+    char age[32];
+    char stamp[32];
+    off_t start = 0;
+    off_t cap;
+    ssize_t bytes;
+    int last = '\n';
+    int fd;
+
+    if (stat(log->path, &info) != 0) {
+        sonda_line(report, "\n== %s ==\n  %s ausente (errno %d)\n", log->note,
+            log->path, errno != 0 ? errno : ENOENT);
+        return;
+    }
+    sonda_age(info.st_mtime, age, sizeof(age));
+    sonda_stamp(info.st_mtime, stamp, sizeof(stamp));
+    if (!S_ISREG(info.st_mode)) {
+        sonda_line(report, "\n== %s ==\n  %s nao e' ficheiro regular (modo %o): "
+            "nao e' lido\n", log->note, log->path, (unsigned)info.st_mode);
+        return;
+    }
+    if (info.st_size == 0) {
+        sonda_line(report, "\n== %s ==\n  %s existe mas esta VAZIO (%s; %s)\n",
+            log->note, log->path, age, stamp);
+        return;
+    }
+    if (sonda_room < 320) {
+        sonda_line(report, "\n== %s ==\n  (relatorio cheio: %s ficou por ler)\n",
+            log->note, log->path);
+        return;
+    }
+    cap = (off_t)log->max_bytes;
+    if (cap > (off_t)sonda_room - 192)
+        cap = (off_t)sonda_room - 192;
+    if (cap < 64)
+        cap = 64;
+    if (info.st_size > cap) {
+        start = info.st_size - cap;
+        sonda_line(report, "\n== %s ==\n  %s (%llu bytes; ultimos %lld; %s; %s)\n",
+            log->note, log->path, (unsigned long long)info.st_size,
+            (long long)cap, age, stamp);
+    } else {
+        sonda_line(report, "\n== %s ==\n  %s (%llu bytes; %s; %s)\n", log->note,
+            log->path, (unsigned long long)info.st_size, age, stamp);
+    }
+    fd = open(log->path, O_RDONLY | O_NONBLOCK);
+    if (fd < 0) {
+        sonda_line(report, "  open falhou (errno %d: %s)\n",
+            errno != 0 ? errno : EIO,
+            strerror(errno != 0 ? errno : EIO));
+        return;
+    }
+    if (start > 0 && lseek(fd, start, SEEK_SET) < 0) {
+        int error = errno != 0 ? errno : EIO;
+
+        close(fd);
+        sonda_line(report, "  seek falhou (errno %d: %s)\n", error,
+            strerror(error));
+        return;
+    }
+    for (;;) {
+        ssize_t index;
+
+        bytes = read(fd, buffer, sizeof(buffer));
+        if (bytes < 0 && errno == EINTR)
+            continue;
+        if (bytes <= 0)
+            break;
+        for (index = 0; index < bytes; index++) {
+            unsigned char ch = (unsigned char)buffer[index];
+
+            if (ch != '\n' && ch != '\t') {
+                if (ch == '\r')
+                    ch = ' ';
+                else if (ch < 32 || ch > 126)
+                    ch = '.';
+                buffer[index] = (char)ch;
+            }
+            last = ch;
+        }
+        sonda_emit(report, buffer, (size_t)bytes);
+        if (sonda_room < 64)
+            break;
+    }
+    close(fd);
+    if (last != '\n')
+        sonda_line(report, "\n");
+}

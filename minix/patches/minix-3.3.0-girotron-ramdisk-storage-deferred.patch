@@ -1,0 +1,89 @@
+diff --git a/minix/drivers/storage/ramdisk/rc b/minix/drivers/storage/ramdisk/rc
+--- a/minix/drivers/storage/ramdisk/rc
++++ b/minix/drivers/storage/ramdisk/rc
+@@ -9,45 +9,52 @@
+ ACPI=/service/acpi
+ 
+ if [ X`/bin/sysenv arch` = Xi386 ]
+-then	if [ -e $ACPI -a -n "`sysenv acpi`" ]
++then
++	/bin/service -c up /service/input -dev /dev/kbdmux
++	/bin/service -c up /service/pckbd
++
++	if [ -e $ACPI -a -n "`sysenv acpi`" ]
+ 	then
+ 		/bin/service -c up $ACPI
+ 	fi
+-	/bin/service -c up /service/pci
+ 
+-	if [ X`/bin/sysenv usbroot` = Xyes ]
+-	then	/bin/service -c up /service/usbd || {
+-			echo "USB root requested, but the USB host service failed to start"
+-			exit 1
+-		}
+-	fi
++	if [ X`/bin/sysenv rootdevname` != Ximgrd ]
++	then
++		/bin/service -c up /service/pci
+ 
+-	/bin/service -c up /service/input -dev /dev/kbdmux
+-	/bin/service -c up /service/pckbd
++		if [ X`/bin/sysenv usbroot` = Xyes ]
++		then	/bin/service -c up /service/usbd || {
++				echo "USB root requested, but the USB host service failed to start"
++				exit 1
++			}
++		fi
+ 
+-	# Start procfs so we can access /proc/pci
+-	mount -t procfs none /proc >/dev/null
++		# Start procfs so we can access /proc/pci
++		mount -t procfs none /proc >/dev/null
+ 
+-	# Do we want to use the virtio block device?
+-	# If not specified, default to yes if the device is found.
+-	if /bin/sysenv virtio_blk >/dev/null
+-	then	virtio_blk="`/bin/sysenv virtio_blk`"
+-        elif	grep '^[^ ]* [^ ]* 1AF4:1001 ' /proc/pci >/dev/null
+-	then	echo "virtio_blk not set, defaulting to using found virtio device."
+-		virtio_blk=yes
+-        fi
++		# Do we want to use the virtio block device?
++		# If not specified, default to yes if the device is found.
++		if /bin/sysenv virtio_blk >/dev/null
++		then	virtio_blk="`/bin/sysenv virtio_blk`"
++		elif	grep '^[^ ]* [^ ]* 1AF4:1001 ' /proc/pci >/dev/null
++		then	echo "virtio_blk not set, defaulting to using found virtio device."
++			virtio_blk=yes
++		fi
+ 
+-	/bin/service -cn up /service/floppy -dev /dev/fd0
+-	if [ X`/bin/sysenv ahci` = Xyes ]
+-	then
+-		# this is here temporarily, for testing purposes
+-		/bin/service -c up /service/ahci -dev /dev/c0d0 -label ahci_0 -args instance=0
+-	elif [ X"$virtio_blk" = Xyes ]
+-	then
+-		/bin/service -c up /service/virtio_blk -dev /dev/c0d0 -label virtio_blk_0 -args instance=0
+-	else
+-		/bin/service -c up /service/at_wini -dev /dev/c0d0 -label at_wini_0
+-		/bin/service -cr up /service/at_wini -dev /dev/c1d0 -label at_wini_1 -args instance=1 2>/dev/null || :
+-	fi
+-	/bin/umount /proc >/dev/null
++		/bin/service -cn up /service/floppy -dev /dev/fd0
++		if [ X`/bin/sysenv ahci` = Xyes ]
++		then
++			# this is here temporarily, for testing purposes
++			/bin/service -c up /service/ahci -dev /dev/c0d0 -label ahci_0 -args instance=0
++		elif [ X"$virtio_blk" = Xyes ]
++		then
++			/bin/service -c up /service/virtio_blk -dev /dev/c0d0 -label virtio_blk_0 -args instance=0
++		else
++			/bin/service -c up /service/at_wini -dev /dev/c0d0 -label at_wini_0
++			/bin/service -cr up /service/at_wini -dev /dev/c1d0 -label at_wini_1 -args instance=1 2>/dev/null || :
++		fi
++		/bin/umount /proc >/dev/null
++	else
++		echo "GiroTron RAM root: deferring PCI and storage startup"
++	fi
+ fi

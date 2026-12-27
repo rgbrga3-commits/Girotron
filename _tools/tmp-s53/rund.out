@@ -1,0 +1,4 @@
+qemu pid 6380 monitor tcp:5629
+serial: 16671 bytes
+True
+qemu parado

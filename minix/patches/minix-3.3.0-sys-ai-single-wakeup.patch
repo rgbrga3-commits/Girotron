@@ -1,0 +1,58 @@
+--- a/minix/kernel/smp.c
++++ b/minix/kernel/smp.c
+@@ -23,0 +24 @@
++#define SCHED_IPI_RESCHEDULE	8
+@@ -109,7 +109,12 @@
+ 	}
+ 	BKL_LOCK();
+ }
+ 
++void smp_schedule_reschedule_sync(struct proc *p)
++{
++	smp_schedule_sync(p, SCHED_IPI_RESCHEDULE);
++}
++
+ void smp_schedule_stop_proc(struct proc * p)
+ {
+ 	if (proc_is_runnable(p))
+--- a/minix/kernel/smp.h
++++ b/minix/kernel/smp.h
+@@ -60,5 +60,6 @@
+ void smp_ipi_sched_handler(void);
+ 
+ void smp_schedule(unsigned cpu);
++void smp_schedule_reschedule_sync(struct proc *p);
+ /* stop a processes on a different cpu */
+ void smp_schedule_stop_proc(struct proc * p);
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -253,22 +253,27 @@
+ 		{
+ 			int target_cpu = p->p_cpu;
+ 			int was_preempted = proc_is_preempted(p);
++			int requeue_at_head;
++			int target_was_idle;
+ 			if (proc_used_fpu(p) &&
+ 					get_cpulocal_var(fpu_owner) == p) {
+ 				disable_fpu_exception();
+ 				save_local_fpu(p, FALSE /*retain*/);
+ 				release_fpu(p);
+ 			}
+ 			if (was_preempted)
+ 				p->p_rts_flags &= ~RTS_PREEMPTED;
+ 			p->p_cpu = target_cpu;
++			target_was_idle = get_cpu_var(target_cpu, cpu_is_idle);
++			requeue_at_head = was_preempted && p->p_cpu_time_left;
+ 			if (proc_is_runnable(p)) {
+-				if (was_preempted && p->p_cpu_time_left)
++				if (requeue_at_head)
+ 					enqueue_head(p);
+ 				else
+ 					enqueue(p);
++				if (!target_was_idle || requeue_at_head)
++					smp_schedule_reschedule_sync(p);
+ 			}
+-			smp_schedule(target_cpu);
+ 		}
+ 		goto not_runnable_pick_new;
+ 	}

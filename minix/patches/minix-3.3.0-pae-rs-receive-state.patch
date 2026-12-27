@@ -1,0 +1,15 @@
+diff --git a/minix/kernel/proc.c b/minix/kernel/proc.c
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -1023,6 +1023,11 @@
+ 	okendpt(src_e, &src_p);
+ 	if (RTS_ISSET(proc_addr(src_p), RTS_NO_ENDPOINT))
+ 	{
++		if (_ENDPOINT_P(src_e) == RS_PROC_NR) {
++			struct proc *rs_slot = proc_addr(RS_PROC_NR);
++			pae_rs_endpoint_debugcon_puts("PAE mini_receive RTS_NO_ENDPOINT: ");
++			pae_rs_endpoint_debugcon(src_e, caller_ptr, rs_slot);
++		}
+ 		return EDEADSRCDST;
+ 	}
+   }

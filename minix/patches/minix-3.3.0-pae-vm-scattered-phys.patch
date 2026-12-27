@@ -1,0 +1,85 @@
+diff --git a/minix/servers/vm/pt.h b/minix/servers/vm/pt.h
+--- a/minix/servers/vm/pt.h
++++ b/minix/servers/vm/pt.h
+@@ -18,1 +18,4 @@
+ 	phys_bytes pt_dir_phys;	/* Physical address of the PDPT page. */
++#if defined(__i386__)
++	phys_bytes pt_dir_pages[I386_PAE_PDPT_ENTRIES + 1];
++#endif
+diff --git a/minix/servers/vm/pagetable.c b/minix/servers/vm/pagetable.c
+--- a/minix/servers/vm/pagetable.c
++++ b/minix/servers/vm/pagetable.c
+@@ -164,1 +164,6 @@
+-	MYASSERT(usedpages_add(pt->pt_dir_phys, ARCH_PAGEDIR_SIZE) == OK);
++#if defined(__i386__)
++	for(slot = 0; slot <= I386_PAE_PDPT_ENTRIES; slot++)
++		MYASSERT(usedpages_add(pt->pt_dir_pages[slot], VM_PAGE_SIZE) == OK);
++#else
++	MYASSERT(usedpages_add(pt->pt_dir_phys, ARCH_PAGEDIR_SIZE) == OK);
++#endif
+@@ -732,13 +732,17 @@
+-	physaddr = pt->pt_dir_phys + VM_PAGE_SIZE;
+-	if((r=pt_writemap(dst_vmp, &dst_vmp->vm_pt, viraddr, physaddr,
+-		I386_PAE_PDPT_ENTRIES*VM_PAGE_SIZE,
+-		ARCH_VM_PTE_PRESENT | ARCH_VM_PTE_USER | ARCH_VM_PTE_RW,
+-#elif defined(__arm__)
+-	physaddr = pt->pt_dir_phys;
+-	if((r=pt_writemap(dst_vmp, &dst_vmp->vm_pt, viraddr, physaddr, ARCH_PAGEDIR_SIZE,
+-		ARCH_VM_PTE_PRESENT | ARCH_VM_PTE_USER |
+-		ARM_VM_PTE_CACHED ,
+-#endif
+-		WMF_OVERWRITE)) != OK) {
+-		return r;
+-	}
++	for(pde = 0; pde < I386_PAE_PDPT_ENTRIES; pde++) {
++		physaddr = pt->pt_dir_pages[pde + 1];
++		if((r=pt_writemap(dst_vmp, &dst_vmp->vm_pt,
++			viraddr + pde*VM_PAGE_SIZE, physaddr, VM_PAGE_SIZE,
++			ARCH_VM_PTE_PRESENT | ARCH_VM_PTE_USER |
++			ARCH_VM_PTE_RW, WMF_OVERWRITE)) != OK) {
++			return r;
++		}
++	}
++#elif defined(__arm__)
++	physaddr = pt->pt_dir_phys;
++	if((r=pt_writemap(dst_vmp, &dst_vmp->vm_pt, viraddr, physaddr, ARCH_PAGEDIR_SIZE,
++		ARCH_VM_PTE_PRESENT | ARCH_VM_PTE_USER |
++		ARM_VM_PTE_CACHED, WMF_OVERWRITE)) != OK) {
++		return r;
++	}
++#endif
+@@ -1046,10 +1046,19 @@
+ 	assert(!(pt->pt_dir_phys % VM_PAGE_SIZE));
+-	assert(pt->pt_dir_phys <= UINT32_MAX);
+-	{
+-		u64_t *pdpt = (u64_t *)((char *)pt->pt_dir - VM_PAGE_SIZE);
+-
+-		memset(pdpt, 0, VM_PAGE_SIZE);
+-		for(i = 0; i < I386_PAE_PDPT_ENTRIES; i++)
+-			pdpt[i] = (pt->pt_dir_phys + VM_PAGE_SIZE +
+-				i * VM_PAGE_SIZE) | I386_VM_PRESENT;
+-	}
++	pagedir_mem = (char *)pt->pt_dir - VM_PAGE_SIZE;
++	for(i = 0; i <= I386_PAE_PDPT_ENTRIES; i++) {
++		r = sys_umap(SELF, VM_D,
++			(vir_bytes)pagedir_mem + i*VM_PAGE_SIZE,
++			VM_PAGE_SIZE, &pt->pt_dir_pages[i]);
++		if(r != OK)
++			panic("pt_new: PAE page umap failed: %d", r);
++		assert(!(pt->pt_dir_pages[i] % VM_PAGE_SIZE));
++	}
++	pt->pt_dir_phys = pt->pt_dir_pages[0];
++	assert(pt->pt_dir_phys <= UINT32_MAX);
++	{
++		u64_t *pdpt = (u64_t *)pagedir_mem;
++
++		memset(pdpt, 0, VM_PAGE_SIZE);
++		for(i = 0; i < I386_PAE_PDPT_ENTRIES; i++)
++			pdpt[i] = pt->pt_dir_pages[i + 1] | I386_VM_PRESENT;
++	}
+@@ -1167,2 +1167,0 @@
+-			else if(ph != base + page*VM_PAGE_SIZE)
+-				panic("pt_init: spare PAE block is not contiguous");
+@@ -1436,1 +1436,1 @@
+-			(phys+i*VM_PAGE_SIZE)
++			pt->pt_dir_pages[i]

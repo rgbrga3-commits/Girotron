@@ -1,0 +1,4 @@
+qemu pid 8368 monitor tcp:5631
+serial: 14573 bytes
+True
+qemu parado

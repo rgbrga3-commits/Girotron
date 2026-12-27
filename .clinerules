@@ -1,0 +1,621 @@
+# REGRA MASTER (obrigatória, antes de tudo)
+
+**LER o `.clinerules` INTEIRO antes de qualquer modificação no código.**
+Nenhuma edição, build ou montagem de imagem começa sem rever o `.clinerules` e o
+`INVENTARIO-SMP-NONPAE-LLAMA2-MENU7.md`. Em especial:
+- `rc.local` = o da `girotron-15b-eolita-noscan.img` **com as duas alterações
+  autorizadas em 2026-12-20** (hdaudio fora do boot e sem `girotron_net_auto`):
+  **108945 B, sha `59a01fedc684f697…`** (antes: 109963 B, `10bf8f898e462fd3…`); ver §8.23;
+- USB/PS2: `girotron_usb_controller=ohci` **sem** `girotron_usb_legacy` em todas as opções;
+- **som só depois de montar as partições** (nunca no boot);
+- **rede só a pedido** (o `/etc/girotron-netinit` recusa qualquer ativação sem
+  `GIROTRON_NET_REQUEST=1`; `inet`/`rede` no console, botão INET ou o modal).
+# Regras do projeto GiroTron (workspace)
+
+## Emulacao QEMU (sempre VIsivel, alvo HP EliteDesk 705 G1)
+- SEMPRE emular o QEMU de forma VIsivel (janela SDL, `--display sdl`) e como o
+  computador real: titulo/name `"Computador: HP EliteDesk 705 G1, BIOS de 2014 e
+  Radeon R7"` (perfil q35/ICH9, `Opteron_G5`, `ati-vga`, 4 vCPU, 1 GiB). QEMU nao
+  emula o BIOS HP de 2014, o FCH AMD nem a Radeon R7: registar isso no resultado.
+- Apos ativar o VBE, se a tela permanecer escura por 1 minuto, ABORTAR e dar o
+  teste como FALHA.
+- Se a interface aparecer mas o relogio da barra de tarefas estiver parado por
+  mais de 2 segundos, o teste tambem deve ser dado como FALHA (erro interno /
+  desktop travado).
+- So aprovar quando a interface GiroTron estiver funcional, com pelo menos
+  acoes visiveis de teclado (a tecla produz mudanca visivel na interface).
+
+## Montagem da imagem (linhagem v69)
+- NUNCA montar imagem com o logotipo/banner do kernel: remover as linhas
+  "MINIX 3.3.0 ... Copyright ..." e "MINIX is open source software ..." de
+  `minix/kernel/main.c` (`announce()`). O kernel imprime so um marcador curto
+  (`PAE K: announce (sem logo)`). Esta regra vale para linha de comando,
+  `announce()` e qualquer modulo de arranque.
+- Manter a linhagem v69: so o `MOD06_MEMORY` muda; `BOOT` e `KERNEL` sao os da
+  base v69 e o `BOOT.CFG` e preservado salvo instrucao explicita.
+- Diagnosticar o kernel pelo serial com `cttyline=1` nos argumentos de boot
+  (`printf` do kernel sai pela COM1) e sondas `PAE K:` em `main.c`.
+
+## ALCANCE DAS ALTERACOES (regra dura, 2026-12-10)
+- **NUNCA tocar em areas de codigo nao relacionadas com o pedido do ultimo
+  prompt.** Se o pedido e o Eolita, nao se mexe no teclado, no rato, no input,
+  no `handle_key` do desktop, no desenho global nem nos servicos de arranque
+  sem necessidade demonstrada e aprovada.
+- Antes de editar, escrever a lista de funcoes/ficheiros que o pedido justifica
+  e **nao sair dessa lista**. Tudo o que ficar de fora volta a ser decidido com
+  o utilizador (`ask_followup_question`), nunca por iniciativa propria.
+- Os caminhos partilhados por todos os programas sao **zonas sensiveis**:
+  `handle_key`/`handle_mouse`, `input`/`pckbd`/`usb_hid`,
+  `open_input_devices`/`start_input_reader`, o ciclo principal (`select`), os
+  `draw_*` do fundo e da barra, `/usr/etc/rc.local` e a lista de servicos.
+  Mexer ai obriga a dizer explicitamente por que e a testar teclado **e** rato
+  antes de entregar.
+- I/O potencialmente bloqueante (abrir/`opendir` de dispositivos, `stat` de nos
+  de disco, `service up/down`) **nunca** entra no caminho de desenho nem no
+  tratamento de eventos: se for preciso, vai para um filho ou para uma sonda
+  com tempo limite. O GiroTron ja perdeu teclado/rato assim (2026-12-10).
+- Ao corrigir um bug, reverter primeiro o que se mudou fora do pedido e so
+  depois acrescentar o que o pedido exige. Registar a reversao em
+  `USB-ERROS-E-RESOLUCOES.md`.
+
+## Compilacao de drivers/servicos (regra dura, 2026-12-10)
+O kernel desta linha foi construido a partir de `/root/minix-nonpae-fix-ps2`
+(**non-PAE**, `phys_bytes` de 4 bytes), mas o `destdir` usado pelo `--sysroot`
+tem os headers de PAE (`phys_bytes` de 8 bytes). Consequencias praticas:
+- Compilar com os headers da **arvore do kernel**
+  (`CPPFLAGS+= -I/root/minix-nonpae-fix-ps2/minix/include`) e usar o wrapper
+  `_tools/tmp-nbmake-i386-nonpae.sh`; sem isso as estruturas com `phys_bytes`
+  (`struct minix_mem_range`, campos das mensagens IPC) ficam com o layout
+  errado e o VM recusa os mapeamentos de MMIO.
+- Se um servico novo precisar de `vm_map_phys`/`alloc_contig`, as bibliotecas
+  `libsys`, `libchardriver` e `libaudiodriver` tambem tem de ser recompiladas
+  com a mesma ABI (`_tools/Make-HdaNonpaeLibs.sh`).
+- **O perfil de privilegios de um servico vive em `/etc/system.conf.d/<nome>`,
+  onde `<nome>` e o nome do ficheiro do binario** (nao o `-label`): um driver
+  colocado em `/service/hello` herda o perfil do `service hello`.
+- **Nao usar `micro_delay()`** em drivers desta linha: o `tsc_util.c` do libsys
+  faz `sys_getcpuinfo()` com um `struct cpu_info` de ABI incompativel e o
+  processo apanha SIGSEGV em `0x178bfbfd` (o mesmo fault que o `ahci` e o
+  `at_wini`). Usar uma espera propria (busy loop volatil).
+- Na RAM-root, **criar inodes novas nao e visivel para o MFS em execucao** (a
+  entrada aparece com 0 bytes). Para acrescentar ficheiros a uma imagem, mudar
+  o nome de uma inode existente (`Patch-GiroTron-RamRootFile.py --rename`) e
+  escrever-lhe o conteudo por cima.
+
+### Janelas: nunca tocar nas funcoes globais
+- As funcoes **`click_window`**, **`close_window`**, **`toggle_maximize`** e o
+  despacho da barra de titulo (os circulos vermelho/amarelo/verde em
+  `local_x < 27/47/68`) **nao se tocam**. Se um clique nesses botoes parecer
+  morto, o problema esta em quem trata o clique **antes** deles.
+- A ordem de despacho em `handle_click()` tem de ser a ordem de **desenho**: as
+  janelas sao desenhadas por cima dos icones do ambiente de trabalho, portanto o
+  teste das janelas vem **primeiro** e o dos icones **depois**. (Era isto que
+  roubava os cliques da barra de titulo: a caixa de um icone tem 112 px de
+  largura e cobre a zona dos botoes.)
+
+### Volume e I/O de diretorio
+- O volume tem **uma** fonte de verdade: `/var/run/girotron-som.volume`. Nunca
+  se copia o volume do ficheiro de estado do player (fica atrasado e faz o valor
+  "voltar atras").
+- **`opendir` nunca no ciclo principal nem no tratamento de eventos**: um
+  `opendir` da RAM-root pode bloquear e prende a interface. Lista-se em resposta
+  a uma acao do utilizador (abrir a janela) ou num processo filho com tempo
+  limite.
+
+### Audio, DMA e processos em segundo plano
+- **Nunca declarar `vm BASIC`** num perfil de servico que faca DMA/`alloc_contig`:
+  o `BASIC` restringe as chamadas de VM e a alocacao dos buffers DMA falha
+  (`failed to allocate dma buffer for a channel`), deixando o sub-dispositivo de
+  audio marcado como aberto (`Sub device 0 is already opened`). O `es1370`
+  oficial tambem nao declara `vm`.
+- **Um so processo abre `/dev/audio`**: o framework de audio recusa a segunda
+  abertura do sub-dispositivo de reproducao. Som de abertura, botoes e faixas
+  passam todos pelo **mesmo** player residente (`/usr/bin/player`, comandos no
+  fifo `/var/run/girotron-player.cmd`).
+- **Escritas em `/dev/audio` com o tamanho exato** que o driver reporta em
+  `DSPIOMAX` (depois de `DSPIOSIZE`); outro tamanho devolve `EINVAL`
+  (`Fragment size does not match user's buffer length`).
+- **Processos lancados pelo `rc.local` em segundo plano morrem** quando o `rc`
+  termina. Tarefas que tem de continuar a correr (som de abertura, player,
+  sondas) sao lancadas por um processo que vive (o desktop) ou por `service`.
+
+## CLINE
+- sempre deve lançar a imagen na  QEMU com as configurações "Computador: HP EliteDesk 705 G1, BIOS de 2014 e Radeon R7" e testar sempre, se houver falhas deve continuar a corrigr até aparecer a interface funcional.
+- fale e documente tudo em portugues, só os codigos devem manter original.
+- configure a Quemu para ser similar ao Computador: HP EliteDesk 705 G1, BIOS de 2014 e Radeon R7.
+- SEMPRE USAE FERAMENTAS COMO; read_files ou search_files antes de propor alteções no projeto.
+- se não houver solução pare e pergunte.
+- evite mexer em partes do código adjacentes ao inidicado para alteração ou criação de funcionalidades.
+- sempre mapear o fluxo e arvores usadas para concluir o projeto, não perder o fluxo usado nas construções de imagens e conclusões.
+- se houver contradição com regras já previstas use "ask_followup_question" e aguarde a resposta antes de proseguir.
+- nunca mexer e nunca tocar em partes ou programas que já estiverem no "estado de arte" caso houver pedido de alteração abra um questionario para confirmar.
+- manter sempre um inventario dos patches e modulos usados na imagens criada para não misturar ou perder orden da montagem correta.
+
+## Dock: letras ocupadas vao para sub-menus (regra dura, 2026-12-13)
+- O "dock" tem uma letra por programa (campo `letter` do `app_catalog`).
+- Quando a letra escolhida para um programa novo **ja estiver ocupada** por outro
+  programa, o `app_catalog` **nao** cria uma segunda letra: o programa novo entra
+  no **sub-menu** dessa letra (a letra abre um menu com as varias entradas).
+- Implementacao: o dock agrupa por `letter` (ver `dock_letter_use`,
+  `dock_rebuild_letters`, `dock_menu_letter`); um segundo programa com a mesma
+  letra aparece no sub-menu, tal como acontece hoje com a letra `P`
+  (Persistencia HDC + Player de audio).
+- Exemplo em vigor: o "Utilitario IA (llama2)" entra com a letra `G` e por isso
+  fica no sub-menu da letra `G` (junto do "GiroTron"/Home).
+
+## USB: OHCI e `girotron_usb_legacy` (REGRA DURA, 2026-12-14)
+- **NUNCA usar `girotron_usb_legacy=1` junto com `girotron_usb_controller=ohci`.**
+  O OHCI funciona com `girotron_usb_controller=ohci` **sozinho**, tal como na
+  `_tools/downloads/girotron-15b-eolita-noscan.img`. Acrescentar o `legacy=1`
+  muda o caminho do `usbd` e **estraga o teclado/rato**: em
+  `minix/drivers/usb/usbd/base/i386/usbd_i386.c` o `legacy` so conta no modo
+  AUTO/companheiro e, ao tomar o controlador, **termina a emulacao PS/2 do BIOS**
+  que serve teclado e rato.
+- **REGRA (2026-12-14):** se o boot detectar o emulador USB/PS2, usar em
+  **todas as opções** do menu a válvula **`girotron_usb_controller=ohci`**
+  **SEM** o `girotron_usb_legacy=1`. Assim o teclado e o rato (no OHCI) ficam
+  **independentes da seleção de arranque** — qualquer opção escolhida mantém o
+  teclado/rato vivos na interface. **Nunca** acrescentar `girotron_usb_legacy`
+  a `controller=ohci`.
+
+## rc.local: NAO mexer nos mounts/servicos do disco (REGRA DURA, 2026-12-14)
+- Subir `/service/devman` antes do `mount` e repetir `mount -t devman` no
+  arranque **partiu as unidades do HD** no HP (o RS esta exactamente na fase em
+  que o `at_wini`/`ahci` tomam o disco). O `mount -t procfs none /proc` tambem
+  foi removido por suspeita. O `rc.local` fica como na `eolita-noscan`.
+- Qualquer correcao de rede/som tem de ser feita **sem** tocar nos mounts nem no
+  arranque dos servicos de disco; prefira caminhos a pedido (desktop/console).
+- Entradas 2/4/5 (UHCI/EHCI/xHCI) mantem-se iguais as da `eolita-noscan`.
+- Antes de entregar: `_tools/tmp-bootcfg.py <img>` e confirmar que a entrada
+  OHCI (e a AUTO) **nao** tem `girotron_usb_legacy`.
+
+## Menu de arranque: ordem e regras (REGRA DURA, 2026-12-14)
+- O numero do menu e a **posicao** da linha `menu=` (o monitor imprime
+  `"  %d. %s"`). **NUNCA** por `"N - "` no texto da linha.
+- O `BOOT.CFG` tem de caber **num bloco ISO (2048 B)**; as linhas de
+  enchimento (`# This space intentionally left blank`) pagam o espaco.
+- O menu (modo texto) so esta de pe **~1-3 s** (countdown 0 vindo do
+  `installboot`): para escolher, premir o digito nessa janela; depois auto-arranca
+  a `default=1`.
+- Com `-vga none -device ati-vga` o menu **nao e visivel** (preto); usar
+  `-vga std` para o ver.
+- Entre a VBE e o desktop o ecra fica preto de proposito ("Tela pode ficar preta
+  ate o desktop"); o desktop aparece ~75 s no QEMU/TCG.
+- Opcao 7 (`Pular boot` / `nextboot`) exige o monitor reconstruido:
+  `_tools/tmp-build-monitor.sh` -> modulo `BOOT=97916` com `nextboot=1`;
+  sem isso a opcao e ignorada.
+- Ordem de montagem obrigatoria: **menu -> monitor -> FAT do modelo** (o
+  `replace_girotron_ramroot.py` rejeita um MBR com 4 particoes).
+
+## Audio, rede e reinicio (REGRA DURA, 2026-12-14)
+- **Audio**: o `rc.local` NAO arranca audio. **O som so' pode ser arrancado
+  DEPOIS de as particoes do HD estarem montadas — NUNCA no boot**: arrancar o
+  `hdaudio` (ou outro servico de som) no arranque do desktop coincide com a
+  tomada do disco pelo `at_wini`/`ahci` e **parte as unidades do HD real**.
+  So' a pedido (clique/volume), com o estado em `/var/run/girotron-som.status`.
+- **Rede**: e' MANUAL (`rede`/`inet` no console -> `/etc/girotron-netinit`,
+  fonte `minix/releasetools/girotron-netinit.sh`). Um lock
+  `/var/run/girotron-net.lock` com mais de 120 s e' OBSOLETO e tem de ser
+  removido; sem isso os pedidos seguintes ficam em silencio.
+- **Rede, escolha do driver (REGRA DURA, 2026-12-23)**: o `0|16` do
+  `service -c up` **nao prova a placa** (os drivers de rede do MINIX
+  anunciam-se antes de tocar no hardware, a' espera do DL_CONF). O driver so'
+  pode ser aceite depois de o DL_CONF **fechar** (`inet_apontar` +
+  `dl_conf_probe` no `girotron-netinit.sh`; em falha `derrubar_driver` e passa
+  ao candidato seguinte). Sem isto o netinit escolhia o `rtl8169` num QEMU com
+  `e1000`, o `ifconfig -I /dev/ip0` ficava preso no ioctl e o estado acabava em
+  `SEM-IP driver=rtl8169`; o lock `/var/run/girotron-net.lock` tem o PID em
+  `/var/run/girotron-net.pid` e e' removido quando esse PID ja' nao existe.
+  O estado publica o progresso como `A-LIGAR <passo>` (o desktop pinta o icone
+  NET de amarelo para `A-LIGAR*`).
+- **CTRL+ALT+DEL**: reset/desligar FORCADO, sem esperar servicos: os
+  `service down` sao disparados em paralelo (`&`), `sleep 1`, `sync` e logo
+  `/sbin/reboot`|`/sbin/poweroff`. Nunca parar servicos sequencialmente com
+  tempo limite (chegava a 21 s e parecia "travado").
+
+## Drivers da imagem: objdir `/root/obj.i386-nonpae` (REGRA DURA, 2026-12-22)
+- **Os drivers da imagem tem de ser construidos com o objdir
+  `/root/obj.i386-nonpae`** (arvore `/root/minix-nonpae-fix-ps2`, wrapper
+  `/root/obj.i386-nonpae/nbmake-i386`). **NUNCA** com `/root/minix-src/obj`:
+  essa arvore tem `phys_bytes` de 64 bits e o VM da imagem le' `len` em
+  `0x10(%ebx)` (32 bits) -> `vm_map_phys` EINVAL (-22) -> `panic("failed to map
+  hardware registers from PCI")` em ciclo. Ver
+  `_tools/S44-DIAGNOSTICO-REDE.md` sec. 7 e
+  `INVENTARIO-SMP-NONPAE-LLAMA2-MENU7.md` §8.30.
+
+## Blindagem USB: o usbd so' depois do veredicto do disco (REGRA DURA, 2026-12-23)
+- No `girotron-15b-rc.local`, o worker USB (devmand/PCI/usbd) espera pelo
+  veredicto final do disco interno em `/var/run/girotron-hdc-boot.status`
+  (`ativo|desativado*|indisponivel*|tempo esgotado*`) — tecto **90 s** — antes de
+  arrancar o usbd. Motivo: o pendrive no OHCI leva ~50 s por operacao e o VFS
+  e' um servidor unico; com o usbd a enumerar o pendrive ao mesmo tempo que o
+  `at_wini`/`ahci` tomam o disco, a montagem das particoes do HD ficava a
+  espera (`USB-ERROS-E-RESOLUCOES.md` sec. 40, 47 e 48).
+- Excecoes que nao podem ser removidas: `/etc/girotron-usb-io-test`,
+  `girotron_boot_usb_probe=yes` e `girotron_hdc_raw_device=/dev/usb_diskN`.
+- `auto-usb0` e' o disco interno (`/dev/c0d0`), nunca um HDC USB.
+- O varrimento USB do arranque (300 s) e o worker do boot-log (20 x 90 s)
+  continuam atras de `girotron_boot_usb_probe=yes` (politica de 2026-12-12).
+
+## Rede: o driver de rede TEM de ser lancado com `-label <driver>_<instancia>` (REGRA DURA, 2026-12-23)
+- No `girotron-netinit.sh`: `service -c up "/service/$cand" -label "${cand}_0"
+  -args instance=0` e `service down "${net_driver}_0"` (era `-args instance=0`
+  sem `-label`).
+- Porque: o `inet` le' o `/etc/inet.conf` (`eth0 <driver> <instancia>`) e
+  calcula `ec_label = "<driver>_<instancia>"` (`net/inet/inet_config.c`);
+  so' envia o `DL_CONF` quando o DS anuncia um servico com esse label
+  (`net/inet/inet.c: ds_event -> eth_check_driver -> eth_restart`;
+  `net/inet/mnx_eth.c`: `strcmp(ecp->ec_label, label)`).  Sem `-label` o DS
+  publica `drv.net.<driver>` e o DL_CONF NUNCA e' enviado: a placa nao e'
+  tocada, o `ifconfig -I /dev/ip0` responde "Host address not set" (usa
+  O_NONBLOCK/EAGAIN) e o estado acaba em `SEM-IP driver=<driver>`.
+  O `/etc/usr/rc` do MINIX faz exactamente `up $driver -label $label` com
+  `label = get_eth_labels` (`<driver>_<instancia>`).
+- A prova do DL_CONF e' o `NWIOGETHSTAT` sobre `/dev/eth0`
+  (`/usr/bin/hostaddr -e -E /dev/eth0`), nunca o `ifconfig -I /dev/ip0`.
+- O `-label` so' muda o nome do servico no RS/DS; a configuracao
+  (`/etc/system.conf.d/<binario>`) continua a ser lida pelo nome do binario.
+- Ver `_tools/S44-DIAGNOSTICO-REDE.md` sec. 11.
+
+## Rede: `service -c` e' RSS_COPY; o `up` do driver e' sem `-c` (REGRA DURA, 2026-12-24)
+- No `girotron-netinit.sh` o driver sobe assim:
+  `/bin/service up /service/<cand> -label <cand>_0 -args instance=0 -period 5HZ`
+  — **sem `-c`** (igual ao `/etc/usr/rc` do MINIX) e com a saida do `service`
+  em `/tmp/girotron-service.$$` (3 linhas no log, `service(<cand>) disse:`).
+- `-c` NAO e' "ler a configuracao": e' **`RSS_COPY`** ->
+  `servers/rs/manager.c: edit_slot()` -> `read_exec(rp)` (o RS le o binario
+  inteiro pelo VFS).  A configuracao (`/etc/system.conf.d/<nome>`) e' lida
+  sempre (`req_config` nasce com `PATH_CONFIG`).
+- `publish_service()` mata o servico se `pci_set_acl()` falhar (linhas
+  `pci device VVVV:DDDD;`): num PC sem a placa o `service up` devolve
+  `exit=1`/`exit=22` -- **isso e' normal**, nao e' avaria do driver.
+- `service up` espera o "pronto" do driver (`RS_LATEREPLY`): o tecto tem de
+  ser >= 12 s e **um 124 (tecto) nao pode descartar o candidato** — quem
+  decide e' o DL_CONF (`inet_apontar` + `dl_conf_probe`, tecto 15 s).
+- Nenhum caminho de `try_driver` pode ficar mudo: `echo "up <cand>: ..."`
+  antes e `echo "driver <cand>: exit=<n>"` depois (foi o que escondeu o
+  rtl8169 na sonda do HP de 2026-12-24).
+- A imagem NAO tem `ping` (`/usr/bin/ping` nao existe): nao usar ping para
+  provar RX; ha' `arp`, `udpstat`, `host`, `fetch`.
+- Ver `_tools/S44-DIAGNOSTICO-REDE.md` sec. 12.
+
+## Rede: `e1000` precisa de `RCTL.BAM` para o DHCP (REGRA, 2026-12-24, S49)
+- O `e1000.c` so' ligava `E1000_REG_RCTL_MPE`; **`E1000_REG_RCTL_BAM` (bit
+  15 = aceitar broadcast)** esta' em `e1000_reg.h` mas nunca era ligado.  O
+  OFFER do DHCP e' um broadcast (`255.255.255.255:68`): sem BAM a placa (e o
+  modelo e1000 do QEMU) filtra-o antes do anel de RX -- o pcap mostra o
+  OFFER e o `dhcpd` fica em `Broadcast DHCP DISCOVER` / `Nothing more to
+  do! Starting over...`.  Correcao: `e1000_reg_set(e, E1000_REG_RCTL,
+  E1000_REG_RCTL_MPE | E1000_REG_RCTL_BAM)` (`_tools/tmp-s49-e1000-bam-patch.py`).
+- Os drivers Realtek ja' ligam `RL_RCR_AB` (`rtl8169.c` `rl_rec_mode`,
+  `rtl8139.c`) -- o HP (rtl8169) nao precisa desta correcao.
+- **NAO** repetir a hipotese do `EXIT`: `SYS_BASIC_CALLS` ja' inclui
+  `SYS_EXIT` e o RS junta as basic calls a mascara dos servicos dinamicos
+  (`rs/manager.c: edit_slot`); o `system_tab[]` sem `EXIT` e' cosmetico.
+- Ver `_tools/S44-DIAGNOSTICO-REDE.md` sec. 14.
+
+## Rede: o `stat` do `service` pode dar EINVAL (VFS) -- o `inet` sobe 3x e sem `-c` (REGRA, 2026-12-24, S50)
+- **Sintoma no HP** (`x:/sonda-1.md`, 46 s depois do `rede`):
+  `/service/inet: Invalid argument` + `/bin/service: couldn't get stat
+  binary` + `/etc/girotron-netinit: cannot create /tmp/girotron-bounded.<pid>:
+  error 22` + `comando: /bin/service -c up /service/inet -dev /dev/ip tempo
+  esgotado (8s)` -> `INET-FALHOU` -> `DRIVER-FALHOU ... (DL_CONF nao
+  fechou)`.  O `dl_conf_probe` **nao chegou a correr**: o `inet` e' que nao
+  subiu.
+- **Porque**: o `stat("/service/inet")` do proprio `service`
+  (`commands/service/service.c:270`) recebe **EINVAL** do VFS.
+  `servers/vfs/utility.c: fetch_name()` converte **qualquer** falha do
+  `sys_datacopy_wrapper()` (copiar o caminho do chamador para o VFS) em
+  `err_code = EINVAL`; o wrapper falha quando a 1.a copia da' EFAULT e o
+  pedido ao VM (`vm_vfs_procctl_handlemem` -> `servers/vm/pagefaults.c:
+  handle_memory_step`) nao a resolve.  **E' o sistema, nao o driver**: o
+  mesmo EINVAL apanha o subshell do `bounded` (`echo $? > ficheiro`), o
+  `__getcwd` do `sh` (`stat(".")`) e o `open("/sys/events")` do `devmand`
+  (que morre e deixa o teclado/rato USB sem gestor).
+- **Regra do netinit** (nao repetir o erro): `inet` **sem `-c`** (RSS_COPY
+  le os 464 KB do inet pelo VFS; o `/etc/usr/rc` do MINIX tambem nao usa
+  `-c`) e com **3 tentativas** (o EINVAL e' transitorio; a tentativa que
+  falha no `stat` nao lanca nada).  `16` (EBUSY) = o servico ja' corre =
+  sucesso.  No log: `INET-TENTATIVA n/3 falhou (exit=N)` e
+  `inet ativo com <drv> (tentativa N)`.
+- **`bounded` nunca pode esperar o tecto por um filho morto**: `kill -0` no
+  laco; filho morto sem status = **125** (`terminou sem status (VFS
+  EINVAL?); sem esperar o tecto`), e o 125 **nao** dispara a 2.a tentativa
+  com `-c`.  (No HP perdia 8 s por candidato e mandava SIGKILL a um pid que
+  ja' nao existia.)
+- **Veredicto por candidato**: `nao(<passo>=<exit>)` com passo `up`, `inet`
+  ou `dl` (`tentar_candidato`); se o passo que falhou foi o `inet`, repete
+  o **mesmo** candidato uma vez (`candidato_com_repeticao`) em vez de o
+  descartar.
+- **Todos os drivers de rede** (`rtl8169`, `e1000`, `rtl8139`,
+  `virtio_net`) tem o SIGTERM **sem `exit()`**: o `exit()` de um servico
+  SEF e' negado (`SYSTEM: denied request 53` = `SYS_EXIT`) e o `sef_exit()`
+  fica em `for(;;) {}` ~2 s na prioridade do driver (o `loop_max_ms=3066`,
+  `loop_lentas=6` da sonda-1).  Falta corrigir um?  Fazer o mesmo
+  (`_tools/tmp-s50-drivers-patch.py`).
+- Ver `_tools/S44-DIAGNOSTICO-REDE.md` sec. 15.
+
+## `devmand`: nao e' um `service`; repor no netinit (REGRA, 2026-12-25, S51)
+- O `devmand` e' lancado pelo `rc.local` (`/bin/sh /etc/girotron-devmand-run
+  &`, rc.local:1254).  O supervisor faz `wait`, escreve
+  `/var/run/girotron-devmand.status` (`EXECUTANDO pid=N` / `TERMINOU pid=N
+  exit=N`) e **sai**: quando o devmand morre ninguem o repoe e o
+  teclado/rato USB ficam sem gestor (HP, 18:45:35, `could not open event file
+  /sys/events`).
+- O netinit tem `repor_devmand()` (GT-S51), chamada antes do 1.o candidato:
+  pid vivo -> `devmand vivo (pid=N)`; morto e `/sys/events` legivel ->
+  relanca UMA vez e espera ate' 4 s (`devmand reposto (pid=N)`); `/sys/events`
+  ilegivel -> `reposicao adiada`, sem tentar.  Nunca `service up
+  /service/devmand` (nao existe).
+- Nao meter laco de reinicio no `/etc/girotron-devmand-run` (tem teste e
+  estado proprio de diagnostico) sem pedir.
+
+## `denied request 53` = `SYS_EXIT`: nao e' o `exit()` dos drivers nem o
+## SIGTERM do `inet` (REGRA, 2026-12-25, S51/S52)
+- 53 = `SYS_EXIT` (`include/minix/com.h`); `kernel/system.c:112` nega quando o
+  bit nao esta' em `s_k_call_mask`.  `exit()`/`_exit()` de um servico SEF e'
+  `sef_exit()` (`lib/libsys/sef.c:237`): `sys_exit()` + `for(;;) {}` +
+  `Warning: system service N couldn't exit`.
+- **Ja' excluido**: (a) `exit()` no SIGTERM dos drivers de rede (GT-S48/S50);
+  (b) handler por omissao do SEF no `inet` (GT-S51: `inet_cb_signal_handler`);
+  (c) falta do bit `EXIT` nos `.conf` de rtl8169/e1000/rtl8139/virtio_net/inet
+  (S52: mesmo com o `/bin/service` novo com `EXIT` no `system_tab[]` o
+  `denied` manteve-se, `from 163890`).
+- O `denied` so' aparece com `rede` (o arranque limpo nao tem nenhum) e cai
+  sempre ~12-16 s depois do `DL_CONF ENXIO` do candidato que falha, dentro do
+  `derrubar_driver()`.
+- **Nao repetir a tentativa S52** (imagem revertida): o `/bin/service` da
+  imagem nao conhece `EXIT` (`service: warning: do_system: ignoring unknown
+  call 'EXIT'`) e os `.conf` gerados em `_tools/tmp-s49/` nunca entraram.
+- Para o identificar: o procfs imprime o endpoint (`fs/procfs/pid.c:99`,
+  `p_endpoint`); o kernel (`kernel/system.c:112`) podia imprimir
+  `caller->p_name` -- pedir antes de tocar no kernel.
+- Ver `_tools/S44-DIAGNOSTICO-REDE.md` sec. 16 e 17.
+
+## Nao tentar construir o kernel na arvore `/root/minix-nonpae-fix-ps2` sem
+## endireitar os headers primeiro (REGRA, 2026-12-25, S53)
+- `nbmake-i386` em `minix/kernel` **falha** (pre-existente):
+  `arch/i386/arch_system.c: 'FPU_XSAVE_SIZE' undeclared` (o sysroot
+  `/root/minix-src/obj/destdir.i386/usr/include/machine/fpu.h` e' mais velho
+  que a arvore) e, ultrapassado com `CPPFLAGS=-I/tmp/kinc`, falha em
+  `system/do_sigsend.c: 'struct sigcontext' has no member named
+  'sc_fpu_xsave_ext'` -- simbolo que **nao existe em header nenhum** da
+  arvore.  A arvore non-PAE e' um mosaico (fontes com XSAVE, headers sem).
+- O kernel do WSL (`/root/obj.i386-nonpae/minix/kernel/kernel`, 266 102 B;
+  `strip` = 215 408 B) **nao** e' o do ISO (215 320 B, `01b6a9a6...`; `.bss`
+  0x685d8 vs 0x7c5d8): nao substituir o `KERNEL` do ISO sem validar.
+- Para diagnosticar o `denied request 53` sem kernel: `/proc/<pid>/psinfo`
+  (procfs) da' endpoint e nome (`fs/procfs/pid.c:99`).
+- Ver `_tools/S44-DIAGNOSTICO-REDE.md` sec. 18.
+
+
+## `denied request 53` (S53b-S53d, 2026-12-25): o que ja' esta' medido -- nao repetir
+- Nao insistir no **procfs**: nesta imagem `/service/procfs` morre ao arrancar
+  (`init_tree() != OK`) -> `service up /service/procfs` = 215 e o
+  `mount -t procfs` falha. Usar `/var/log/messages` (o kernel chega ao syslog).
+- O `denied 53` **nao** e' do `service down inet` nem do `service down
+  <driver>_0` (S53c: contagem ja' a 1 antes) nem do `kill -KILL` do `hostaddr`
+  (S53d: sem kill continua a aparecer ~20 s depois do `DL_CONF ENXIO`).
+- E' o `inet` a bater em `net/inet/generic/eth.c:1095`
+  (`ip_panic("too many restarts")`) ou em `net/inet/mnx_eth.c:310`
+  (`assert(EPF_GOT_ADDR)`), com o porto "em limbo" e um `NWIOGETHSTAT`
+  pendurado; o `exit()` cai em `sef_exit` -> `sys_exit` negado (sem bit EXIT
+  na mascara desse `priv`).
+- Qualquer correccao ali mexe em codigo **upstream** do `inet`: perguntar
+  primeiro. Diario: `_tools/S44-DIAGNOSTICO-REDE.md` sec. 19.
+
+
+## `service init` no `/etc/system.conf` (S54F, 2026-12-25) -- NAO voltar a `system NONE;`
+- O `priv` do `init` e' o `USER_PRIV_ID` (`priv.h:18`, `com.h:73`) e e' o que
+  herdam os filhos do `init`: `sh`, `rc.local`, `/usr/bin/girotron` (desktop) e
+  os filhos do desktop, `devmand`.  Com `system NONE;` a mascara de kernel
+  calls fica 0 e qualquer `exit()`/`_exit()` de um servico SEF (ligado ao
+  `libsys`: `_exit` = `sef_exit`) nessa arvore da'
+  `SYSTEM: denied request 53` + `for(;;) {}` (foi o filho da sonda de volumes
+  do desktop, `eolite_diag_child()`, S54F).
+- A imagem entregavel S54F (`75d63ed5...`) tem `service init { ... system
+  BASIC; }`.  Se um dia se reconstruir o `/etc/system.conf` do zero, manter
+  `BASIC`.
+- Nao "arranjar" isto no `/bin/service` (`system_tab[]`, S52) nem no `inet`
+  (S54, tentado e revertido): a causa e' o `system.conf`.
+
+
+## Sonda de volumes do desktop (S55, 2026-12-25) -- e' ela o custo do VFS; o que a inicia no HP
+- **Sequencia que inicia a interface no HP** (S54F, validada): BOOT (menu 1..7)
+  -> kernel MINIX non-PAE SMP -> `init` (`/etc/system.conf`, `service init`
+  com `system BASIC;`) -> `/usr/etc/rc.local start|autoboot` (111 078 B, sha256
+  `8891ae96...`): `girotron_prepare_dev_nodes` (MAKEDEV) ->
+  `girotron_boot_usb_probe=no` -> rede fora do arranque -> `launch_desktop &`
+  (`/service/fb -dev /dev/fb0` -> handoff VBE -> `/usr/bin/girotron --desktop`;
+  espera de `/var/run/girotron.desktop.ready` -> `start_keyboard_services`:
+  `/service/input -dev /dev/kbdmux` + `/service/pckbd`) ->
+  `(start_hdc_startup) &` (devmand -> PCI -> `at_wini`/`ahci`, `/dev/c0d0`) ->
+  desktop: primeiro frame -> `publish_desktop_ready()` -> filho de entrada
+  reabre `/dev/kbdmux`+`/dev/mousemux` -> `eolite_boot_scan_poll()` (espera
+  entrada viva ou 90 s + veredicto do rc; tecto 180 s) -> sonda (filho,
+  `alarm(20)`, so' nomes) -> `_exit(0)`.
+- **Culpado da lentidao a montar e da instabilidade do teclado/rato**: o filho
+  da sonda de volumes (`minix/commands/girotron/girotron_desktop.c`,
+  `eolite_diag_child()`): `opendir("/dev")` (551 nos) + `open()` +
+  `gfat_mount`/`gntfs_mount` + `volume_info` por `cNdMpK` com o VFS do MINIX 3.3
+  a ser **um servidor unico** -> escritas do desktop (ficheiro e `/dev/fb0`) em
+  fila; ciclo a 1 Hz (`iteracoes/s=1`, `loop_lentas=4`); no HP, teclado/rato
+  mortos quando a sonda corria antes de `/dev/kbdmux`+`/dev/mousemux`.
+  Nas imagens antigas repetia-se 45 x 20 s = 15 min; hoje e' 1 ronda
+  (`EOLITE_DIAG_RETRIES 1`) e a montagem so' acontece no clique na unidade
+  (`eolite_diag_request`) ou no F5 (`eolite_diag_full`).
+- **Nao remover a sonda sem confirmar**: o filho e' a unica origem das linhas
+  `src|` do painel «Unidades» do Eolita (sem ele so' ficam RAM-disk e Ambiente
+  de Trabalho) e o censo de `/dev` (som/mixer, `usb_disk*`).  Opcoes (1)-(4)
+  em `_tools/S44-DIAGNOSTICO-REDE.md` sec. 21.3 -- perguntar ao operador antes
+  de mexer (S55 so' documentou).
+
+
+## Rede no HP (S56, 2026-12-25) -- o rc.local nao pode prender o `/usr/etc/rc`; o rtl8169 tem rasto proprio
+- **O `wait "$usb_startup_pid"` do rc.local tem de ficar LIMITADO** (60 s,
+  `usb_wait`): o worker do boot-log USB procura um pendrive em 20 x 90 s e no
+  HP nao ha pendrive -- com o `wait` sem tecto o `/usr/etc/rc` nunca sobe
+  `random`, `pty`, `uds`, `ipc`, `log -dev /dev/klog` e `daemonize syslogd`, e
+  sem `syslogd` nao ha `/var/log/messages` (`/var/log` -> `/usr/log`) e o
+  netinit fica cego (sonda de 25-12 16:49: `mensagens dos drivers` vazio).
+- **`etc/system.conf.d/rtl8169` tem de manter `ipc ... vfs` e `uid 0;`**: sem
+  `vfs` o driver nao abre o ficheiro do rasto; sem `uid 0` corre com **uid 12**
+  e o `open` de `/var/run` da' `EACCES` (13) -- medido no ensaio S56
+  (`rasto: open /var/run/girotron-rtl8169.log falhou (errno=13 uid=12)`).
+- **`/var/run/girotron-rtl8169.log`** (GT-S56 no driver, `rl_trace()`) e'
+  o unico canal garantido para ver o rtl8169 no HP: `init: comecei`,
+  `init: anunciado`, `DL_CONF recebido`, `probe: pci_first_dev ...`,
+  `probe: bar0=.. bar1=.. irq=..`, `registos em I/O|MMIO`,
+  `vm_map_phys falhou`, `reset: CR=..`, `reset: TCR=.. modelo=..`,
+  `init_hw ok: mac=..`, `DL_CONF -> ENXIO|OK`.  O netinit mostra-o no fim do
+  `girotron-net.log` (`rasto_driver`), que e' o que a sonda copia.
+- **16 (EBUSY) do `service up /service/inet` NAO e' sucesso**: o inet le o
+  `/etc/inet.conf` so' no arranque; com outro driver a correr, o DL_CONF do
+  candidato novo nunca sai (era o `rtl8169=nao(dl=0)` com tudo `dl=0`).  O
+  netinit derruba (`service down inet`, 3 s) e sobe outra vez.
+- `repor_log` no netinit garante `/service/log` + `/usr/bin/syslogd` quando
+  falta `/var/log/messages`; `mensagens_rede` diz explicitamente quando o
+  ficheiro falta e aceita as maiusculas dos drivers (`RTL8169:`) e `inet:`.
+- Ensaio: `_tools/tmp-s56-netdiag.py` + `_tools/tmp-s56/run-qemu.ps1` (QEMU
+  Windows, perfil do HP, `-smp 1`, NIC e1000); serial em
+  `_tools/tmp-s56/qwin-s56/ser.txt`.  Entregavel S56 `9341d28c...`
+  (S54F em `.img.s55-bak`).
+
+## S57 (2026-12-25) -- indicador USB/NET do topo e prova de Internet
+
+- **`refresh_started_indicators` (`girotron_desktop.c`)**: os marcadores de
+  `/var/run` (`girotron-usbd.started`, `girotron-inet.started`) **nao** podem
+  ser lidos em todas as iteracoes do ciclo (20 Hz): com o VFS ocupado pelo
+  netinit (`service up/down`, `hostaddr` preso 20 s por candidato) um `stat`
+  falhado punha o indicador em cinza num frame -- era o "USB" a piscar.
+  Regra **GT-S57**: leitura no maximo 1x/s, `usbd_started_seen` **pegajoso**
+  (o marcador e' criado uma vez pelo rc.local e nunca removido) e
+  `inet_started_seen` so' cai ao fim de 2 falhas seguidas.
+- **Nao ha `netstat` nesta imagem** (nem `/sbin` nem `/usr/bin`):
+  `gw=$(netstat -rn ...)` fica sempre vazio.  O netinit tem de tentar o
+  endereco publico directo: `/sbin/ping -c 1 -w 3 8.8.8.8` (e `1.1.1.1`), com
+  **`-w`** porque o `ping` do MINIX espera 10 s (`maxwait`) por omissao.
+- **A rota por omissao aparece DEPOIS do endereco**: no QEMU o ping logo apos o
+  ACK do DHCP falha (`1 packets transmitted, 0 packets received`) e ~90 s
+  depois responde (o `dhcpd` anuncia o router ao `inet` por IRDP).  A prova
+  tardia (item 4c do netinit) e' um subshell em segundo plano (5 s x 30) que
+  sobe o estado a `internet=internet`, **mas so'** se o estado ainda for
+  `CONFIGURADO ... internet=nao` -- nunca segurar o netinit (e o lock) a espera
+  da rota.
+- **`/usr/bin/girotron` so' da arvore `/root/minix-src`** com o objdir
+  `/root/obj.i386` e o wrapper `_tools/tmp-s57/nbmake-i386-src`; o binario da
+  S57 e' 771 016 B md5 `a4bf82af...`.  Depois de reconstruir, confirmar o md5
+  dentro da imagem: `Patch-GiroTron-MemoryModule.py --extract` +
+  `Patch-GiroTron-RamRootFile.py --dump`.
+- **Linhagem**: `_tools/tmp-s57/scan64.py` (RAM-root), `scan64img.py` (imagem
+  crua) e `scan64iso.py` (modulos do ISO) tem de dar **0 ELF 64 bits**; os
+  "ELF de outro tipo" do varrimento cru (`classe=117 maquina=257`,
+  `classe=0 maquina=27765`) sao falsos positivos.
+- Ensaio de ecra: `_tools/tmp-s57/seq.py` (screendumps a partir de um marcador
+  do serial) + `topo.py` (cor de USB/NET) + `crop.py`/`montage.py` (recortes e
+  montagem).  Entregavel S57 `2130278c...` (S56 em `.img.s56-bak`).
+
+- **O ACL `pci device` do PCI do MINIX e' um FILTRO**: o `visible()`
+  (`drivers/bus/pci/pci.c`) so' deixa o `pci_first_dev`/`pci_next_dev` ver os
+  dispositivos que casam com o `pci device VVVV:DDDD;` (ou `pci class`) do
+  `/etc/system.conf.d/<driver>`.  No HP o rtl8169 recebia **0**
+  (`probe: pci_first_dev sem dispositivo`) -> `DL_CONF -> ENXIO`.  Regra
+  **GT-S58**: o `system.conf.d/rtl8169` tem `pci class 2/0;` (Ethernet, qualquer
+  ID) **alem** dos 10 `pci device`, e quem filtra e' o driver
+  (`rl_aceita`: `10ec:*` menos o 8139 + `1186:4300`, `1259:c107`, `1385:8169`,
+  `16ec:0116`, `1737:1032`).  Um driver com ACL por classe **tem** de verificar
+  o vendor (o e1000 tem `if (vid != 0x8086) return FALSE;`).
+- **Ponte com Secondary Bus Number a 0**: `do_pcibridge` faz `continue` nesse
+  caso e o `complete_bridges()` (MINIX) numerava o bus **sem nunca o varrer**.
+  Regra **GT-S58**: em `complete_bridges()`, depois de escrever
+  `PPB_PRIMBN/SECBN/SUBORDBN`, habilitar a ponte
+  (`PCI_CR_IO_EN|MEM_EN|MAST_EN`) e chamar `probe_bus(i)` + `do_pcibridge(i)`.
+- **Driver de rede sem placa responde ENXIO, nunca `panic`**: o HP nao tem
+  placa Intel nem virtio; o `e1000` morria em `sys_irqsetpolicy failed: -1`
+  (chamava o `e1000_init_hw` com `e->irq=0` sem `E1000_DETECTED`) e o
+  `virtio_net` em `panic: No device found`.  O `inet` fica em limbo quando o
+  `DL_CONF_REPLY` traz ENXIO (`net/inet/generic/eth.c`: NWIOGETHSTAT suspenso)
+  -- por isso o `hostaddr` fica pendurado e o netinit tem de desistir pelo
+  rasto (`conta_sem_placa`), nao pelo tecto de 20 s.
+- **`conta_sem_placa <cand>`**: a contagem das marcas de "sem placa" e' **por
+  candidato** e tirada **antes do `service up`** (em `tentar_candidato`): o
+  DL_CONF pode chegar ainda durante o `inet_apontar`, antes de o
+  `dl_conf_probe` arrancar -- foi o que o ensaio `qwin-s58` mostrou (o rasto
+  do rtl8169 ja' tinha `DL_CONF -> ENXIO` antes da contagem).  O rasto do
+  rtl8169 e' **truncado** no arranque de cada instancia (`unlink`).
+- **Rasto do PCI na sonda**: o `girotron-pci-init.log` e' mostrado so' nos
+  ultimos 2048 B -- nao pode ter ruido por slot (`probe_bus_slot` x 1024 sai).
+  O `rasto_pci()` do netinit leva para o fim do `girotron-net.log` as linhas
+  `cls 02/` (placas de rede), `cls 06/04` (pontes), `acl`, `first_dev`,
+  `reserve`, `complete_bridge` e o total de `dev`.
+- **`service down <driver>_0` com tecto de 4 s** (`bounded 4`; era 2 e deu
+  124 no `qwin-s58b`, logo depois do `down inet`).
+- Ensaio: `_tools/tmp-s58/run-qemu.ps1` (perfil do HP, NIC e1000) + imagem
+  `_tools/tmp-s58-netdiag.py`; screendumps `_tools/tmp-s58/shotloop.py` +
+  `_tools/tmp-s57/topo.py` + `montage.py`.  Entregavel S58 `91d1edce...`
+  (S57 em `.img.s57-bak`); diario `_tools/S44-DIAGNOSTICO-REDE.md` sec. 24.
+
+- **A placa do HP e' Broadcom BCM5762 (`14e4:1687`, sub `103c:2215`)** -- nao
+  ha driver Broadcom no MINIX.  Regra **GT-S59**: `service/bcm5762` (nucleo
+  tg3 do iPXE + `libnetdriver`, ASIC 5762 como no tg3 da Linux 6.6:
+  `GEN2_PRODID_ASICREV`, `57765_PLUS`, PHY `0x85803780`) com
+  `etc/system.conf.d/bcm5762` (`pci device 14e4:1687; pci class 2/0;`).  O
+  driver aceita **so'** `14e4:1687` (`BCM_DEV_5762`); qualquer outra placa
+  -> `DL_CONF ENXIO` em 1 s.  Fonte em `_tools/tmp-s59/src/bcm5762/`
+  (`bcm5762_a..g.c`), montada por `_tools/tmp-s59-adapt.py`; build
+  `sh _tools/tmp-s59-build.sh` (arvore `/root/minix-nonpae-fix-ps2`, objdir
+  `/root/obj.i386-nonpae`); imagem `python tmp-s59-img.py --build|--final`.
+- **`tp->pm_cap` tem de estar preenchido ANTES do `tg3_get_invariants()`**:
+  com `pm_cap == 0` o `tg3_get_eeprom_hw_cfg()` escreve em
+  `pm_cap + PCI_PM_CTRL` = `PCI_COMMAND` (offset 4) e limpa `IO|MEM` -> a
+  placa fica sem BAR.  `tp->pm_cap = bcm_find_cap(tp->pdev, 0x01)`.
+- **Um servico do MINIX NAO corre como root**: `commands/service/parse.c`
+  (`do_config`) poe `rss_uid` a `SERVICE_LOGIN` (**uid 12**), e o `/var/run`
+  e o `/tmp` da imagem (`0o40755`) sao do root.  Logo o
+  `open(..., O_CREAT|O_APPEND, 0644)` de um driver no `/var/run` da' **EACCES
+  (errno=13)** -- o rtl8169 do S56 so' escrevia quando o ficheiro ja' existia.
+  Regra **GT-S59**: o netinit, como root e antes do `service up`, cria e faz
+  `chmod 666` a `/var/run/girotron-rtl8169.log`,
+  `/var/run/girotron-bcm5762.log` e `/tmp/girotron-bcm5762.log`
+  (`preparar_rasto()` em `tentar_candidato`); o `unlink()` do driver falha
+  (uid 12 dentro de 0755) e e' inofensivo.  O `bcm_num()` escreve **sempre**
+  tambem em `printf` (-> `/var/log/messages`, que a sonda le) e diz o errno
+  se o `open` falhar.
+- **Linha de rasto montada com `vsnprintf` + `buf[n++] = '\n'` fica SEM NUL**
+  (o `\n` cai por cima do NUL) -- quem a passar a `printf("%s", ...)` le lixo
+  da pilha (`Høÿïù8...bcm5762: init: buffers prontos`, qwin-s59f).  Regra
+  **GT-S59**: `buf[n] = '\0';` depois do `'\n'`.
+- Ensaio S59: `_tools/tmp-s59-netdiag.py` (imagem de ensaio) +
+  `_tools/tmp-s59/run-qemu.ps1` (perfil do HP, NIC e1000 -- o QEMU nao emula
+  Broadcom, so' se prova o encaixe: ENXIO em 1 s e o netinit a seguir para o
+  e1000) + cartao `_tools/tmp-s59/S59-bcm5762.png` (`prova.py`).  Entregavel
+  S59 `8c29a8e7...` (S58 em `.img.s58-bak`); diario
+  `_tools/S44-DIAGNOSTICO-REDE.md` sec. 25.
+- **NETINIT: o `service` MORRE DEPRESSA E SEM LANCAR NADA quando o VFS devolve
+  o EINVAL transitorio** (`service: fatal error: no passwd file entry for
+  'service'` = `getpwnam(SERVICE_LOGIN)` NULL em
+  `commands/service/parse.c:1082`; o mesmo EINVAL do
+  `/tmp/girotron-bounded.<pid>: error 22`).  Regra **GT-S60**: `try_driver`
+  repete o `service up` (4 tentativas, 1.a sem `-c`, 1 s entre elas) e
+  `inet_apontar` repete o `inet` (6 tentativas com `sleep 2`, `inet_nosso`:
+  um 16 de um inet subido por esta chamada e' sucesso).
+- **NETINIT: o `sh` do netinit MORRE SEM TRAP (SIGSEGV do VM num pagefault que
+  nao tratou) e o `/var/run/girotron-net.lock` FICA PARA TRAS** -> o
+  `net_activate()` do desktop (`access(lock, F_OK) == 0 -> return`) recusa
+  TODOS os `rede`/`inet` e o estado fica `A-LIGAR driver ... (2/5)` para
+  sempre.  Regra **GT-S60**: ha' um filho **guardiao** depois dos `trap` que
+  faz `kill -0 $net_pid` a 2 s e, se o netinit desaparecer sem trap, faz
+  `rmdir` do lock, apaga o `/var/run/girotron-net.pid` e publica
+  `A-LIGAR? netinit (pid N) morreu sem terminar; ver ...`.  **Nunca** dar o
+  driver como culpado quando o rasto dele nao tem `DL_CONF recebido`: sem
+  `inet` nao ha `DL_CONF` (o inet so' o envia quando o DS lhe diz que
+  arrancou o servico com o label `<driver>_0`).
+- Ensaio S60: `_tools/tmp-s60-netdiag.py` + `_tools/tmp-s60/run-qemu.ps1`
+  (perfil do HP, NIC e1000) + cartao `_tools/tmp-s60/S60-rede-lock.png`
+  (`_tools/tmp-s60/prova.py`); netinit 77 s, `CONFIGURADO driver=e1000
+  ip=10.0.2.15 internet=internet`, `ping gw rc=0`, `ping publico rc=0`.  O
+  filtro novo do `mensagens_rede` (`pagefault`/`VM: `/`sem memoria`/
+  `getpwnam`/`Invalid argument`) mostrou `VM: pagefault: SIGSEGV 5 bad addr
+  0x0` no `/var/log/messages`.  Entregavel S60 `09e12307...` (S59 em
+  `.img.s59-bak`); `etc/girotron-netinit` 56 288 B `aa38facb...`; diario
+  `_tools/S44-DIAGNOSTICO-REDE.md` sec. 26.

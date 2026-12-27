@@ -1,0 +1,10 @@
+--- a/minix/kernel/arch/i386/arch_smp.c
++++ b/minix/kernel/arch/i386/arch_smp.c
+@@ -433,6 +433,7 @@
+ 	apic_idt_init(1); /* Reset to PIC idt ! */
+ 	idt_reload();
+ 	smp_reinit_vars (); /* revert to a single proc system. */
++	bsp_cpu_id = 0; /* Ensure single-CPU BSP semantics */
+ 	intr_init(0); /* no auto eoi */
+ 	printf("WARNING : SMP initialization failed\n");
+ }

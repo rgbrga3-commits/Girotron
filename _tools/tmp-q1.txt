@@ -1,0 +1,140 @@
+﻿   `probe_disk_read` (4 tentativas); se le as particoes fica ele (IDE); se nao
+   le, arranca o `ahci` **por omissao** (molde §8) -- so' fica dono do no' se
+   `probe_disk_read /dev/c0d0p0` passar; senao devolve `c0d0` ao `at_wini`
+   (bloco ja' existente). `sysenv ahci=0/no_ahci=1` continua a desligar tudo.
+2. `girotron_desktop.c` (`eolite_diag_child`, filho da sonda): so' se anuncia
+   `src|` de HD depois de `eolite_diag_probe()` **montar** em FAT/NTFS. O
+   contentor de Unidades passa a ter so' particoes reais e legiveis; as que
+   falham ficam so' na linha `dev|` do diagnostico. O USB mantem a politica
+   §40 (entra sem abrir, leitura a pedido).
+
+Medido no laboratorio (QEMU do WSL, perfil HP, disco PS1/PS2 em IDE):
+
+* `ahS`/`ahU`: a sonda passa de "64 fontes" para
+  **`EOLITA: 2 FONTES: RAM-DISK / AMBIENTE DE TRABALHO`** -- as linhas HD
+  ENXIO deixaram de ser unidades clicaveis; continuam visiveis no diagnostico
+  da pagina inicial (`SONDA HD C0D0P0 ... OPEN=ENXIO(6) NAO MONTA`).
+* Relogio/teclas vivos durante todo o ensaio (`TICK50=147->192` entre
+  capturas, `TECLADO=0 RATO=2`, frames a subir) -- sem regressao de entrada.
+* O veredito escrito do worker do HDC (`a tentar ahci...`) nao chegou a ser
+  apanhado nos despejos de RAM `ahT`/`ahU`: as sondas de 10 s x 4 do
+  `probe_disk_read` ainda decorriam quando o despejo foi feito (o worker
+  arranca depois do desktop). Fica como verificacao no HP real.
+
+Imagem desta ronda: `_tools/downloads/girotron-15b-eolita-noscan.img`
+`sha256 4ae88888...` (Eolita `ce443db4...`, `rc` `e18d1746...`, driver `ahci`
+`158bf8b4...`); base entregue `girotron-15b-ahci-amd.img` (`76f40b67...`)
+intocada. Linhagem 15b **sem PAE**, AVX intocado.
+
+Verificacao no HP real (pendente): arrancar com esta imagem; no modo AHCI da
+BIOS a serie/ficheiro de arranque tem de dizer `a tentar ahci (disco SATA do
+FCH)` e depois `particoes do disco SATA acessiveis (ahci)` (ou, em IDE,
+`at_wini ja' le o disco`) -- e as particoes FAT/NTFS do HD tem de aparecer no
+
+## 46. Causa-raiz dos `FAT=-5 NTFS=-5` / `ENXIO` restantes: ABI `phys_bytes` de 64 bits (árvore PAE) contra kernel-base de 32 bits — corrigido no `ahci.c` (2026-12-13)
+
+### 46.1 O que se mediu, por ordem
+
+1. **Init travado no COMRESET**: `micro_delay(1000)` (1.ª chamada calibra TSC com IRQ ainda desligada) nunca regressava entre `hardreset apos init` e `hardreset apos delay`. Substituída por spin curto de leituras MMIO — portas passaram a `GOOD_DEV`, comandos por IRQ.
+2. **`OPEN=OK` mas `FAT=-5 NTFS=-5` em todas as partições** (incl. FAT/NTFS reais do disco de dados `c0d1p0/p1`): o `open` passava, a leitura do sector de arranque devolvia `-EIO`.
+3. **Traço decisivo** (imagem de diagnóstico, debugcon 0x402): leitura do MBR (`minor 0, pos 0`) devolvia `xfer ret 0xffffffea` (−22/`EINVAL`) **antes** de qualquer `issue CI`; `part[1..]` ficava a zeros (`dv_size=0` → EOF imediato). Nos pontos instrumentados: `ptrans lead/size 0x800` → `prdt noncontig vvec 0x800, vp 0x0`; `sys_vumap` devolvia `OK, pcount=1, vp_addr` plausível mas **`vp_size=0` sempre**.
+
+### 46.2 Causa-raiz
+
+A árvore de construção (`/root/minix-src`, com o patch PAE) define em i386 `phys_bytes = uint64_t`; o pristine e o **kernel da imagem-base não-PAE 15b** usam `unsigned long` (32 bits). Logo `struct vumap_phys` tem **16 bytes** no driver compilado contra a árvore PAE e **8 bytes** (`{u32 addr; u32 size}`) no kernel que o executa. O `setup_prdt` lia `vp_size` no offset 8 — zeros — e devolvia `EINVAL` em todas as transferências, incluindo a do `partition()`/`get_part_table()` (MBR). Sem MBR aceite, `part[1..]` nunca era preenchido.
+
+Nota irmã: `get_part_table()` pede/exige `CD_SECTOR_SIZE=2048`; com a ABI corrigida o AHCI devolve os 2048 B pedidos (4 setores lidos: `xfer ret 0x800`/`0x1000` observados) e a condição `r == CD_SECTOR_SIZE` passa.
+
+### 46.3 Correção (só `minix/drivers/storage/ahci/ahci.c`; AVX/PAE/kernel/input intactos)
+
+- `setup_prdt`: ler a saída do `sys_vumap` num buffer `{u32_t a; u32_t s}` (layout de 32 bits da imagem-base) e copiar para o `prdt` local — sem tocar em `type.h` global nem no kernel PAE.
+- `port_hardreset`: espera COMRESET por contagem de leituras MMIO (sem `micro_delay`).
+- Traços `ahci_trace` de diagnóstico **neutralizados** para produção (função no-op; as chamadas mantêm-se). A imagem limpa não usa a stanza `DEVIO`/`io 402` — o `etc/system.conf` é o da base (11641 B, `UMAP/VUMAP/IRQCTL` apenas), verificado por extração direta da imagem final.
+
+### 46.4 Validação medida
+
+- Diagnóstico (`_tools/downloads/girotron-15b-ahci-diag2.img`): `ahdiag15/17` — `vumap vp0 size 0x800`, sem `prdt noncontig`, `part[1..]` preenchido nas 2 drives (boot `0x68af8/0x20000/0x4000`; dados `0x18000/0x18000` setores), `open ret OK`, veredito `particoes do disco SATA acessiveis (ahci)`.
+- **Produção** (`_tools/downloads/girotron-15b-eolita-noscan.img`, `sha256 ebd1cf5f...`; driver `service/ahci 3a6417d0...`, 106124 B; base `76f40b67...` intocada): ensaio `ahclean3` (QEMU WSL, perfil HP EliteDesk 705 G1, boot em `ahci.0`, dados FAT/NTFS em `ahci.1`) — série regista `ahci ativo (SATA)` → **`particoes do disco SATA acessiveis (ahci)`** → `HDC startup worker exited (239)`, sem devolução ao `at_wini`.
+- **Limite honesto**: nas capturas/despejos do `ahclean3`, o relatório novo da sonda FAT/NTFS do filho do Eolita (`/tmp/girotron-sonda-volumes.txt`) não foi recuperado (as linhas `SONDA HD ... ENXIO` visíveis são residuais pré-AHCI; o ciclo principal avançava — relógio/`FRAME` a subir). Falta a prova visual de `MONTA` + abrir pasta no Eolita e o **ensaio no HP real** (esperado: em modo AHCI da BIOS, `a tentar ahci (disco SATA do FCH)` → `particoes do disco SATA acessiveis (ahci)`; em modo IDE, `at_wini ja' le o disco`).
+
+Ensaios intermitentes presos na sonda inicial do `at_wini` (`probe_disk_read /dev/c0d0p0`, antes do AHCI) ocorreram em vários arranques (`ahdiag11-14/16`, `ahclean1/2`) — comportamento pré-existente do worker, sem relação com esta correção; não foi tocado no `rc.local` por essa causa.
+
+## 47. HD FAT/NTFS no Eolita: arranque só com o disco interno (sem `auto-usb0`/USB) e o freeze do VFS (2026-12-13)
+
+### 47.1 Sintoma
+`OPEN=ENXIO(6)` em todas as linhas do HD (`HD c0d0p0..p3`) e **nenhuma unidade HD** no contentor do Eolita (só `RAM-disk` e `Ambiente de trabalho`). O operador pediu: retirar o `auto-usb0` do arranque, deixar **só a inicialização (módulos e drivers) de disco HD**, e o USB só no Eolita com **F5**.
+
+### 47.2 Causas medidas (três, em cadeia)
+1. **Timing/arbitragem**: o `BOOT.CFG` traz `girotron_hdc_raw_device=auto-usb0`; o worker do HDC entrava pelo caminho USB (varrimento lento no OHCI) e o `ahci` só subia ~depois de a sonda do Eolita já ter esgotado as tentativas (era `3 × 30 s`). Resultado: ENXIO.
+2. **Sondas `dd` bloqueantes**: `start_ahci_service` sondava `dd /dev/c0d0p0` pelo `at_wini` para decidir IDE vs AHCI. Num disco **SATA** o `at_wini` não o serve e o `dd` fica PRESO numa chamada ao **VFS (servidor único)** → o desktop congela a escrever no framebuffer (o boot log parava em `desktop loop: iter=105`).
+3. **`girotron_hdc` a bloquear o VFS**: mesmo sem `dd`, o serviço `girotron_hdc` (persistência) abria o `/dev/c0d0` para leitura/escrita e, ~3 s depois, prendia o VFS (freeze permanente do desktop). Confirmado: `HDC service active` (exit=0) e o congelamento logo a seguir.
+
+### 47.3 Correções (rc.local + Eolita; AVX/PAE/teclado/rato/`handle_key`/desenho intactos)
+- `minix/releasetools/girotron-15b-rc.local`:
+  - `start_hdc_startup`: `hdc_device=auto-usb0` passa a ser tratado como **`/dev/c0d0`** (arranque só com o disco interno). Um `/dev/c0dN` escrito à mão continua a mandar; `/dev/usb_disk*` explícito continua a valer.
+  - `start_ahci_service` **sem sondas `dd`**: arranca o `ahci` (SATA) directamente (`service up ... -dev /dev/c0d0`); o `at_wini` só fica como reserva quando o `service up` do ahci **falha** (máquina IDE/sem controlador AHCI, onde o driver sai com `EXIT_FAILURE`). Nunca há `dd` no caminho → o VFS não prende.
+  - `girotron_hdc` **não arranca no boot** ("só módulos e drivers"): fica o estado `ativo (drivers; HDC a pedido)`; o Eolita lê as partições a pedido pelos drivers.
+- `minix/commands/girotron/girotron_desktop.c`:
+  - `EOLITE_DIAG_RETRY` 30→**20** e `EOLITE_DIAG_RETRIES` 3→**45**: a sonda repete até o `ahci` subir e montar (antes esgotava em 90 s e desistia antes do driver existir).
+  - **USB só a pedido**: novo `eolite_diag_scan_usb` — o filho só varre o USB quando o `F5` o pede; o arranque e os retries automáticos **não** tocam no USB.
+
+### 47.4 Validação medida (ensaio `hd3`, QEMU WSL, perfil HP, boot em `ahci.0`, disco PS1/PS2 em `ahci.1`)
+- Série: `at_wini ativo` → `iniciando ahci` → `ahci ativo (SATA)` → `ahci dono do /dev/c0d0; particoes a pedido (Eolita)` → `drivers de disco ativos; girotron_hdc nao arranca no boot`. **Sem `dd`, sem devolução ao at_wini.**
+- Relatório da sonda (dump de RAM): `sum|64 fontes: 2 MINIX, 62 HD, 0 USB | 2 montam, 60 sem FAT/NTFS`; `src|HD c0d1p0|/dev/c0d1p0` e `src|HD c0d1p1|/dev/c0d1p1`; `vol|HD c0d1p0: FAT32 OK` e `vol|HD c0d1p1: NTFS OK`; `dev|HD c0d1p0 ... MONTA (FAT32)` e `dev|HD c0d1p1 ... MONTA (NTFS)`.
+- Ecrã (screenshots `hd3-shot.png`, `hd3key-2/3.png`): **`EOLITA: 4 FONTES: RAM-DISK / AMBIENTE DE TRABALHO  HD C0D1P0  HD C0D1P1`** e **`VOLUMES: HD C0D1P0: FAT32 OK | HD C0D1P1: NTFS OK`**.
+- **Desktop vivo e funcional**: relógio e iterações a subir (`iter 400→800`, `TICK50 414→811`, `FRAME 386→388`) — sem freeze. **Teclado**: TAB moveu o foco do dock (o botão `G` ficou destacado); F5 re-sondou e manteve as 4 fontes — "a tecla produz mudança visível".
+
+### 47.5 Notas e limites
+- O rodapé `HDC: INDISPONIVEL (WORKER EXIT 239) | DISCO: AUSENTE` é **cosmético**: é o estado do serviço de persistência `girotron_hdc`, que (por decisão "só drivers") já não arranca no boot. As unidades HD montam e abrem normalmente.
+- Ensaio no HP real (EliteDesk 705 G1) ainda pendente: esperado, em modo AHCI da BIOS, `ahci ativo (SATA)` → unidades FAT/NTFS no Eolita; em modo IDE, o `ahci` falha o `service up` e o `at_wini` fica dono.
+- Imagem entregável: `_tools/downloads/girotron-15b-eolita-noscan.img` **sha256 `02c13e9d534c9f014def7b37897a213718382892b8c3294f87f1a63b6b7c017c`** (Eolita `9c0e103ac0f0ed42...`, rc `10bf8f898e462fd3...`, driver `ahci` `3a6417d09e79ce01...`, block `cb92f3474b0777f4...`). Base entregue `girotron-15b-ahci-amd.img` (`76f40b67...`) intocada. Linhagem 15b **sem PAE**, AVX intocado.
+contentor de Unidades do Eolita e abrir com pastas e ficheiros.
+---
+
+## AVISO CRÍTICO: `rc.local` das imagens (REGRA, 2026-12-14)
+
+**O `rc.local` da RAM-root tem de ser, SEM EXCEPÇÃO, o da
+`girotron-15b-eolita-noscan.img`** — `usr/etc/rc.local`, **109963 bytes**,
+sha256 `10bf8f898e462fd3…` (verificado à parte com
+`python3 _tools/tmp-dumpfile.py <root.mfs> usr/etc/rc.local /tmp/rc.local`).
+É **este** o `rc` que monta as **partições reais do HD do HP EliteDesk 705 G1**.
+
+**Qualquer alteração indevida que misture outro `rc` mais fraco quebra a montagem
+das partições do HD real.** Já aconteceu: o agente substituiu o `rc.local` pelo
+do projeto (`minix/releasetools/girotron_x86.rc`, **106106 bytes**, sha
+`c92e5576…`) na montagem e **as unidades do HD desapareceram do Eolita**.
+
+Regras obrigatórias:
+- **NUNCA** substituir `usr/etc/rc.local` na camada llama2
+  (`_tools/Make-Llama2Image.sh` não tem de o tocar).
+- **NUNCA** acrescentar ao `rc` do arranque mounts novos (`procfs`, `devman`) nem
+  subir `/service/devman` antes do `mount` — mexe no RS exactamente na fase em
+  que o `at_wini`/`ahci` tomam o disco.
+- **NUNCA** arrancar o `hdaudio` (ou outro serviço que morre) no arranque do
+  desktop: coincide com a tomada do disco pelo `at_wini`/`ahci`.
+- Antes de entregar: extrair o `rc.local` da imagem e confirmar **109963 bytes /
+  sha `10bf8f898e462fd3…`**.---
+
+## REGRA: som só DEPOIS de montar as partições (NUNCA no boot) — 2026-12-14
+
+**O áudio só pode ser arrancado DEPOIS de as partições do HD estarem montadas.
+NUNCA no arranque.** Arrancar o `hdaudio` (ou outro serviço de som) no arranque do
+desktop coincide com a fase em que o `at_wini`/`ahci` tomam o disco e **parte as
+unidades do HD real**.
+
+Aplicação:
+- `som_activate()`/o som é **a pedido** (clique/volume no desktop), depois do
+  arranque e com as partições já montadas;
+- **NUNCA** pôr som no `rc.local` nem no arranque do desktop;
+- se o driver de som falhar, registar o estado em `/var/run/girotron-som.status`
+  — não insistir nem reiniciar serviços de disco.---
+
+## REGRA MASTER: LER o `.clinerules` ANTES de qualquer modificação no código — 2026-12-14
+
+**LER o `.clinerules` INTEIRO antes de qualquer modificação no código.** Nenhuma
+edição, build ou montagem de imagem começa sem rever o `.clinerules` e o
+`INVENTARIO-SMP-NONPAE-LLAMA2-MENU7.md`. Em especial:
+- `rc.local` = o da `girotron-15b-eolita-noscan.img` (109963 B, sha `10bf8f898e462fd3…`) — misturar outro `rc` parte as partições do HD real;
+- USB/PS2: `girotron_usb_controller=ohci` **sem** `girotron_usb_legacy` em todas as opções (teclado/rato independentes da seleção);
+- **som só depois de montar as partições** (nunca no boot);
+- **rede a pedido** (`girotron-netinit` monta o procfs + refresca o `pci`, fora do arranque).

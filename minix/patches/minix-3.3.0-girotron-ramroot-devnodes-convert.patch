@@ -1,0 +1,43 @@
+diff --git a/releasetools/x86_hdimage.sh b/releasetools/x86_hdimage.sh
+--- a/releasetools/x86_hdimage.sh
++++ b/releasetools/x86_hdimage.sh
+@@ -150,20 +150,29 @@
+ # FIX put "input somewhere clean"
+ #
+ if [ "${RAMROOT}" = "1" ]; then
+-	${CROSS_TOOLS}/nbmtree -c -p ${RAMROOT_METALOG_DIR:-${DESTDIR}} -k type,uid,gid,mode,size,time,link,device |
+-		${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device |
++	${CROSS_TOOLS}/nbmtree -c -p ${RAMROOT_METALOG_DIR:-${DESTDIR}} -k type,uid,gid,mode,size,time,link,device > ${IMG_DIR}/input.raw
++
++	if [ -n "${RAMROOT_EXTRA_MTREE:-}" ]; then
++		if [ ! -f "${RAMROOT_EXTRA_MTREE}" ]; then
++			echo "RAMROOT_EXTRA_MTREE not found: ${RAMROOT_EXTRA_MTREE}" >&2
++			exit 1
++		fi
++		cat "${RAMROOT_EXTRA_MTREE}" >> ${IMG_DIR}/input.raw
++	fi
++
++	${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device < ${IMG_DIR}/input.raw |
+ 		grep -F -v './SETS.' |
+ 		grep -F -v './boot/minix/.temp/' > ${IMG_DIR}/input
++	rm -f ${IMG_DIR}/input.raw
+ else
+ 	cat ${DESTDIR}/METALOG.sanitised | ${CROSS_TOOLS}/nbmtree -N ${DESTDIR}/etc -C -K device > ${IMG_DIR}/input
+-fi
+-
+-if [ -n "${RAMROOT_EXTRA_MTREE:-}" ]; then
+-	if [ ! -f "${RAMROOT_EXTRA_MTREE}" ]; then
+-		echo "RAMROOT_EXTRA_MTREE not found: ${RAMROOT_EXTRA_MTREE}" >&2
+-		exit 1
+-	fi
+-	cat "${RAMROOT_EXTRA_MTREE}" >> ${IMG_DIR}/input
++	if [ -n "${RAMROOT_EXTRA_MTREE:-}" ]; then
++		if [ ! -f "${RAMROOT_EXTRA_MTREE}" ]; then
++			echo "RAMROOT_EXTRA_MTREE not found: ${RAMROOT_EXTRA_MTREE}" >&2
++			exit 1
++		fi
++		cat "${RAMROOT_EXTRA_MTREE}" >> ${IMG_DIR}/input
++	fi
+ fi
+ 
+ # add rc (if any)

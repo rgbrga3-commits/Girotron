@@ -1,0 +1,103 @@
+diff --git a/minix/drivers/hid/pckbd/pckbd.h b/minix/drivers/hid/pckbd/pckbd.h
+--- a/minix/drivers/hid/pckbd/pckbd.h
++++ b/minix/drivers/hid/pckbd/pckbd.h
+@@ -14,9 +14,11 @@
+ #define KBC_RD_RAM_CCB	0x20	/* Read controller command byte */
+ #define KBC_WR_RAM_CCB	0x60	/* Write controller command byte */
+ #define KBC_DI_AUX	0xA7	/* Disable Auxiliary Device */
+ #define KBC_EN_AUX	0xA8	/* Enable Auxiliary Device */
++#define KBC_WR_AUX	0xD4	/* Write next byte to Auxiliary Device */
+ #define KBC_DI_KBD	0xAD	/* Disable Keybard Interface */
+ #define KBC_EN_KBD	0xAE	/* Enable Keybard Interface */
+ #define LED_CODE	0xED	/* command to keyboard to set LEDs */
++#define MOUSE_ENABLE_DATA	0xF4	/* Enable mouse data reporting */
+ 
+ #define KBC_WAIT_TIME	100000	/* wait this many usecs for a status update */
+diff --git a/minix/drivers/hid/pckbd/pckbd.c b/minix/drivers/hid/pckbd/pckbd.c
+--- a/minix/drivers/hid/pckbd/pckbd.c
++++ b/minix/drivers/hid/pckbd/pckbd.c
+@@ -207,21 +207,69 @@
+ /*
+  * Send a command to the keyboard, including data.
+  */
+ static void
+ kbc_cmd1(int cmd, int data)
+ {
+ 	int r;
+ 
+ 	kb_wait();
+ 	if ((r = sys_outb(KB_COMMAND, cmd)) != OK)
+ 		printf("PCKBD: cmd1 sys_outb() failed (1): %d\n", r);
+ 	kb_wait();
+ 	if ((r = sys_outb(KEYBD, data)) != OK)
+ 		printf("PCKBD: cmd1 sys_outb() failed (2): %d\n", r);
+ }
+ 
++/*
++ * Send a command to the auxiliary PS/2 device and consume its ACK.
++ */
++static int
++kbc_aux_cmd(unsigned char command)
++{
++	spin_t spin;
++	u32_t status, response;
++	int r;
++
++	if (!kb_wait())
++		return EIO;
++	if ((r = sys_outb(KB_COMMAND, KBC_WR_AUX)) != OK) {
++		printf("PCKBD: AUX command select failed: %d\n", r);
++		return r;
++	}
++	if (!kb_wait())
++		return EIO;
++	if ((r = sys_outb(KEYBD, command)) != OK) {
++		printf("PCKBD: AUX command write failed: %d\n", r);
++		return r;
++	}
++
++	SPIN_FOR(&spin, KBC_READ_TIME) {
++		if ((r = sys_inb(KB_STATUS, &status)) != OK) {
++			printf("PCKBD: AUX response status read failed: %d\n", r);
++			return r;
++		}
++		if (!(status & KB_OUT_FULL))
++			continue;
++		micro_delay(KBC_IN_DELAY);
++		if ((r = sys_inb(KEYBD, &response)) != OK) {
++			printf("PCKBD: AUX response read failed: %d\n", r);
++			return r;
++		}
++		if (status & KB_AUX_BYTE) {
++			if (response == KB_ACK)
++				return OK;
++			printf("PCKBD: AUX command 0x%x returned 0x%x\n",
++			    command, response);
++			return EIO;
++		}
++	}
++
++	printf("PCKBD: AUX command 0x%x timed out\n", command);
++	return EIO;
++}
++
+ /*
+  * Wait at most one second for a byte from the keyboard or the controller.
+  */
+ static int
+ kbc_read(void)
+@@ -287,11 +335,14 @@
+ 	/* Re-enable the keyboard device. */
+ 	kbc_cmd0(KBC_EN_KBD);
+ 
+ 	/* Enable the AUX device. */
+ 	kbc_cmd0(KBC_EN_AUX);
++	/* Enable mouse data reporting; the AUX controller port alone is insufficient. */
++	if ((r = kbc_aux_cmd(MOUSE_ENABLE_DATA)) != OK)
++		printf("PCKBD: mouse data reporting unavailable: %d\n", r);
+ 
+ 	/* Set the initial LED state. */
+ 	kb_wait();
+ 
+ 	set_leds(0);
+ }

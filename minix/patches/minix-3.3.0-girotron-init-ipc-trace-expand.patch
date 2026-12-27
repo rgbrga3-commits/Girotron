@@ -1,0 +1,12 @@
+diff --git a/minix/kernel/proc.c b/minix/kernel/proc.c
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -432,7 +432,7 @@
+       printf("GIROTRON: init entered IPC call=%d dst=%d\n",
+           call_nr, src_dst_e);
+   }
+-  if (caller_ptr->p_nr == INIT_PROC_NR && girotron_init_ipc_count < 12) {
++  if (caller_ptr->p_nr == INIT_PROC_NR && girotron_init_ipc_count < 48) {
+       girotron_init_ipc_pending = ++girotron_init_ipc_count;
+       printf("GIROTRON: init IPC enter #%d call=%d dst=%d\n",
+           girotron_init_ipc_pending, call_nr, src_dst_e);

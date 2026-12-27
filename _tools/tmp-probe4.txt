@@ -1,0 +1,133 @@
+== rc.local: usb_hid / ps2 / kbdmux ==
+599:            /service/input -dev /dev/kbdmux || true
+603:        # O rato nao e opcional: o desktop so arranca com /dev/kbdmux E
+604:        # /dev/mousemux abertos (open_input_devices). O mousemux e servido pelo
+606:        # a emulacao que o BIOS faz do rato USB) e do usb_hid (rato USB).
+615:        if [ -c /dev/kbdmux ]; then input_kbd_state=presente; fi
+616:        if [ -c /dev/mousemux ]; then input_mouse_state=presente; fi
+617:        boot_status "GiroTron: entrada kbdmux=$input_kbd_state mousemux=$input_mouse_state (o desktop exige os dois)"
+619:            write_component_status input "ativo (kbdmux+mousemux)"
+621:            write_component_status input "ativo (sem mousemux: rato ausente)"
+1053:    # POLITICA 2026-12-12 (USB-ERROS-E-RESOLUCOES.md §40, opcao 4 escolhida
+1545:            # (o dump do log do usb_hid foi retirado: com ele o serial parava em
+1548:            # diz se o usb_hid chegou a reconhecer um rato e se o servico input
+1550:            # /var/run/girotron-usb-hid.log (o /dev/tty00 recusa escrita com o
+1552:            if [ -r /var/run/girotron-usb-hid.log ]; then
+1553:                hid_lines=$(/usr/bin/wc -l \
+1554:                    </var/run/girotron-usb-hid.log 2>>"$rc_error_log") ||
+1555:                    hid_lines=0
+1556:                hid_mouse=$(/usr/bin/grep -c 'as mouse' \
+1557:                    /var/run/girotron-usb-hid.log 2>>"$rc_error_log") ||
+1558:                    hid_mouse=0
+1559:                hid_kbd=$(/usr/bin/grep -c 'as keyboard' \
+1560:                    /var/run/girotron-usb-hid.log 2>>"$rc_error_log") ||
+1561:                    hid_kbd=0
+1562:                hid_ready=$(/usr/bin/grep -c 'input server configured' \
+1563:                    /var/run/girotron-usb-hid.log 2>>"$rc_error_log") ||
+1564:                    hid_ready=0
+1565:                boot_status "GiroTron: usb_hid log linhas=$hid_lines teclado=$hid_kbd rato=$hid_mouse configurados=$hid_ready"
+1567:                boot_status "GiroTron: usb_hid ainda sem log (nenhum driver HID lancado)"
+1576:        # Rato USB nativo (usb_hid emula o dispositivo para o servidor input,
+1577:        # que o publica em /dev/mousemux). Sem estes nos o rato USB nunca
+1584:        if [ -c /dev/mousemux ]; then
+1589:        boot_status "GiroTron: rato USB nos:${usb_mouse_nodes:- nenhum}; mousemux=$usb_mouse_mux"
+== rc.local: linhas do arranque (primeiras 40) ==
+# O diagnostico do arranque nunca pode bloquear o arranque. No PC real, com
+# o VBE ativo, ninguem le /dev/console: a escrita enchia o buffer e o worker do
+# rc ficava preso ali -- foi o que o sonda.txt de 2026-11-24 mostrou (o lock do
+# PCI por remover, o usbd nunca lancado e o boot.log a parar a meio, sem um
+# unico timeout). Por isso o registo em ficheiro (a fonte da sonda) e escrito
+# SEMPRE primeiro e o eco no ecra/serie passa por terminal_echo, que nunca
+# espera e se desliga sozinho quando probe_terminal prova que o terminal enche.
+#
+# Regra R1/R2 do PROCEDIMENTO-GERAL.md: o ficheiro e a via; este sink e so eco.
+# A escrita vai para segundo plano ( `&` ), logo um terminal morto ou cheio
+# nunca atrasa nem prende o arranque.
+girotron_terminal_sink=/dev/tty00
+girotron_terminal_ok=unknown
+girotron_terminal_echoes=0
+girotron_terminal_echo_limit=400
+if [ -f /etc/girotron-minixai-force-scalar ]; then
+    MINIXAI_FORCE_SCALAR=1
+    export MINIXAI_FORCE_SCALAR
+fi
+# Texto de arranque no ecra: enquanto o servico de framebuffer nao toma o modo,
+# o console e o ecra de texto VGA e e ali que o operador ve a carga (modulos,
+# servicos, memoria). O marcador abaixo e criado no handoff do VBE
+# (launch_desktop): a partir dele o texto deixa de fazer sentido e o eco para --
+# quem manda e o primeiro frame da interface.
+girotron_vbe_handoff_file=/var/run/girotron-vbe-handoff
+
+terminal_echo()
+{
+    [ "$girotron_terminal_ok" != "no" ] || return 0
+    [ "$girotron_terminal_echoes" -lt "$girotron_terminal_echo_limit" ] ||
+        return 0
+    girotron_terminal_echoes=$((girotron_terminal_echoes + 1))
+    printf '%s\n' "$1" >"$girotron_terminal_sink" 2>/dev/null &
+    # O eco para o console so vale enquanto o modo grafico nao esta posto: e o
+    # que faz o arranque ter texto no ecra (o menu VBE sozinho deixava o ecra
+    # preto desde o fim dos modulos ate ao primeiro frame). A escrita e sempre
+    # em segundo plano, logo um console morto nunca prende o rc.
+    if [ ! -f "$girotron_vbe_handoff_file" ]; then
+        printf '%s\n' "$1" >/dev/console 2>/dev/null &
+    fi
+== QEMU runner: ohci/ehci/usb ==
+Run-GiroTron-Llama2-QEMU.sh:4:# (machine q35, ati-vga, cpu Opteron_G5, 4 CPUs, 1024M, controlador OHCI).
+Run-GiroTron-Llama2-QEMU.sh:42:  -boot order=c,menu=off -accel tcg -device pci-ohci,id=ohci \
+Run-GiroTron-QEMU-Image.py:13:and, to exercise the UHCI HCD instead of the default OHCI, with the pendrive on
+Run-GiroTron-QEMU-Image.py:43:QEMU_DEFAULT_USB_CONTROLLER = "ohci"
+Run-GiroTron-QEMU-Image.py:48:# The default OHCI profile matches the full/low-speed USB HID devices used by
+Run-GiroTron-QEMU-Image.py:52:# EHCI cannot host full-speed devices, so --usb-controller ehci should also use
+Run-GiroTron-QEMU-Image.py:57:    "ehci": {"device": "usb-ehci,id=ehci", "bus": "ehci.0", "ports": 6},
+Run-GiroTron-QEMU-Image.py:60:    "ohci": {"device": "pci-ohci,id=ohci", "bus": "ohci.0", "ports": 3},
+Run-GiroTron-QEMU-Image.py:63:BOOT_MENU_HCD_KEYS = {"uhci": 3, "ohci": 4, "ehci": 5, "xhci": 6}
+Run-GiroTron-QEMU-Image.py:325:    "EHCI: controller ready",
+Run-GiroTron-QEMU-Image.py:326:    "EHCI: no PCI class 0x0c0320 controller found",
+Run-GiroTron-QEMU-Image.py:609:                 "usb-kbd,bus={},port={},id=usbkbd".format(bus, usb_port)]
+Run-GiroTron-QEMU-Image.py:614:                 "usb-mouse,bus={},port={},id=usbmouse".format(bus, usb_port)]
+Run-GiroTron-QEMU-Image.py:929:                             "guest: 'ohci' (default, 3 ports), 'xhci' "
+Run-GiroTron-QEMU-Image.py:930:                             "(4 ports), 'ehci' (6 ports) or 'uhci' "
+== /usr/bin /bin da imagem: nomes com key/hid/sim/helper ==
+-    194966 ino=21    /bin/loadkeys
+-      1101 ino=636   /etc/devmand/usb_hid.cfg
+-       228 ino=655   /etc/system.conf.d/usb_hid
+-    247074 ino=744   /service/usb_hid
+-    227306 ino=910   /usr/bin/infokey
+-    201106 ino=927   /usr/bin/lesskey
+d       128 ino=1142  /usr/games/hide
+-      4518 ino=1864  /usr/include/minix/keymap.h
+-      5016 ino=2169  /usr/include/sys/simplelock.h
+d      1344 ino=2539  /usr/lib/keymaps
+-      2788 ino=2540  /usr/lib/keymaps/abnt2.map
+-      2788 ino=2541  /usr/lib/keymaps/dvorak.map
+-      2788 ino=2542  /usr/lib/keymaps/french.map
+-      2788 ino=2543  /usr/lib/keymaps/german.map
+-      2788 ino=2544  /usr/lib/keymaps/italian.map
+-      2788 ino=2545  /usr/lib/keymaps/japanese.map
+-      2788 ino=2546  /usr/lib/keymaps/latin-america.map
+-      2788 ino=2547  /usr/lib/keymaps/norwegian.map
+-      2788 ino=2548  /usr/lib/keymaps/polish.map
+-      2788 ino=2549  /usr/lib/keymaps/portuguese.map
+-      2788 ino=2550  /usr/lib/keymaps/russian-cp1251.map
+-      2788 ino=2551  /usr/lib/keymaps/russian-cp866.map
+-      2788 ino=2552  /usr/lib/keymaps/russian.map
+-      2788 ino=2553  /usr/lib/keymaps/scandinavian.map
+-      2788 ino=2554  /usr/lib/keymaps/spanish.map
+-      2788 ino=2555  /usr/lib/keymaps/uk.map
+-      2788 ino=2556  /usr/lib/keymaps/ukraine-koi8-u.map
+-      2788 ino=2557  /usr/lib/keymaps/us-std.map
+-      2788 ino=2558  /usr/lib/keymaps/us-swap.map
+-      1330 ino=2672  /usr/man/man1/infokey.1
+-      9394 ino=2689  /usr/man/man1/lesskey.1
+-       597 ino=2694  /usr/man/man1/loadkeys.1
+-      3989 ino=3388  /usr/man/man3/cdbw_put_key.3
+-      2827 ino=3499  /usr/man/man3/curses_keyname.3
+-      6688 ino=3524  /usr/man/man3/dbm_firstkey.3
+-      6688 ino=3525  /usr/man/man3/dbm_nextkey.3
+-     16181 ino=3531  /usr/man/man3/define_key.3
+-      2827 ino=4150  /usr/man/man3/keyname.3
+-     16181 ino=4151  /usr/man/man3/keypad.3
+-     12101 ino=4505  /usr/man/man3/prop_dictionary_all_keys.3
+== total de entradas ==
+6395

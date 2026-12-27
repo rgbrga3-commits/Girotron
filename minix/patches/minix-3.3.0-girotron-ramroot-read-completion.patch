@@ -1,0 +1,10 @@
+diff --git a/minix/drivers/storage/memory/memory.c b/minix/drivers/storage/memory/memory.c
+--- a/minix/drivers/storage/memory/memory.c
++++ b/minix/drivers/storage/memory/memory.c
+@@ -516,4 +516,6 @@
+ 		}
++		if (minor == IMGRD_DEV && position == 0)
++			printf("memory: imgrd safecopy returned %d\n", r);
+ 		if(r != OK) {
+ 			panic("I/O copy failed: %d", r);
+ 		}

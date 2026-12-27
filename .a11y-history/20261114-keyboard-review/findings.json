@@ -1,0 +1,45 @@
+{
+  "skill": "desktop-a11y-specialist",
+  "scope": [
+    "C:\\Users\\Windows\\Downloads\\projetos\\girotron-minix\\minix\\commands\\girotron\\girotron_desktop.c"
+  ],
+  "findings": [
+    {
+      "rule": "DESKTOP-KEYBOARD-001",
+      "wcag": "2.1.1 A",
+      "severity": "serious",
+      "confidence": "high",
+      "location": "girotron_desktop.c:1449-1457",
+      "summary": "A runtime mouse read error exits the desktop even when the keyboard is available.",
+      "fix": "Treat mouse read errors as loss of an optional device: mark the mouse unavailable, close and disable its file descriptor, refresh the status display, and continue the keyboard event loop.",
+      "evidence": "The mouse read-error branch logs the error and executes break."
+    },
+    {
+      "rule": "DESKTOP-KEYBOARD-002",
+      "wcag": "2.1.1 A",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "girotron_desktop.c:993-1015",
+      "summary": "The window controls provide mouse-only minimize and maximize actions with no keyboard equivalent.",
+      "fix": "Provide keyboard-operable minimize and maximize/restore actions, expose them in the desktop's keyboard instructions, and show which action has focus.",
+      "evidence": "click_window handles the title-bar minimize and maximize regions; handle_key has no corresponding actions."
+    },
+    {
+      "rule": "DESKTOP-FOCUS-001",
+      "wcag": "2.4.7 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "girotron_desktop.c:375-378, 1167-1178, 1227-1232",
+      "summary": "The memory query accepts typing without a visible caret or distinct focused-field indicator.",
+      "fix": "Track query-field focus explicitly and render a clear focus indicator and caret while typing; make the control's focus state visually distinct from the mode toggle.",
+      "evidence": "The query is drawn as text on a filled rectangle, while keyboard input appends to it whenever the memory window is active."
+    }
+  ],
+  "passed": [
+    "The dock can be traversed by keyboard and its selected item opened with Enter; Escape closes the active window.",
+    "Failure to open the mouse device at startup is non-fatal and the desktop continues with keyboard input."
+  ],
+  "notes": [
+    "Static source review only; device-failure behavior was not runtime-tested."
+  ]
+}

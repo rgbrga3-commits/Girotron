@@ -1,0 +1,60 @@
+diff --git a/minix/servers/rs/main.c b/minix/servers/rs/main.c
+--- a/minix/servers/rs/main.c
++++ b/minix/servers/rs/main.c
+@@ -96,7 +96,10 @@
+           /* Handler functions are responsible for permission checking. */
+           switch(call_nr) {
+           /* User requests. */
+-	  case RS_UP:		result = do_up(&m);		break;
++	  case RS_UP:
++			result = do_up(&m);
++			printf("PAE RS_UP_RESULT: source=%d result=%d\n", who_e, result);
++			break;
+           case RS_DOWN: 	result = do_down(&m); 		break;
+           case RS_REFRESH: 	result = do_refresh(&m); 	break;
+           case RS_RESTART: 	result = do_restart(&m); 	break;
+diff --git a/minix/servers/rs/request.c b/minix/servers/rs/request.c
+--- a/minix/servers/rs/request.c
++++ b/minix/servers/rs/request.c
+@@ -23,8 +23,10 @@
+   int noblock;
+ 
+   /* Check if the call can be allowed. */
+-  if((r = check_call_permission(m_ptr->m_source, RS_UP, NULL)) != OK)
+-      return r;
++  if((r = check_call_permission(m_ptr->m_source, RS_UP, NULL)) != OK) {
++      printf("PAE RS_UP_STAGE: permission=%d\n", r);
++      return r;
++  }
+ 
+   /* Allocate a new system service slot. */
+   r = alloc_slot(&rp);
+@@ -37,10 +39,12 @@
+   /* Copy the request structure. */
+   r = copy_rs_start(m_ptr->m_source, m_ptr->m_rs_req.addr, &rs_start);
+   if (r != OK) {
++      printf("PAE RS_UP_STAGE: copy_rs_start=%d\n", r);
+       return r;
+   }
+   r = check_request(&rs_start);
+   if (r != OK) {
++      printf("PAE RS_UP_STAGE: check_request=%d\n", r);
+       return r;
+   }
+   noblock = (rs_start.rss_flags & RSS_NOBLOCK);
+@@ -48,6 +52,7 @@
+   /* Initialize the slot as requested. */
+   r = init_slot(rp, &rs_start, m_ptr->m_source);
+   if(r != OK) {
++      printf("PAE RS_UP_STAGE: init_slot=%d\n", r);
+       printf("RS: do_up: unable to init the new slot: %d\n", r);
+       return r;
+   }
+@@ -67,6 +72,7 @@
+   /* All information was gathered. Now try to start the system service. */
+   r = start_service(rp);
+   if(r != OK) {
++      printf("PAE RS_UP_STAGE: start_service=%d\n", r);
+       return r;
+   }
+ 

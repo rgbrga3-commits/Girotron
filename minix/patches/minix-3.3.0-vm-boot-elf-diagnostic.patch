@@ -1,0 +1,24 @@
+diff --git a/minix/servers/vm/main.c b/minix/servers/vm/main.c
+--- a/minix/servers/vm/main.c
++++ b/minix/servers/vm/main.c
+@@ -279,6 +279,7 @@
+ 	struct ps_strings *psp;
+ 
+ 	int vsp = 0;	/* (virtual) Stack pointer in new address space. */
++	int load_error;
+ 	char *argv[] = { ip->proc_name, NULL };
+ 	char *envp[] = { NULL };
+ 	char *path = ip->proc_name;
+@@ -317,9 +318,9 @@
+ 	execi->allocmem_prealloc_cleared = libexec_alloc_vm_prealloc;
+ 	execi->allocmem_ondemand = libexec_alloc_vm_ondemand;
+ 
+-	if (libexec_load_elf(execi) != OK)
+-		panic("vm: boot process load of process %s (ep=%d) failed\n", 
+-			execi->progname, vmp->vm_endpoint);
++	if ((load_error = libexec_load_elf(execi)) != OK)
++		panic("vm: boot process load of process %s (ep=%d) failed: error %d\n",
++			execi->progname, vmp->vm_endpoint, load_error);
+ 
+ 	/* Setup a minimal stack. */
+ 	minix_stack_params(path, argv, envp, &frame_size, &overflow, &argc,

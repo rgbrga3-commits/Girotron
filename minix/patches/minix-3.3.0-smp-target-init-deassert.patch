@@ -1,0 +1,11 @@
+diff --git a/minix/kernel/arch/i386/apic.c b/minix/kernel/arch/i386/apic.c
+--- a/minix/kernel/arch/i386/apic.c
++++ b/minix/kernel/arch/i386/apic.c
+@@ -1074,4 +1074,4 @@
+-	/* Deassert INIT for all other processors. */
++	/* Deassert INIT only for the target APIC. */
+ 	(void)lapic_errstatus();
+-	lapic_write(LAPIC_ICR1, APIC_ICR_DEST_ALL_BUT_SELF |
+-	    APIC_ICR_DM_INIT | APIC_ICR_TM_LEVEL);
++	lapic_write(LAPIC_ICR2, cpuid2apicid[cpu] << 24);
++	lapic_write(LAPIC_ICR1, APIC_ICR_DM_INIT | APIC_ICR_TM_LEVEL);

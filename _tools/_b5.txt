@@ -1,0 +1,21 @@
+===BUILD-DEVMAND===
+head: invalid trailing option -- 
+Try 'head --help' for more information.
+===SRC-LIST===
+Makefile
+bind.c
+buf.c
+device.c
+devinfo.h
+devman.h
+main.c
+obj
+proto.h
+===MAIN-GREP===
+head: invalid trailing option -- 
+Try 'head --help' for more information.
+===CFG===
+head: invalid trailing option -- 
+Try 'head --help' for more information.
+===SYSCONF-D-DEVMAND===
+/mnt/c/Users/Windows/Downloads/projetos/girotron-minix/_tools/_probe.sh: 12: head: not found

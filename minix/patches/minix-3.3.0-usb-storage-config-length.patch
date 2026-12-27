@@ -1,0 +1,34 @@
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.c b/minix/drivers/usb/usb_storage/usb_storage.c
+--- a/minix/drivers/usb/usb_storage/usb_storage.c
++++ b/minix/drivers/usb/usb_storage/usb_storage.c
+@@ -1711,1 +1711,2 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 	unsigned int cur_byte;
++	unsigned int config_length;
+@@ -1718,7 +1719,22 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 	/* Parse descriptors to get endpoints */
++	if (buf_len < USB_CONFIG_DESCRIPTOR_SIZE) {
++		MASS_TRACE("configuration descriptor header is truncated");
++		return EXIT_FAILURE;
++	}
++	if (desc_buf[0] != USB_CONFIG_DESCRIPTOR_SIZE ||
++	    desc_buf[1] != UDESC_CONFIG) {
++		MASS_TRACE("invalid configuration descriptor header");
++		return EXIT_FAILURE;
++	}
++	config_length = UGETW(((usb_config_descriptor_t *)desc_buf)->wTotalLength);
++	if (config_length < USB_CONFIG_DESCRIPTOR_SIZE ||
++	    config_length > buf_len) {
++		MASS_TRACE("invalid configuration descriptor total length");
++		return EXIT_FAILURE;
++	}
+ 	ep_in->ep_num = URB_INVALID_EP;
+ 	ep_out->ep_num = URB_INVALID_EP;
+ 	valid_interface = 0;
+ 	cur_byte = 0;
+ 
+-	while (cur_byte < buf_len) {
++	while (cur_byte < config_length) {
+@@ -1732,2 +1748,2 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 		if ((cur_desc->bLength > 3) &&
+-			(cur_byte + cur_desc->bLength <= buf_len)) {
++			(cur_byte + cur_desc->bLength <= config_length)) {

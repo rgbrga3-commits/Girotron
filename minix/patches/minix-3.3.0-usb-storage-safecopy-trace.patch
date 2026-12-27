@@ -1,0 +1,27 @@
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.c b/minix/drivers/usb/usb_storage/usb_storage.c
+--- a/minix/drivers/usb/usb_storage/usb_storage.c
++++ b/minix/drivers/usb/usb_storage/usb_storage.c
+@@ -849,6 +849,7 @@ mass_storage_write(unsigned long sector_number,
+ 	MASS_DEBUG_DUMP;
+ 
+ 	/* Initialize locals */
++	MASS_TRACE("block write reached storage buffer copy");
+ 	cur_iov.remaining_bytes = 0;	/* No IO vector initially */
+ 	cur_iov.iov_idx = 0;		/* Starting from first vector */
+ 	bytes_already_written = 0;	/* Nothing copied yet */
+@@ -917,6 +918,7 @@ mass_storage_write(unsigned long sector_number,
+ 						(vir_bytes)
+ 						(&buffer[buf_offset]),
+ 						copy_len))) {
++						MASS_TRACE("write data grant copy failed");
+ 						MASS_MSG("sys_safecopyfrom "
+ 							"failed");
+ 						return copy_res;
+ 					}
+ 				}
+ 
++				MASS_TRACE("write data grant copy succeeded");
+ 				/* Alter current state of copying */
+ 				buf_offset += copy_len;
+ 				cur_iov.offset += copy_len;
+ 				cur_iov.remaining_bytes -= copy_len;

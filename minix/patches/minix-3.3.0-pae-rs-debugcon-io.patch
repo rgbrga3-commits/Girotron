@@ -1,0 +1,12 @@
+diff --git a/etc/system.conf b/etc/system.conf
+--- a/etc/system.conf
++++ b/etc/system.conf
+@@ -13,7 +13,7 @@
+ 		RS_MEMCTL	# 42
+ 		PROCCTL
+ 		;
+-	io	NONE;		# No I/O range allowed
++	io	e9;		# QEMU debugcon output for RS_UP diagnostics
+ 	irq	NONE;		# No IRQ allowed
+ 	sigmgr        SELF;	# Signal manager is SELF
+ 	scheduler   KERNEL;	# Scheduler is KERNEL

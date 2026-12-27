@@ -1,0 +1,12 @@
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -18,6 +18,8 @@
+ #include <usbd/hcd_common.h>
+ #include <usbd/hcd_interface.h>
+ #include <usbd/hcd_platforms.h>
+ #include <usbd/usbd_common.h>
+ 
++void xhci_pci_deinit(void);
++
+ #define XHCI_MAX_SLOTS			255u

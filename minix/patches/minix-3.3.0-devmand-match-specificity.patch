@@ -1,0 +1,100 @@
+diff --git a/minix/commands/devmand/main.c b/minix/commands/devmand/main.c
+--- a/minix/commands/devmand/main.c
++++ b/minix/commands/devmand/main.c
+@@ -379,32 +379,42 @@
+ static int
+ match_usb_id(struct devmand_usb_match_id *mid, struct usb_device_id *id)
+ {
+-	int res = 1;
+ 	unsigned long match = mid->match_flags;
+ 	struct usb_device_id *_id = &mid->match_id;
++	int score = 0;
+ 
+-	if (match & USB_MATCH_ID_VENDOR)
+-		if (id->idVendor != _id->idVendor) res = 0;
+-	if (match & USB_MATCH_ID_PRODUCT)
+-		if (id->idProduct != _id->idProduct) res = 0;
+-	if (match & USB_MATCH_BCD_DEVICE)
+-		if (id->bcdDevice != _id->bcdDevice) res = 0;
+-	if (match & USB_MATCH_DEVICE_PROTOCOL)
+-		if (id->bDeviceProtocol != _id->bDeviceProtocol) res = 0;
+-	if (match & USB_MATCH_DEVICE_SUBCLASS)
+-		if (id->bDeviceSubClass != _id->bDeviceSubClass) res = 0;
+-	if (match & USB_MATCH_DEVICE_PROTOCOL)
+-		if (id->bDeviceProtocol != _id->bDeviceProtocol) res = 0;
+-	if (match & USB_MATCH_INTERFACE_CLASS)
+-		if (id->bInterfaceClass != _id->bInterfaceClass) res = 0;
+-	if (match & USB_MATCH_INTERFACE_SUBCLASS)
+-		if (id->bInterfaceSubClass != _id->bInterfaceSubClass) res = 0;
+-	if (match & USB_MATCH_INTERFACE_PROTOCOL)
+-		if (id->bInterfaceProtocol != _id->bInterfaceProtocol) res = 0;
+-
+-	if (match == 0UL) {
+-		res = 0;
+-	}
+-
+-	return res;
++	if (match == 0UL)
++		return -1;
++
++	if (match & USB_MATCH_ID_VENDOR) {
++		if (id->idVendor != _id->idVendor) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_ID_PRODUCT) {
++		if (id->idProduct != _id->idProduct) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_BCD_DEVICE) {
++		if (id->bcdDevice != _id->bcdDevice) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_DEVICE_CLASS) {
++		if (id->bDeviceClass != _id->bDeviceClass) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_DEVICE_SUBCLASS) {
++		if (id->bDeviceSubClass != _id->bDeviceSubClass) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_DEVICE_PROTOCOL) {
++		if (id->bDeviceProtocol != _id->bDeviceProtocol) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_INTERFACE_CLASS) {
++		if (id->bInterfaceClass != _id->bInterfaceClass) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_INTERFACE_SUBCLASS) {
++		if (id->bInterfaceSubClass != _id->bInterfaceSubClass) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_INTERFACE_PROTOCOL) {
++		if (id->bInterfaceProtocol != _id->bInterfaceProtocol) return -1;
++		score++;
++	}
++
++	return score;
+ }
+@@ -415,15 +425,22 @@
+ match_usb_driver(struct usb_device_id *id)
+ {
+ 	struct devmand_usb_driver *driver;
+ 	struct devmand_usb_match_id *mid;
++	struct devmand_usb_driver *best = NULL;
++	int score, best_score = -1;
+ 
+ 	LIST_FOREACH(driver, &drivers, list) {
+ 		LIST_FOREACH(mid, &driver->ids, list) {
+-			if (match_usb_id(mid, id)) {
+-				return driver;
++			score = match_usb_id(mid, id);
++			if (score > best_score) {
++				best = driver;
++				best_score = score;
+ 			}
+ 		}
+ 	}
+-	return NULL;
++	return best;
+ }

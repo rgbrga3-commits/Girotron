@@ -1,0 +1,4 @@
+#   compile  ethprobe/ethprobe.o
+/root/minix-src/obj/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc -O2  -std=gnu99       --sysroot=/root/minix-src/obj/destdir.girotron  -c    ethprobe.c
+#      link  ethprobe/ethprobe
+/root/minix-src/obj/tooldir.Linux-4.4.0-19041-Microsoft-x86_64/bin/i586-elf32-minix-gcc    --sysroot=/root/minix-src/obj/destdir.girotron -L /root/minix-src/obj/destdir.girotron/usr/lib   -static  -o ethprobe  ethprobe.o  -lsys -lasyn -lterminfo    

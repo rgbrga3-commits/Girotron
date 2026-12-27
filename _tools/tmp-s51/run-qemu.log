@@ -1,0 +1,4 @@
+qemu pid 764 monitor tcp:5631
+serial: 20482 bytes
+True
+qemu parado

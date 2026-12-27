@@ -1,0 +1,15 @@
+diff --git a/sys/arch/i386/stand/lib/biosdisk_ll.c b/sys/arch/i386/stand/lib/biosdisk_ll.c
+--- a/sys/arch/i386/stand/lib/biosdisk_ll.c
++++ b/sys/arch/i386/stand/lib/biosdisk_ll.c
+@@ -273,6 +273,11 @@
+ 			}
+ 
+ 			while ((nsec = do_read(d, dblk, maxsecs, trbuf)) < 0) {
++				if (!cold && maxsecs > num) {
++					maxsecs = num;
++					retries = BIOSDISK_RETRIES;
++					continue;
++				}
+ #ifdef DISK_DEBUG
+ 				if (!cold)
+ 					printf("read error dblk %"PRId64"-%"PRId64"\n",

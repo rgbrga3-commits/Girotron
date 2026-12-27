@@ -1,0 +1,146 @@
+﻿# Casa pelo ID do dispositivo (vendor:device) onde ele estiver na linha.
+# O codigo antigo usava um awk posicional ($2 era a classe e $3 o ID, com o
+# filtro "2/0/"); se o formato do /proc/pci nao for exatamente esse, NUNCA casa
+# e o resultado e um "SEM-DRIVER" que parece falta de hardware (visto em
+# 2026-12-02: o operador correu o inet quatro vezes e nunca passou daqui).
+#
+# BUG CORRIGIDO (2026-12-09, HP EliteDesk 705 G1): o procfs imprime o ID em
+# MAIUSCULAS (buf_printf "%04X:%04X", ver minix/fs/procfs/root.c) enquanto o
+# /etc/girotron-net-pci lista minusculas. Com `grep -q` (case-sensitive) o
+# `10ec:8168` do ficheiro nunca casava com o `10EC:8168` do /proc/pci: o
+# resultado era SEM-DRIVER em todas as maquinas, com a placa presente. Agora a
+# comparacao e case-insensitive (`grep -qi`).
+drv=
+while read -r pci_id pci_driver; do
+    [ -n "$pci_id" ] || continue
+    [ -n "$pci_driver" ] || continue
+    if grep -qi "$pci_id" /var/run/girotron-net-pci.log 2>/dev/null; then
+        drv=$pci_driver
+        break
+    fi
+done </etc/girotron-net-pci
+if [ -n "$drv" ]; then
+    if [ ! -x "/service/$drv" ]; then
+        echo "SEM-BINARIO driver=$drv" >"$net_status"
+        net_console "SEM-BINARIO driver=$drv"
+        exit 1
+    fi
+    echo "a testar /service/$drv"
+    # 2026-12-21: se o driver do inventario nao ficar ACTIVO (215 = morreu),
+    # nao se desiste com DRIVER-FALHOU: cai-se na tentativa directa dos outros
+    # candidatos (era isto que deixava a rede sem driver numa maquina cujo
+    # inventario estava errado).
+    if ! try_driver "$drv"; then
+        echo "DRIVER-FALHOU driver=$drv (a tentar os outros candidatos)"
+        for cand in rtl8169 e1000 rtl8139 virtio_net; do
+            [ "$cand" = "$drv" ] && continue
+            if try_driver "$cand"; then
+                break
+            fi
+        done
+        if [ -z "$net_driver" ]; then
+            echo "DRIVER-FALHOU driver=$drv" >"$net_status"
+            net_console "DRIVER-FALHOU driver=$drv"
+            exit 1
+        fi
+    fi
+fi
+fi
+if [ -z "$net_driver" ]; then
+    # Nao basta dizer "sem driver": a proxima leitura precisa de saber o que a
+    # maquina tem. O inventario bruto do /proc/pci fica guardado e uma copia
+    # curta vai para um ficheiro que a sonda mostra -- assim "SEM-DRIVER"
+    # deixa de ser cego (o formato do /proc/pci pode nao ter os campos que se
+    # esperava; o ficheiro mostra-o como esta).
+    echo "SEM-DRIVER: nenhum driver ethernet respondeu ao PCI"
+    head -10 /var/run/girotron-net-pci.log >/var/run/girotron-net-devices.log \
+        2>/dev/null || :
+    if [ -s /var/run/girotron-net-devices.log ]; then
+        echo "SEM-DRIVER: o /proc/pci diz isto (inventario completo em /var/run/girotron-net-pci.log):"
+        cat /var/run/girotron-net-devices.log
+    else
+        echo "SEM-DRIVER: o /proc/pci nao devolveu nada"
+    fi
+    echo "SEM-DRIVER (ver /var/run/girotron-net-pci.log)" >"$net_status"
+    exit 1
+fi
+
+# 2. configuracao do inet -------------------------------------------------
+# The image defers INET; there is no psip service to tear down.
+printf 'eth0 %s 0 { default; };\n' "$net_driver" >/etc/inet.conf
+echo "inet.conf: $(cat /etc/inet.conf 2>/dev/null)"
+
+# 3. iniciar uma vez ------------------------------------------------------
+if [ ! -f /var/run/girotron-inet.started ]; then
+# TECTO CURTO (2026-12-20): 8 s (era 15) para o rato nao ficar preso no VFS.
+if ! bounded 8 /bin/service -c up /service/inet -dev /dev/ip; then
+    echo "INET-FALHOU: o inet nao subiu com $net_driver"
+    echo "INET-FALHOU driver=$net_driver" >"$net_status"
+    exit 1
+fi
+: >/var/run/girotron-inet.started
+fi
+echo "inet ativo com $net_driver"
+net_console "inet ativo com $net_driver"
+
+# 4. endereco -------------------------------------------------------------
+if [ "$net_mode" = "estatico" ] && [ -n "$net_cfg_ip" ]; then
+    if [ -r /var/run/girotron-dhcp.pid ]; then
+        dhcp_pid=$(cat /var/run/girotron-dhcp.pid)
+        case "$dhcp_pid" in
+        ''|*[!0-9]*) ;;
+        *) kill "$dhcp_pid" 2>/dev/null || true ;;
+        esac
+        rm -f /var/run/girotron-dhcp.pid
+    fi
+    # IP estatico escolhido no modal CONFIGURAR INTERNET (CTRL+ALT+N).
+    echo "modo estatico: ip=$net_cfg_ip mascara=${net_cfg_mask:-255.255.255.0} gw=${net_cfg_gw:-sem}"
+    if bounded 8 ifconfig -I /dev/ip0 -h "$net_cfg_ip" -n "${net_cfg_mask:-255.255.255.0}"; then
+        net_ip=$net_cfg_ip
+        echo "ifconfig: address $net_ip"
+        if [ -n "$net_cfg_gw" ]; then
+            if bounded 8 add_route -g "$net_cfg_gw"; then
+                echo "gateway por omissao: $net_cfg_gw"
+            else
+                echo "aviso: add_route ($net_cfg_gw) falhou"
+                echo "SEM-ROTA driver=$net_driver ip=$net_ip gw=$net_cfg_gw" >"$net_status"
+                exit 1
+            fi
+        fi
+    else
+        echo "aviso: ifconfig (ip estatico $net_cfg_ip) falhou"
+    fi
+else
+    # DHCP: o ifconfig do MINIX escreve "address <ip>" (nao "inet <ip>").
+    # Espera ate ~15 s pelo endereco (o DHCP pode demorar).
+    dhcp_pid=
+    if [ -r /var/run/girotron-dhcp.pid ]; then
+        dhcp_pid=$(cat /var/run/girotron-dhcp.pid)
+    fi
+    case "$dhcp_pid" in ''|*[!0-9]*) dhcp_pid= ;; esac
+    if [ -z "$dhcp_pid" ] || ! kill -0 "$dhcp_pid" 2>/dev/null; then
+        dhcpd &
+        dhcp_pid=$!
+        echo "$dhcp_pid" >/var/run/girotron-dhcp.pid
+        echo "dhcpd lancado (pid $dhcp_pid)"
+    fi
+    net_ip=
+    tries=0
+    # 2026-12-21 (S43): 8 tentativas com tecto de 2 s (era 15 x 3 s). Quando o
+    # driver nao corresponde a' placa o `ifconfig -I /dev/ip0` fica preso no
+    # ioctl (o inet espera pelo DL_CONF de um driver que morreu): 15 x 3 s
+    # seguravam o VFS quase um minuto e o estado ficava em "A-LIGAR" -- era a
+    # queixa do operador ("o drive fica em estado de ativacao"). Agora o laco
+    # termina em ~16 s e publica SEM-IP, que e' o que a sonda/modal mostram.
+    while [ "$tries" -lt 8 ]; do
+        # 2026-12-21 (S43): o `ifconfig` corre em SEGUNDO PLANO e o script
+        # espera 2 s. Quando o driver nao corresponde a' placa, o ioctl em
+        # /dev/ip0 fica preso (o inet espera pelo DL_CONF de um driver que
+        # morreu): um `ifconfig` sincrono -- mesmo com `bounded` -- prendia o
+        # netinit no estado "A-LIGAR" para sempre. Aqui o script segue sempre.
+        ifconfig -I /dev/ip0 >/var/run/girotron-ifconfig.log 2>&1 &
+        ifconfig_pid=$!
+        sleep 2
+        kill -KILL "$ifconfig_pid" 2>/dev/null || true
+        net_ip=$(sed -n 's/.*address \([0-9][0-9.]*\).*/\1/p' \
+            /var/run/girotron-ifconfig.log 2>/dev/null | head -n 1)

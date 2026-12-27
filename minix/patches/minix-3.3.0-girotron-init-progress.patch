@@ -1,0 +1,92 @@
+diff --git a/sbin/init/init.c b/sbin/init/init.c
+index 12325ea6..0e4fb2a0 100644
+--- a/sbin/init/init.c
++++ b/sbin/init/init.c
+@@ -152,6 +152,7 @@ static enum { AUTOBOOT, FASTBOOT } runcom_mode = AUTOBOOT;
+ 
+ static void transition(state_t);
+ static void setctty(const char *);
++static void boot_debug(const char *);
+ 
+ typedef struct init_session {
+ 	int	se_index;		/* index of entry in ttys file */
+@@ -226,6 +227,27 @@ static int mfs_dev(void);
+ /*
+  * The mother of all processes.
+  */
++static void
++boot_debug(const char *message)
++{
++	int fd;
++	size_t len;
++
++	len = strlen(message);
++	fd = open("/dev/tty00", O_WRONLY | O_NONBLOCK);
++	if (fd != -1) {
++		(void)write(fd, message, len);
++		(void)close(fd);
++	}
++	fd = open(_PATH_CONSOLE, O_WRONLY | O_NONBLOCK);
++	if (fd == -1) {
++		(void)write(STDERR_FILENO, message, len);
++		return;
++	}
++	(void)write(fd, message, len);
++	(void)close(fd);
++}
++
+ int
+ main(int argc, char **argv)
+ {
+@@ -234,6 +256,8 @@ main(int argc, char **argv)
+ #ifndef LETS_GET_SMALL
+ 	int c;
+ 
++	boot_debug("init: main entered\n");
++
+ #ifdef SUPPORT_UTMPX
+ 	(void)gettimeofday(&boot_time, NULL);
+ #endif /* SUPPORT_UTMPX */
+@@ -339,6 +363,7 @@ main(int argc, char **argv)
+ 	(void)close(0);
+ 	(void)close(1);
+ 	(void)close(2);
++	boot_debug("init: starting state machine\n");
+ 
+ #if !defined(LETS_GET_SMALL) && defined(CHROOT)
+ 	/* Create "init.root" sysctl node. */
+@@ -914,6 +939,7 @@ runetcrc(int trychroot)
+ 			}
+ #endif /* CHROOT */
+ 
++		boot_debug("init: executing /etc/rc\n");
+ 		(void)execv(INIT_BSHELL, __UNCONST(argv));
+ 		stall("can't exec `%s' for `%s': %m", INIT_BSHELL, _PATH_RUNCOM);
+ 		_exit(5);	/* force single user mode */
+@@ -961,13 +987,17 @@ runetcrc(int trychroot)
+ 	}
+ 
+ 	if (!WIFEXITED(status)) {
++		boot_debug("init: /etc/rc terminated abnormally\n");
+ 		warning("`%s' on `%s' terminated abnormally, going to "
+ 		    "single user mode", INIT_BSHELL, _PATH_RUNCOM);
+ 		return (state_func_t)single_user;
+ 	}
+ 
+-	if (WEXITSTATUS(status))
++	if (WEXITSTATUS(status)) {
++		boot_debug("init: /etc/rc returned failure\n");
+ 		return (state_func_t)single_user;
++	}
++	boot_debug("init: /etc/rc completed successfully\n");
+ 
+ 	return (state_func_t)read_ttys;
+ }
+@@ -981,6 +1011,7 @@ runcom(void)
+ 	state_func_t next_step;
+ 
+ 	/* Run /etc/rc and choose next state depending on the result. */
++	boot_debug("init: entering runcom\n");
+ 	next_step = runetcrc(0);
+ 	if (next_step != (state_func_t)read_ttys)
+ 		return (state_func_t)next_step;

@@ -1,0 +1,145 @@
+diff --git a/minix/kernel/arch/i386/memory.c b/minix/kernel/arch/i386/memory.c
+--- a/minix/kernel/arch/i386/memory.c
++++ b/minix/kernel/arch/i386/memory.c
+@@ -3,6 +3,7 @@
+ #include "kernel/vm.h"
+ 
+ #include <machine/vm.h>
++#include <machine/framebuffer.h>
+ 
+ #include <minix/type.h>
+ #include <minix/syslib.h>
+@@ -24,5 +25,41 @@
+ phys_bytes video_mem_vaddr = 0;
+ 
++extern char *pae_probe_framebuffer_mem;
++static phys_bytes framebuffer_mapping_offset;
++
++static int
++framebuffer_phys_mapping(phys_bytes *addr, phys_bytes *len,
++	phys_bytes *offset)
++{
++	const struct minix_framebuffer_info *info = &kinfo_framebuffer;
++	u64_t phys, bytes, span, maplen;
++
++	if (info->mfi_magic != MINIX_FRAMEBUFFER_INFO_MAGIC ||
++	    info->mfi_depth != 32 || info->mfi_physaddr == 0 ||
++	    info->mfi_width == 0 || info->mfi_height == 0 ||
++	    info->mfi_stride < (u64_t)info->mfi_width * 4U)
++		return 0;
++
++	phys = info->mfi_physaddr;
++	bytes = (u64_t)info->mfi_stride * info->mfi_height;
++	if (bytes > (u64_t)-1 - phys)
++		return 0;
++
++	*offset = phys & (I386_PAGE_SIZE - 1);
++	phys &= ~((u64_t)I386_PAGE_SIZE - 1);
++	span = *offset + bytes;
++	if (span < bytes || span > (u64_t)-1 - (I386_PAGE_SIZE - 1))
++		return 0;
++	maplen = (span + I386_PAGE_SIZE - 1) &
++	    ~((u64_t)I386_PAGE_SIZE - 1);
++	if (maplen == 0 || maplen > (u64_t)-1 - phys)
++		return 0;
++
++	*addr = (phys_bytes)phys;
++	*len = (phys_bytes)maplen;
++	return 1;
++}
++
+ #define HASPT(procptr) ((procptr)->p_seg.p_cr3 != 0)
+ static int nfreepdes = 0;
+ #define MAXFREEPDES	2
+@@ -818,7 +855,8 @@
+ 	lapic_mapping_index = -1,
+ 	ioapic_first_index = -1,
+ 	ioapic_last_index = -1,
+-	video_mem_mapping_index = -1,
++	video_mem_mapping_index = -1,
++	framebuffer_mapping_index = -1,
+ 	usermapped_glo_index = -1,
+ 	usermapped_index = -1, first_um_idx = -1;
+ 
+@@ -831,9 +869,14 @@
+ 	u32_t glo_len = (u32_t) &usermapped_nonglo_start -
+ 			(u32_t) &usermapped_start;
+ 
+ 	if(first) {
++		phys_bytes fb_addr, fb_len, fb_offset;
+ 		memset(&minix_kerninfo, 0, sizeof(minix_kerninfo));
+ 		video_mem_mapping_index = freeidx++;
++		if (framebuffer_phys_mapping(&fb_addr, &fb_len, &fb_offset)) {
++			framebuffer_mapping_index = freeidx++;
++			framebuffer_mapping_offset = fb_offset;
++		}
+ 		if(glo_len > 0) {
+ 			usermapped_glo_index = freeidx++;
+ 		}
+@@ -887,6 +930,13 @@
+ 		*len = I386_PAGE_SIZE;
+ 		*flags = VMMF_WRITE;
+ 		return OK;
+ 	}
++	else if (index == framebuffer_mapping_index) {
++		if (!framebuffer_phys_mapping(addr, len,
++		    &framebuffer_mapping_offset))
++			return EINVAL;
++		*flags = VMMF_UNCACHED | VMMF_WRITE;
++		return OK;
++	}
+ #ifdef USE_APIC
+ 	else if (index == lapic_mapping_index) {
+@@ -1010,6 +1060,12 @@
+ 	if (index == video_mem_mapping_index) {
+ 		video_mem_vaddr =  addr;
+ 		return OK;
++	}
++
++	if (index == framebuffer_mapping_index) {
++		pae_probe_framebuffer_mem = (char *)(vir_bytes)addr +
++		    (vir_bytes)framebuffer_mapping_offset;
++		return OK;
+ 	}
+ 
+ 	return EINVAL;
+diff --git a/minix/kernel/arch/i386/pg_utils.c b/minix/kernel/arch/i386/pg_utils.c
+--- a/minix/kernel/arch/i386/pg_utils.c
++++ b/minix/kernel/arch/i386/pg_utils.c
+@@ -18,7 +18,8 @@
+ static u64_t pdpt[I386_PAGE_SIZE/sizeof(u64_t)] __aligned(I386_PAGE_SIZE);
+ static u64_t pagedir[I386_VM_DIR_ENTRIES] __aligned(I386_PAGE_SIZE);
+ 
+-extern char *video_mem;
++char *pae_probe_framebuffer_mem;
++static int pae_probe_kernel_paging_active;
+ static const char *pae_probe_kernel_stage = "BOOT";
+ static struct pae_probe_vm_status pae_probe_vm_status = {
+ 	PAE_PROBE_VM_WAITING, 0, 0, 0, 0
+@@ -60,9 +61,14 @@
+ 	end = info->mfi_physaddr + (uint64_t)info->mfi_stride * info->mfi_height;
+ 	if (end < info->mfi_physaddr || end > 0x100000000ULL)
+ 		return;
+-	if (video_mem == NULL)
+-		return;
+-	pixels = (volatile uint32_t *)(uintptr_t)video_mem;
++	if (pae_probe_framebuffer_mem != NULL) {
++		pixels = (volatile uint32_t *)(uintptr_t)
++		    pae_probe_framebuffer_mem;
++	} else {
++		if (pae_probe_kernel_paging_active)
++			return;
++		pixels = (volatile uint32_t *)(uintptr_t)info->mfi_physaddr;
++	}
+ 	pae_probe_draw(pixels,
+ 	    info->mfi_stride / 4, info->mfi_width, info->mfi_height,
+ 	    pae_probe_kernel_stage, pae_probe_vm_stage_name(pae_probe_vm_status.stage),
+@@ -89,7 +95,8 @@
+ 	pae_probe_vm_status.error = 0;
+ 	pae_probe_vm_status.vsp = cr3;
+ 	pae_probe_vm_status.length = ptv;
+ 	pae_probe_vm_status.region = kstack;
++	pae_probe_kernel_paging_active = 1;
+ 	pae_probe_kernel_draw("CR3:", "PTV:", "KSP0:");
+ }
+ 

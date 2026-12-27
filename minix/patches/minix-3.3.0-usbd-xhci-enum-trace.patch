@@ -1,0 +1,27 @@
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -932,6 +932,8 @@
+ 
+ 	request = setup->bRequest;
+ 	value = setup->wValue;
++	USB_MSG("xHCI: control request %u type 0x%02x length %u",
++		request, setup->bRequestType, setup->wLength);
+ 	if (request == 5 && setup->wLength == 0 &&
+ 			setup->bRequestType == 0) {
+ 		if (xhci_address_device(controller, 0) == EXIT_SUCCESS) {
++			USB_MSG("xHCI: address-device command completed");
+ 			controller->last_code = XHCI_CC_SUCCESS;
+ 			controller->last_actual = 0;
+ 			xhci_signal_endpoint(controller, 0);
+@@ -1070,6 +1072,9 @@
+ 	actual = residual > controller->transfer_requested ? 0 :
+ 		controller->transfer_requested - residual;
+ 	if (code == XHCI_CC_SUCCESS && controller->transfer_control)
+ 		actual = controller->transfer_requested;
++	if (controller->transfer_control)
++		USB_MSG("xHCI: control transfer completion %u, %u bytes",
++			code, actual);
+ 	controller->transfer_code = code;
+ 	controller->transfer_actual = actual;
+ 	controller->transfer_done = 1;

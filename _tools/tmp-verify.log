@@ -1,0 +1,203 @@
+Verify-GiroTron-Final-Image.sh: 28: cannot open /tmp/final-root.mfs: No such file
+extracao: 1 ( bytes)
+strings: '/tmp/final-root.mfs': No such file
+-- menu 15b na imagem (nao pode escapar para a outra linhagem) --
+FALHOU: a imagem nao tem o menu 15b
+-- Eolita: ensaio em disco real --
+F8 NTFS escrita                        0
+FALHOU: marcador ausente no RAM-root: F8 NTFS escrita
+F8 so se aplica a NTFS                 0
+FALHOU: marcador ausente no RAM-root: F8 so se aplica a NTFS
+NTFS em escrita recusado               0
+FALHOU: marcador ausente no RAM-root: NTFS em escrita recusado
+F12 so copia o texto                   0
+FALHOU: marcador ausente no RAM-root: F12 so copia o texto
+F11 cola, F6 cria pasta                0
+FALHOU: marcador ausente no RAM-root: F11 cola, F6 cria pasta
+F12 copia o texto                      0
+FALHOU: marcador ausente no RAM-root: F12 copia o texto
+F5 atualiza+grava                      0
+FALHOU: marcador ausente no RAM-root: F5 atualiza+grava
+cache gravado (FLUSH CACHE)            0
+FALHOU: marcador ausente no RAM-root: cache gravado (FLUSH CACHE)
+DIOCFLUSH                              0
+FALHOU: marcador ausente no RAM-root: DIOCFLUSH
+MARCADO SUJO                           0
+FALHOU: marcador ausente no RAM-root: MARCADO SUJO
+nao altera o sistema                   0
+FALHOU: marcador ausente no RAM-root: nao altera o sistema
+/dev/kbdmux                            0
+FALHOU: marcador ausente no RAM-root: /dev/kbdmux
+-- sonda: binario /usr/bin/sonda e secoes do relatorio --
+sonda: nao foi possivel escrever       0
+FALHOU: marcador ausente no RAM-root: sonda: nao foi possivel escrever
+leitura dos registos de /var/run (so' leitura) 0
+FALHOU: marcador ausente no RAM-root: leitura dos registos de /var/run (so' leitura)
+ESTADOS DOS SERVICOS                   0
+FALHOU: marcador ausente no RAM-root: ESTADOS DOS SERVICOS
+MARCADORES E PID DO ARRANQUE           0
+FALHOU: marcador ausente no RAM-root: MARCADORES E PID DO ARRANQUE
+REGISTOS DE /var/run (copiados pelo fim) 0
+FALHOU: marcador ausente no RAM-root: REGISTOS DE /var/run (copiados pelo fim)
+REGISTO DE ARRANQUE                    0
+FALHOU: marcador ausente no RAM-root: REGISTO DE ARRANQUE
+GERENCIADOR DE STATUS                  0
+FALHOU: marcador ausente no RAM-root: GERENCIADOR DE STATUS
+CONTROLADORES USB                      0
+FALHOU: marcador ausente no RAM-root: CONTROLADORES USB
+ERROS DO RC                            0
+FALHOU: marcador ausente no RAM-root: ERROS DO RC
+SERVIDOR PCI                           0
+FALHOU: marcador ausente no RAM-root: SERVIDOR PCI
+DEVMAND                                0
+FALHOU: marcador ausente no RAM-root: DEVMAND
+ENTRADA USB HID                        0
+FALHOU: marcador ausente no RAM-root: ENTRADA USB HID
+REDE                                   0
+FALHOU: marcador ausente no RAM-root: REDE
+ENTRADA                                0
+FALHOU: marcador ausente no RAM-root: ENTRADA
+DESKTOP                                0
+FALHOU: marcador ausente no RAM-root: DESKTOP
+ARRANQUE GRAFICO                       0
+FALHOU: marcador ausente no RAM-root: ARRANQUE GRAFICO
+VERIFICACAO FAT                        0
+FALHOU: marcador ausente no RAM-root: VERIFICACAO FAT
+URB STATS                              0
+FALHOU: marcador ausente no RAM-root: URB STATS
+SONDA DO TERMINAL                      0
+FALHOU: marcador ausente no RAM-root: SONDA DO TERMINAL
+ESCRITA NO TERMINAL                    0
+FALHOU: marcador ausente no RAM-root: ESCRITA NO TERMINAL
+IA - ARRANQUE                          0
+FALHOU: marcador ausente no RAM-root: IA - ARRANQUE
+IA - SERVICO                           0
+FALHOU: marcador ausente no RAM-root: IA - SERVICO
+IA - AUTOTESTE                         0
+FALHOU: marcador ausente no RAM-root: IA - AUTOTESTE
+AVX                                    0
+FALHOU: marcador ausente no RAM-root: AVX
+ESCRITA USB                            0
+FALHOU: marcador ausente no RAM-root: ESCRITA USB
+girotron-boot.log                      0
+FALHOU: marcador ausente no RAM-root: girotron-boot.log
+girotron-status.log                    0
+FALHOU: marcador ausente no RAM-root: girotron-status.log
+girotron-clipboard.txt                 0
+FALHOU: marcador ausente no RAM-root: girotron-clipboard.txt
+F11 no Eolita grava                    0
+FALHOU: marcador ausente no RAM-root: F11 no Eolita grava
+-- console: saida da sonda e entrada opcional --
+binario /usr/bin/sonda                 0
+FALHOU: marcador ausente no RAM-root: binario /usr/bin/sonda
+Sonda a correr (pid %d)                0
+FALHOU: marcador ausente no RAM-root: Sonda a correr (pid %d)
+a interface abre na mesma, so com teclado 0
+FALHOU: marcador ausente no RAM-root: a interface abre na mesma, so com teclado
+entrada completa: /dev/kbdmux e /dev/mousemux abertos 0
+FALHOU: marcador ausente no RAM-root: entrada completa: /dev/kbdmux e /dev/mousemux abertos
+-- rc: diagnostico que nao pode travar o arranque --
+terminal_echo                          0
+FALHOU: marcador ausente no RAM-root: terminal_echo
+terminal_copy                          0
+FALHOU: marcador ausente no RAM-root: terminal_copy
+terminal_dump                          0
+FALHOU: marcador ausente no RAM-root: terminal_dump
+terminal_ps                            0
+FALHOU: marcador ausente no RAM-root: terminal_ps
+probe_terminal                         0
+FALHOU: marcador ausente no RAM-root: probe_terminal
+terminal bloqueado                     0
+FALHOU: marcador ausente no RAM-root: terminal bloqueado
+girotron_terminal_ok                   0
+FALHOU: marcador ausente no RAM-root: girotron_terminal_ok
+girotron_input_report                  0
+FALHOU: marcador ausente no RAM-root: girotron_input_report
+entrada kbdmux=                        0
+FALHOU: marcador ausente no RAM-root: entrada kbdmux=
+rato USB nos:                          0
+FALHOU: marcador ausente no RAM-root: rato USB nos:
+init_complete=                         0
+FALHOU: marcador ausente no RAM-root: init_complete=
+USB sem host                           0
+FALHOU: marcador ausente no RAM-root: USB sem host
+entrada kbdmux=                        0
+FALHOU: marcador ausente no RAM-root: entrada kbdmux=
+girotron_usb_controller=               0
+FALHOU: marcador ausente no RAM-root: girotron_usb_controller=
+GiroTron: processos:                   0
+FALHOU: marcador ausente no RAM-root: GiroTron: processos:
+-- USB: inventario de controladores, candidatos xHCI e portas --
+USBD: active host controller           0
+FALHOU: marcador ausente no RAM-root: USBD: active host controller
+PORTSC=                                0
+FALHOU: marcador ausente no RAM-root: PORTSC=
+PCI USB controller(s) visible          0
+FALHOU: marcador ausente no RAM-root: PCI USB controller(s) visible
+candidate %u is %s class %06x id %04x:%04x 0
+FALHOU: marcador ausente no RAM-root: candidate %u is %s class %06x id %04x:%04x
+PORTSC=0x%08x pp=%u ccs=%u             0
+FALHOU: marcador ausente no RAM-root: PORTSC=0x%08x pp=%u ccs=%u 
+using controller %u (%u port(s) with a device) 0
+FALHOU: marcador ausente no RAM-root: using controller %u (%u port(s) with a device)
+no xHCI controller reports a device    0
+FALHOU: marcador ausente no RAM-root: no xHCI controller reports a device
+-- USB: regras anti-congelamento e diagnostico no serial --
+USBD: EHCI/UHCI/OHCI left to the BIOS  0
+FALHOU: marcador ausente no RAM-root: USBD: EHCI/UHCI/OHCI left to the BIOS
+EHCI companion (OHCI) left to the BIOS 0
+FALHOU: marcador ausente no RAM-root: EHCI companion (OHCI) left to the BIOS
+girotron_usb_legacy=1 (or force one of them) 0
+FALHOU: marcador ausente no RAM-root: girotron_usb_legacy=1 (or force one of them)
+xHCI: control completion code/actual   0
+FALHOU: marcador ausente no RAM-root: xHCI: control completion code/actual
+xHCI: transfer timeout, no completion  0
+FALHOU: marcador ausente no RAM-root: xHCI: transfer timeout, no completion
+xhci-port                              0
+FALHOU: marcador ausente no RAM-root: xhci-port
+xHCI: control submit slot/port         0
+FALHOU: marcador ausente no RAM-root: xHCI: control submit slot/port
+-- desktop: framebuffer, frames e 2a amostra com registos --
+framebuffer %ux%u bpp=%u linha=%u bytes=%lu 0
+FALHOU: marcador ausente no RAM-root: framebuffer %ux%u bpp=%u linha=%u bytes=%lu
+primeiro frame escrito no framebuffer  0
+FALHOU: marcador ausente no RAM-root: primeiro frame escrito no framebuffer
+nenhum evento de teclado em 10 s; %d   0
+FALHOU: marcador ausente no RAM-root: nenhum evento de teclado em 10 s; %d 
+entrada sem eventos ha %ld s; %d       0
+FALHOU: marcador ausente no RAM-root: entrada sem eventos ha %ld s; %d 
+CONTROLADORES USB / USBD (girotron-hdc.log) 0
+FALHOU: marcador ausente no RAM-root: CONTROLADORES USB / USBD (girotron-hdc.log)
+SERVIDOR PCI (girotron-pci-init.log)   0
+FALHOU: marcador ausente no RAM-root: SERVIDOR PCI (girotron-pci-init.log)
+-- USB 2.0: diagnostico dos tres HCDs chega ao painel --
+no PCI class 0x0c0320 controller found 0
+FALHOU: marcador ausente no RAM-root: no PCI class 0x0c0320 controller found
+no PCI class 0x0c0310 controller found 0
+FALHOU: marcador ausente no RAM-root: no PCI class 0x0c0310 controller found
+no PCI class 0x0c0300 controller found 0
+FALHOU: marcador ausente no RAM-root: no PCI class 0x0c0300 controller found
+found PCI %s class %06x id %04x:%04x   0
+FALHOU: marcador ausente no RAM-root: found PCI %s class %06x id %04x:%04x
+-- sonda: binario externo lancado pelo console (a interface nunca espera) --
+Sonda a correr (pid %d)                0
+FALHOU: marcador ausente no RAM-root: Sonda a correr (pid %d)
+O relatorio fica em /var/run/girotron-clipboard.txt 0
+FALHOU: marcador ausente no RAM-root: O relatorio fica em /var/run/girotron-clipboard.txt
+sonda (binario /usr/bin/sonda, leitura de /var/run) 0
+FALHOU: marcador ausente no RAM-root: sonda (binario /usr/bin/sonda, leitura de /var/run)
+-- barra de tarefas: relogio no lugar do titulo --
+%d-%m-%Y %H:%M:%S                      0
+FALHOU: marcador ausente no RAM-root: %d-%m-%Y %H:%M:%S
+GIROTRON  |  VBE (removido)            0
+-- binario do Eolita no RAM-root --
+0
+FAT=%d NTFS=%d                         0
+FALHOU: marcador ausente no RAM-root: FAT=%d NTFS=%d
+Goto                                   0
+FALHOU: marcador ausente no RAM-root: Goto
+UP                                     0
+FALHOU: marcador ausente no RAM-root: UP
+DN                                     0
+FALHOU: marcador ausente no RAM-root: DN
+VERIFICACAO: FALHOU

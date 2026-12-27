@@ -1,0 +1,26 @@
+diff --git a/minix/drivers/bus/pci/pci.c b/minix/drivers/bus/pci/pci.c
+--- a/minix/drivers/bus/pci/pci.c
++++ b/minix/drivers/bus/pci/pci.c
+@@ -724,17 +724,18 @@
+ 	u32_t bus, dev, func;
+-	pci_init_trace("pci_config_vendor_read", vid);
+ 	u16_t vid, did;
+-	pci_init_trace("pci_config_device_read", did);
+-	pci_init_trace("pci_config_clear_begin", OK);
+ 	int s, i, r, busind, busnr;
+ 	char *dstr;
+-	pci_init_trace("pci_config_clear_result", s);
+ 
+ 	bus= 0;
+ 	dev= 0;
+ 	func= 0;
++	pci_init_trace("pci_config_probe_begin", OK);
+ 
+ 	vid= PCII_RREG16_(bus, dev, func, PCI_VID);
++	pci_init_trace("pci_config_vendor_read", vid);
+ 	did= PCII_RREG16_(bus, dev, func, PCI_DID);
++	pci_init_trace("pci_config_device_read", did);
++	pci_init_trace("pci_config_clear_begin", OK);
+ 	if (OK != (s=sys_outl(PCII_CONFADD, PCII_UNSEL)))
+ 		printf("PCI: warning, sys_outl failed: %d\n", s);
++	pci_init_trace("pci_config_clear_result", s);

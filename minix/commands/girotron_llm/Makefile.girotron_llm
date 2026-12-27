@@ -1,0 +1,30 @@
+# Makefile para o subsistema LLM do GiroTron
+# Uso: nbmake-i386 -f Makefile.girotron_llm
+# Ou: make -f Makefile.girotron_llm (host, para testes)
+
+CC      = i586-elf32-minix-gcc
+CFLAGS  = -std=gnu99 -O2 -Wall -Wextra \
+          -isystem /root/minix-src/obj/destdir.i386/usr/include
+LDFLAGS = -lm
+
+# No host (testes sem MINIX), usar:
+# CC = gcc
+# CFLAGS = -std=gnu99 -O2 -Wall -Wextra
+
+# run.c do llama2.c (baixar de github.com/karpathy/llama2.c)
+LLAMA2_C = run.c
+
+all: girotron_llm girotron_llm_client_test
+
+girotron_llm: girotron_llm_service.c $(LLAMA2_C) girotron_llm_client.c
+	$(CC) $(CFLAGS) girotron_llm_service.c girotron_llm_client.c \
+	      $(LLAMA2_C) -DGIROTRON_LLM_SERVICE \
+	      $(LDFLAGS) -o girotron_llm
+
+# Teste simples do cliente (roda no host, sem MINIX)
+girotron_llm_client_test: girotron_llm_client.c girotron_llm.h
+	gcc -std=gnu99 -O1 -DTEST_CLIENT \
+	    girotron_llm_client.c -o girotron_llm_client_test
+
+clean:
+	rm -f girotron_llm girotron_llm_client_test *.o

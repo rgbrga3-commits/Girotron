@@ -1,0 +1,202 @@
+diff --git a/minix/kernel/arch/i386/apic.c b/minix/kernel/arch/i386/apic.c
+--- a/minix/kernel/arch/i386/apic.c
++++ b/minix/kernel/arch/i386/apic.c
+@@ -1006,0 +1007,16 @@
++static int lapic_wait_icr_delivery(void)
++{
++	unsigned int timeout = 1000000;
++
++	while ((lapic_read(LAPIC_ICR1) & APIC_ICR_DELIVERY_PENDING) &&
++	    timeout > 0) {
++		timeout--;
++		arch_pause();
++	}
++
++	if (lapic_read(LAPIC_ICR1) & APIC_ICR_DELIVERY_PENDING)
++		return -1;
++
++	return lapic_errstatus() ? -1 : 0;
++}
++
+@@ -1007,46 +1022,27 @@
+-int apic_send_startup_ipi(unsigned cpu, phys_bytes trampoline)
+-{
+-	int timeout;
+-	u32_t errstatus = 0;
+-	int i;
+-
+-	/* INIT-SIPI-SIPI sequence */
+-
+-	for (i = 0; i < 2; i++) {
+-		u32_t val;
+-		
+-		/* clear err status */
+-		lapic_errstatus();
+-
+-		/* set target pe */
+-		val = lapic_read(LAPIC_ICR2) & 0xFFFFFF;
+-		val |= cpuid2apicid[cpu] << 24;
+-		lapic_write(LAPIC_ICR2, val);
+-
+-		/* send SIPI */
+-		val = lapic_read(LAPIC_ICR1) & 0xFFF32000;
+-		val |= APIC_ICR_LEVEL_ASSERT |APIC_ICR_DM_STARTUP;
+-		val |= (((u32_t)trampoline >> 12)&0xff);
+-		lapic_write(LAPIC_ICR1, val);
+-
+-		timeout = 1000;
+-
+-		/* wait for 200 micro-seconds*/
+-		lapic_microsec_sleep (200);
+-		errstatus = 0;
+-
+-		while ((lapic_read(LAPIC_ICR1) & APIC_ICR_DELIVERY_PENDING) &&
+-				!errstatus) {
+-			errstatus = lapic_errstatus();
+-			timeout--;
+-			if (!timeout) break;
+-		}
+-
+-		/* skip this one and continue with another cpu */
+-		if (errstatus)
+-			return -1;
+-	}
+-
+-	return 0;
+-}
++int apic_send_startup_ipi(unsigned cpu, phys_bytes trampoline)
++{
++	int i;
++
++	/* INIT-SIPI-SIPI sequence */
++	for (i = 0; i < 2; i++) {
++		u32_t val;
++
++		(void)lapic_errstatus();
++
++		val = cpuid2apicid[cpu] << 24;
++		lapic_write(LAPIC_ICR2, val);
++
++		val = APIC_ICR_DM_STARTUP |
++		    (((u32_t)trampoline >> 12) & 0xff);
++		lapic_write(LAPIC_ICR1, val);
++
++		if (lapic_wait_icr_delivery() != 0)
++			return -1;
++
++		if (i == 0)
++			lapic_microsec_sleep(200);
++	}
++
++	return 0;
++}
+ 
+@@ -1053,73 +1050,36 @@
+-int apic_send_init_ipi(unsigned cpu, phys_bytes trampoline) 
+-{
+-	u32_t ptr, errstatus = 0;
+-	int timeout;
+-
+-	/* set the warm reset vector */
+-	ptr = (u32_t)(trampoline & 0xF);
+-	phys_copy(0x467, (vir_bytes)vir2phys(&ptr), sizeof(u16_t));
+-	ptr = (u32_t)(trampoline >> 4);
+-	phys_copy(0x469, (vir_bytes)vir2phys(&ptr), sizeof(u16_t));
+-
+-	/* set shutdown code */
+-	outb (RTC_INDEX, 0xF);
+-	outb (RTC_IO, 0xA);
+-
+-	/* clear error state register. */
+-	(void) lapic_errstatus();
+-
+-	/* assert INIT IPI , No Shorthand, destination mode : physical */
+-	lapic_write(LAPIC_ICR2, (lapic_read (LAPIC_ICR2) & 0xFFFFFF) |
+-					(cpuid2apicid[cpu] << 24));
+-	lapic_write(LAPIC_ICR1, (lapic_read (LAPIC_ICR1) & 0xFFF32000) |
+-		APIC_ICR_DM_INIT | APIC_ICR_TM_LEVEL | APIC_ICR_LEVEL_ASSERT);
+-
+-	timeout = 1000;
+-
+-	/* sleep for 200 micro-seconds */
+-	lapic_microsec_sleep(200);
+-
+-	errstatus = 0;
+-
+-	while ((lapic_read(LAPIC_ICR1) & APIC_ICR_DELIVERY_PENDING) && !errstatus) {
+-		errstatus = lapic_errstatus();
+-		timeout--;
+-		if (!timeout) break;
+-	}
+-
+-	if (errstatus) 
+-		return -1; /* to continue with a new processor */
+-
+-	/* clear error state register. */
+-	lapic_errstatus();
+-
+-	/* deassert INIT IPI , No Shorthand, destination mode : physical */
+-	lapic_write(LAPIC_ICR2, (lapic_read (LAPIC_ICR2) & 0xFFFFFF) |
+-					(cpuid2apicid[cpu] << 24));
+-	lapic_write(LAPIC_ICR1, (lapic_read (LAPIC_ICR1) & 0xFFF32000) |
+-		APIC_ICR_DEST_ALL | APIC_ICR_TM_LEVEL);
+-
+-	timeout = 1000;
+-	errstatus = 0;
+-
+-	/* sleep for 200 micro-seconds */
+-	lapic_microsec_sleep(200);
+-
+-	while ((lapic_read(LAPIC_ICR1)&APIC_ICR_DELIVERY_PENDING) && !errstatus) {
+-		errstatus = lapic_errstatus();
+-		timeout--;
+-		if(!timeout) break;
+-	}
+-
+-	if (errstatus) 
+-		return -1; /* with the new processor */
+-
+-	/* clear error state register.  */
+-	(void) lapic_errstatus();
+-
+-	/* wait 10ms */
+-	lapic_microsec_sleep (10000);
+-
+-	return 0;
+-}
++int apic_send_init_ipi(unsigned cpu, phys_bytes trampoline)
++{
++	u32_t ptr;
++
++	/* set the warm reset vector */
++	ptr = (u32_t)(trampoline & 0xF);
++	phys_copy(0x467, vir2phys(&ptr), sizeof(u16_t));
++	ptr = (u32_t)(trampoline >> 4);
++	phys_copy(0x469, vir2phys(&ptr), sizeof(u16_t));
++
++	/* set shutdown code */
++	outb(RTC_INDEX, 0xF);
++	outb(RTC_IO, 0xA);
++
++	(void)lapic_errstatus();
++
++	/* Assert INIT to the target physical APIC. */
++	lapic_write(LAPIC_ICR2, cpuid2apicid[cpu] << 24);
++	lapic_write(LAPIC_ICR1, APIC_ICR_DM_INIT |
++	    APIC_ICR_TM_LEVEL | APIC_ICR_LEVEL_ASSERT);
++	if (lapic_wait_icr_delivery() != 0)
++		return -1;
++
++	lapic_microsec_sleep(10000);
++
++	/* Deassert INIT for all other processors. */
++	(void)lapic_errstatus();
++	lapic_write(LAPIC_ICR1, APIC_ICR_DEST_ALL_BUT_SELF |
++	    APIC_ICR_DM_INIT | APIC_ICR_TM_LEVEL);
++	if (lapic_wait_icr_delivery() != 0)
++		return -1;
++
++	lapic_microsec_sleep(10000);
++	return 0;
++}
+ #endif

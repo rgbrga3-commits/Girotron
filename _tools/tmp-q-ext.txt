@@ -1,0 +1,5 @@
+﻿module size      : 85056328 bytes
+image segment    : offset=77824 filesz=84976988 memsz=85038276 flags=0x6
+zlib stream at   : segment offset 268 (file 78092)
+declared ramroot : 335544320 bytes
+wrote            : tmp-q-root.mfs (335544320 bytes)

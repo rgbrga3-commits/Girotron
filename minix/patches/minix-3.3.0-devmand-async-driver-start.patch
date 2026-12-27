@@ -1,0 +1,181 @@
+diff --git a/minix/commands/devmand/main.c b/minix/commands/devmand/main.c
+--- a/minix/commands/devmand/main.c
++++ b/minix/commands/devmand/main.c
+@@ -8,6 +8,9 @@
+ #include <dirent.h>
+ #include <assert.h>
+ #include <signal.h>
++#include <sys/types.h>
++#include <sys/wait.h>
++#include <unistd.h>
+ #include <minix/dmap.h>
+ #include "usb_driver.h"
+ #include "proto.h"
+@@ -40,5 +43,14 @@
+ 
+ static int _run = 1;
++struct service_command {
++	pid_t pid;
++	int dev_id;
++	char label[DEVMAND_DRIVER_LABEL_LEN];
++	LIST_ENTRY(service_command) list;
++};
++static LIST_HEAD(service_command_head, service_command) service_commands =
++	LIST_HEAD_INITIALIZER(service_commands);
++
+ struct global_args {
+ 	char *path;
+ 	char *config_dirs[MAX_CONFIG_DIRS];
+@@ -186,33 +198,61 @@
+ int start_driver(struct devmand_driver_instance *inst)
+ {
+-	char cmdl[1024];
+-	cmdl[0] = 0;
++	char major_arg[16];
++	char device_arg[16];
++	char *service_argv[10];
++	struct service_command *command;
++	pid_t pid;
+ 	int ret;
+ 
+ 	/* generate label */
+ 	ret = snprintf(inst->label, 32,  "%s%d", inst->drv->devprefix,
+ 		inst->dev_id);
+-	if (ret < 0 || ret > DEVMAND_DRIVER_LABEL_LEN) {
++	if (ret < 0 || ret >= DEVMAND_DRIVER_LABEL_LEN) {
+ 		dbg("label too long");
+ 		return ENOMEM;
+ 	}
+ 
+ 	assert(inst->drv->binary);
+ 	assert(inst->label);
+ 
+-	snprintf(cmdl, 1024, "%s up %s  -major %d -devid %d -label %s",
+-	    SERVICE_BINARY, inst->drv->binary, inst->major, inst->dev_id,
+-		inst->label);
+-	dbg("executing service: \"%s\"", cmdl);
++	snprintf(major_arg, sizeof(major_arg), "%d", inst->major);
++	snprintf(device_arg, sizeof(device_arg), "%d", inst->dev_id);
++	service_argv[0] = SERVICE_BINARY;
++	service_argv[1] = "up";
++	service_argv[2] = inst->drv->binary;
++	service_argv[3] = "-major";
++	service_argv[4] = major_arg;
++	service_argv[5] = "-devid";
++	service_argv[6] = device_arg;
++	service_argv[7] = "-label";
++	service_argv[8] = inst->label;
++	service_argv[9] = NULL;
++
++	command = calloc(1, sizeof(*command));
++	if (command == NULL)
++		return ENOMEM;
++
++	pid = fork();
++	if (pid < 0) {
++		ret = errno;
++		free(command);
++		return ret;
++	}
++	if (pid == 0) {
++		execv(SERVICE_BINARY, service_argv);
++		fprintf(stderr, "devmand: exec %s for %s failed: %s\n",
++			SERVICE_BINARY, inst->label, strerror(errno));
++		_exit(127);
++	}
+ 
+-	ret = system(cmdl);
++	command->pid = pid;
++	command->dev_id = inst->dev_id;
++	snprintf(command->label, sizeof(command->label), "%s", inst->label);
++	LIST_INSERT_HEAD(&service_commands, command, list);
+ 
+-	if (ret != 0) {
+-		return EINVAL;
+-	}
+-
+-	printf("Started driver %s with label %s for device %d.\n",
+-		inst->drv->binary, inst->label, inst->dev_id);
++	printf("devmand: launched driver %s with label %s for device %d "
++		"(pid %ld)\n", inst->drv->binary, inst->label, inst->dev_id,
++		(long)pid);
+ 
+ 	return 0;
+ }
+@@ -245,6 +285,68 @@
+ 	return NULL;
+ }
+ 
++static void
++remove_failed_driver_start(struct service_command *command)
++{
++	struct devmand_driver_instance *inst;
++
++	inst = find_instance(command->dev_id);
++	if (inst == NULL || strcmp(inst->label, command->label) != 0)
++		return;
++
++	if (inst->drv->downscript && run_downscript(inst) != 0)
++		fprintf(stderr, "devmand: failed to remove device node for %s\n",
++			inst->label);
++	LIST_REMOVE(inst, list);
++	put_major(inst->major);
++	free(inst);
++}
++
++static void
++reap_service_commands(void)
++{
++	struct service_command *command, *next;
++	int status;
++	pid_t result;
++
++	command = LIST_FIRST(&service_commands);
++	while (command != NULL) {
++		next = LIST_NEXT(command, list);
++		result = waitpid(command->pid, &status, WNOHANG);
++		if (result == 0 ||
++		    (result < 0 && errno == EINTR)) {
++			command = next;
++			continue;
++		}
++
++		if (result < 0) {
++			fprintf(stderr, "devmand: waitpid for %s failed: %s\n",
++				command->label, strerror(errno));
++			remove_failed_driver_start(command);
++		} else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
++			printf("Started driver with label %s for device %d.\n",
++				command->label, command->dev_id);
++		} else {
++			if (WIFEXITED(status))
++				fprintf(stderr, "devmand: service start for %s "
++					"exited with status %d\n", command->label,
++					WEXITSTATUS(status));
++			else if (WIFSIGNALED(status))
++				fprintf(stderr, "devmand: service start for %s "
++					"was terminated by signal %d\n",
++					command->label, WTERMSIG(status));
++			else
++				fprintf(stderr, "devmand: service start for %s "
++					"ended abnormally\n", command->label);
++			remove_failed_driver_start(command);
++		}
++
++		LIST_REMOVE(command, list);
++		free(command);
++		command = next;
++	}
++}
++
+ /*===========================================================================*
+  *              match_usb_driver                                             *
+  *===========================================================================*/
+@@ -903,6 +1005,7 @@
+ 	while (_run) {
+ 
+ 		char *res;
++		reap_service_commands();
+ 
+ 		fd = fopen(ev_path, "r");
+ 		if (fd == NULL) {

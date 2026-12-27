@@ -1,0 +1,12 @@
+diff --git a/minix/drivers/storage/ramdisk/rc b/minix/drivers/storage/ramdisk/rc
+--- a/minix/drivers/storage/ramdisk/rc
++++ b/minix/drivers/storage/ramdisk/rc
+@@ -11,8 +11,5 @@
+ if [ X`/bin/sysenv arch` = Xi386 ]
+ then
+-	/bin/service -c up /service/input -dev /dev/kbdmux
+-	/bin/service -c up /service/pckbd
+-
+ 	if [ -e $ACPI ]
+ 	then
+ 		/bin/service -c up $ACPI

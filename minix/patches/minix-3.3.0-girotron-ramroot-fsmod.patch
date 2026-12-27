@@ -1,0 +1,65 @@
+diff --git a/sys/arch/i386/stand/lib/exec.c b/sys/arch/i386/stand/lib/exec.c
+--- a/sys/arch/i386/stand/lib/exec.c
++++ b/sys/arch/i386/stand/lib/exec.c
+@@ -255,8 +255,29 @@
+ }
+ 
+ static int
++ram_root_requested(const char *args)
++{
++	const char *arg;
++	size_t len = sizeof("rootdevname=ram") - 1;
++
++	while (args != NULL) {
++		while (*args == ' ' || *args == '\t')
++			args++;
++		if (*args == '\0')
++			break;
++		arg = args;
++		while (*args != '\0' && *args != ' ' && *args != '\t')
++			args++;
++		if ((size_t)(args - arg) == len &&
++		    strncmp(arg, "rootdevname=ram", len) == 0)
++			return 1;
++	}
++	return 0;
++}
++
++static int
+ common_load_kernel(const char *file, u_long *basemem, u_long *extmem,
+-    physaddr_t loadaddr, int floppy, u_long marks[MARK_MAX])
++    physaddr_t loadaddr, int floppy, int load_fsmod, u_long marks[MARK_MAX])
+ {
+ 	int fd;
+ #ifdef XMS
+@@ -304,10 +325,11 @@
+ 	close(fd);
+ 
+ 	/* If the root fs type is unusual, load its module. */
+-	if (fsmod != NULL)
++	if (load_fsmod && fsmod != NULL)
+ 		module_add(fsmod);
+ #if defined(__minix)
+-	if (fsmod !=NULL && fsmod2 != NULL && strcmp(fsmod, fsmod2) != 0)
++	if (load_fsmod && fsmod !=NULL && fsmod2 != NULL &&
++	    strcmp(fsmod, fsmod2) != 0)
+ 		module_add(fsmod2);
+ #endif /* defined(__minix) */
+ 
+@@ -366,7 +388,7 @@
+ 
+ 	howto = boothowto;
+ 
+-	if (common_load_kernel(file, &basemem, &extmem, loadaddr, floppy, marks))
++	if (common_load_kernel(file, &basemem, &extmem, loadaddr, floppy, 1, marks))
+ 		goto out;
+ 
+ 	boot_argv[0] = boothowto;
+@@ -683,7 +705,8 @@
+ 	memset(mbi, 0, sizeof(*mbi));
+ 	mbi->mi_flags = MULTIBOOT_INFO_HAS_MEMORY;
+ 
+-	if (common_load_kernel(file, &basemem, &extmem, 0, 0, marks))
++	if (common_load_kernel(file, &basemem, &extmem, 0, 0,
++	    !ram_root_requested(args), marks))
+ 		goto out;

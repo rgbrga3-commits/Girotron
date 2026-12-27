@@ -1,0 +1,59 @@
+﻿def test_dhcp_default(self):
+self.assertEqual(code, 0)
+self.assertEqual(status.strip(), "A-LIGAR")
+self.assertFalse(locked)
+def test_static_valid(self):
+self.assertEqual(code, 0)
+self.assertFalse(locked)
+def test_invalid_config(self):
+self.assertEqual(code, 1)
+self.assertIn("CONFIG-INVALIDA", status)
+self.assertFalse(locked)
+def test_duplicate_preserves_status(self):
+self.assertEqual(code, 1)
+self.assertEqual(status.strip(), "EXISTENTE")
+self.assertTrue(locked)
+def test_ai_netd_requires_explicit_valid_role(self):
+self.assertIn('[ -n "$role" ] || role=off', source)
+self.assertIn("master|slave|off)", source)
+self.assertIn('if [ "$role" != off ]; then', source)
+def test_automatic_boot_activation_is_refused(self):
+self.assertEqual(code, 0)
+self.assertIn("DESATIVADA", status)
+self.assertFalse(locked)
+self.assertEqual(status.strip(), "A-LIGAR")
+self.assertFalse(locked)
+def test_guard_comes_before_the_lock_and_the_driver_probe(self):
+self.assertLess(guard, lock)
+self.assertLess(lock, driver)
+def test_no_procfs_mount_and_short_timeouts(self):
+self.assertNotIn("mount -t procfs", commands)
+self.assertNotIn("service -c up /service/procfs", commands)
+self.assertNotIn("pci_wait", commands)
+self.assertIn("for cand in rtl8169 e1000 rtl8139 virtio_net", commands)
+self.assertIn('if bounded 4 /bin/service -c up "/service/$cand"',
+self.assertIn('try_driver "$drv"', commands)
+self.assertIn("if ! bounded 8 /bin/service -c up /service/inet",
+self.assertNotIn("sleep 1\n        kill -KILL", commands)
+def test_bounded_reads_the_status_from_a_file_not_from_wait(self):
+self.assertIn('( "$@"; echo "$?" >"$bounded_status" ) &', source)
+self.assertIn('bounded_status=/tmp/girotron-bounded.$$', source)
+self.assertIn('result=$(cat "$bounded_status"', source)
+self.assertNotIn('wait "$command_pid"', source)
+self.assertIn("result=124", source)
+def test_exit_215_is_not_an_active_driver(self):
+self.assertIn("try_driver()", source)
+self.assertIn("    0|16)", source)
+self.assertNotIn("0|16|215", source)
+self.assertIn('net_console "driver $cand activo"', source)
+def test_netinit_publishes_progress_to_the_serial(self):
+self.assertIn("net_console()", source)
+self.assertIn("/dev/tty00", source)
+self.assertIn('net_console "a ligar (pedido explicito)', source)
+self.assertIn('net_console "SEM-IP driver=$net_driver', source)
+self.assertIn('net_console "CONFIGURADO ip=$net_ip', source)
+def test_ifconfig_never_blocks_the_script(self):
+self.assertIn("ifconfig -I /dev/ip0 >/var/run/girotron-ifconfig.log "
+self.assertIn('kill -KILL "$ifconfig_pid"', source)
+self.assertIn('rm -f /var/run/girotron-inet.started', source)
+self.assertIn('bounded 2 /bin/service down inet', source)

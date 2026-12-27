@@ -1,0 +1,155 @@
+--- /root/minix-src/minix/drivers/usb/usbd/hcd/xhci/xhci.c.girotron-orig	2026-11-21 19:52:18.611815700 -0300
++++ /root/minix-src/minix/drivers/usb/usbd/hcd/xhci/xhci.c	2026-11-21 19:52:18.611815700 -0300
+@@ -344,40 +344,127 @@
+ 	return EXIT_FAILURE;
+ }
+ 
++/*
++ * Extended capability IDs and the USB Legacy Support ownership bits.
++ *
++ * Firmware keeps the controller while the BIOS owned semaphore is set and
++ * keeps SMIs enabled through USBLEGCTLSTS. Touching only the semaphore can
++ * still leave firmware SMIs stealing port events, so the handshake below
++ * also disables the SMI enables and acknowledges pending SMI status bits.
++ */
++#define XHCI_EXT_CAP_LEGACY		1u
++#define XHCI_LEGSUP_BIOS_OWNED		(1u << 16)
++#define XHCI_LEGSUP_OS_OWNED		(1u << 24)
++#define XHCI_LEGSUP_CTLSTS		0x04u
++#define XHCI_LEGCTLSTS_DISABLE_SMI	0xe0000000u
++
++static void
++xhci_legacy_handoff(struct xhci_controller *controller, unsigned int offset)
++{
++	uint32_t ownership;
++	unsigned int wait;
++
++	ownership = xhci_read(controller, offset);
++	USB_MSG("xHCI: legacy support at 0x%04x ownership 0x%08x", offset,
++		ownership);
++	if ((ownership & XHCI_LEGSUP_BIOS_OWNED) == 0) {
++		USB_MSG("xHCI: firmware already released the controller");
++	} else {
++		xhci_write(controller, offset,
++			ownership | XHCI_LEGSUP_OS_OWNED);
++		for (wait = 0; wait < 1000; wait++) {
++			ownership = xhci_read(controller, offset);
++			if ((ownership & XHCI_LEGSUP_BIOS_OWNED) == 0)
++				break;
++			ddekit_thread_msleep(1);
++		}
++		if ((ownership & XHCI_LEGSUP_BIOS_OWNED) != 0)
++			USB_MSG("xHCI: BIOS ownership did not clear after 1s");
++		else
++			USB_MSG("xHCI: legacy handoff completed in %u ms", wait);
++	}
++	/* Disable firmware SMIs and acknowledge pending SMI status bits. */
++	xhci_write(controller, offset + XHCI_LEGSUP_CTLSTS,
++		XHCI_LEGCTLSTS_DISABLE_SMI);
++}
++
+ static void
+ xhci_handoff(struct xhci_controller *controller)
+ {
+ 	unsigned int offset;
+ 	unsigned int i;
+ 	uint32_t capability;
+-	uint32_t ownership;
+-	unsigned int p;
+ 
+ 	offset = ((xhci_read(controller, XHCI_CAP_HCCPARAMS) >> 16) & 0xffffu)
+ 		* 4u;
+ 	for (i = 0; offset != 0 && i < 256; i++) {
+-		if (offset + 4u > controller->bar_size)
++		if (offset + 8u > controller->bar_size) {
++			USB_MSG("xHCI: extended capability 0x%04x outside BAR",
++				offset);
+ 			break;
+-		capability = xhci_read(controller, offset);
+-		if ((capability & 0xffu) == 1u) {
+-			ownership = xhci_read(controller, offset);
+-			ownership |= 1u << 24;
+-			xhci_write(controller, offset, ownership);
+-			for (p = 0; p < 1000; p++) {
+-				if ((xhci_read(controller, offset) &
+-						(1u << 16)) == 0)
+-					break;
+-				ddekit_thread_msleep(1);
+-			}
+-			if (p == 1000)
+-				USB_MSG("xHCI: BIOS ownership did not clear");
+ 		}
++		capability = xhci_read(controller, offset);
++		if ((capability & 0xffu) == XHCI_EXT_CAP_LEGACY)
++			xhci_legacy_handoff(controller, offset);
+ 		if (((capability >> 8) & 0xffu) == 0)
+ 			break;
+ 		offset += ((capability >> 8) & 0xffu) * 4u;
+ 	}
+ }
+ 
++/*
++ * Intel chipsets can leave the USB2 ports routed to the companion EHCI
++ * controller. The xHCI then reports root ports but no device ever connects,
++ * which makes the whole USB stack look dead. XUSB2PR and USB3PRM select the
++ * xHCI for each port.
++ */
++#define XHCI_INTEL_VENDOR_ID		0x8086u
++#define XHCI_INTEL_XUSB2PR		0xd0
++#define XHCI_INTEL_USB3PRM		0xd4
++#define XHCI_INTEL_ROUTE_ALL_PORTS	0xffffu
++
++static void
++xhci_intel_port_routing(int bus, int device, int function)
++{
++	uint32_t vendor = 0;
++	uint32_t usb2_routing = 0;
++	uint32_t usb3_routing = 0xffffffffu;
++
++	if (ddekit_pci_readl(bus, device, function, 0x00, &vendor) != 0 ||
++			(vendor & 0xffffu) != XHCI_INTEL_VENDOR_ID) {
++		USB_MSG("xHCI: Intel port routing not applicable (vendor 0x%04x)",
++			(unsigned int)(vendor & 0xffffu));
++		return;
++	}
++	if (ddekit_pci_readl(bus, device, function, XHCI_INTEL_XUSB2PR,
++			&usb2_routing) != 0 || usb2_routing == 0xffffffffu) {
++		USB_MSG("xHCI: Intel USB2 port routing register unavailable");
++		return;
++	}
++	if (ddekit_pci_readl(bus, device, function, XHCI_INTEL_USB3PRM,
++			&usb3_routing) != 0)
++		usb3_routing = 0xffffffffu;
++	USB_MSG("xHCI: Intel port routing USB2=0x%04x USB3=0x%04x",
++		(unsigned int)(usb2_routing & 0xffffu),
++		(unsigned int)(usb3_routing & 0xffffu));
++	if ((usb2_routing & 0xffffu) == XHCI_INTEL_ROUTE_ALL_PORTS &&
++			(usb3_routing & 0xffffu) == XHCI_INTEL_ROUTE_ALL_PORTS) {
++		USB_MSG("xHCI: every Intel port is already routed to xHCI");
++		return;
++	}
++	if (ddekit_pci_writel(bus, device, function, XHCI_INTEL_XUSB2PR,
++			XHCI_INTEL_ROUTE_ALL_PORTS) != 0)
++		USB_MSG("xHCI: routing USB2 ports to xHCI failed");
++	if (usb3_routing != 0xffffffffu &&
++			ddekit_pci_writel(bus, device, function, XHCI_INTEL_USB3PRM,
++			XHCI_INTEL_ROUTE_ALL_PORTS) != 0)
++		USB_MSG("xHCI: routing USB3 ports to xHCI failed");
++	if (ddekit_pci_readl(bus, device, function, XHCI_INTEL_XUSB2PR,
++			&usb2_routing) == 0)
++		USB_MSG("xHCI: Intel USB2 routing now 0x%04x",
++			(unsigned int)(usb2_routing & 0xffffu));
++}
++
+ static int
+ xhci_command(struct xhci_controller *controller, uint64_t parameter,
+ 	uint32_t status, uint32_t control, unsigned int *slot)
+@@ -1825,6 +1912,8 @@
+ 	}
+ 	xhci.pci_enabled = 1;
+ 	ddekit_pci_set_master(pci);
++	/* Claim the controller from firmware and route Intel ports. */
++	xhci_intel_port_routing(bus, device, function);
+ 	resource = ddekit_pci_get_resource(pci, 0);
+ 	if (resource == NULL ||
+ 			(resource->flags & DDEKIT_PCI_RESOURCE_MEM) == 0 ||

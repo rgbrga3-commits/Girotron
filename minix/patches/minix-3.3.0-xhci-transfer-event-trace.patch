@@ -1,0 +1,35 @@
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -831,6 +831,8 @@ xhci_submit_control(struct xhci_controller *controller,
+ 	controller->transfer_ticks = 0;
+ 	controller->transfer_code = 0;
+ 	controller->transfer_actual = 0;
++	USB_MSG("xHCI: control submit slot %u port %u address %u length %u",
++		controller->active_slot, controller->active_port,
++		slot->address, length);
+ 	controller->transfer_requested = length;
+ 	controller->transfer_device = controller->driver.active_device;
+ 	controller->transfer_slot = controller->active_slot;
+@@ -1155,9 +1157,16 @@ xhci_process_transfer_event(struct xhci_controller *controller,
+ 	if (!controller->transfer_active ||
+ 			slot != controller->transfer_slot ||
+ 			dci != controller->transfer_dci)
++	{
++		USB_MSG("xHCI: ignored transfer event slot %u dci %u code %u active %u expected slot %u dci %u",
++			slot, dci, code, controller->transfer_active,
++			controller->transfer_slot, controller->transfer_dci);
+ 		return;
++	}
+ 	device = controller->transfer_device;
+ 
+ 	actual = residual > controller->transfer_requested ? 0 :
+@@ -1378,6 +1387,8 @@ xhci_worker(void *argument)
+ 		if (controller->transfer_active) {
+ 			controller->transfer_ticks++;
+ 			if (controller->transfer_ticks > 500u) {
++				USB_MSG("xHCI: transfer timeout slot %u dci %u",
++					controller->transfer_slot, controller->transfer_dci);
+ 				controller->transfer_active = 0;
+ 				controller->transfer_done = 1;
+ 				controller->transfer_code = 0;

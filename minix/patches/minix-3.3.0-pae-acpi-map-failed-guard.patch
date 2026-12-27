@@ -1,0 +1,12 @@
+diff --git a/minix/drivers/power/acpi/osminixxf.c b/minix/drivers/power/acpi/osminixxf.c
+--- a/minix/drivers/power/acpi/osminixxf.c
++++ b/minix/drivers/power/acpi/osminixxf.c
+@@ -411,3 +411,8 @@
+ 	vir = vm_map_phys(SELF, (void *) addr, length + sdiff);
++	if (vir == (void *) -1) {
++		printf("ACPI: vm_map_phys failed at 0x%08x len %u\n",
++		    (unsigned) where, (unsigned) (length + sdiff));
++		return NULL;
++	}
+ 
+ 	return (void *) ((char *)vir + sdiff);

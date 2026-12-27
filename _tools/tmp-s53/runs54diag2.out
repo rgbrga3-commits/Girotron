@@ -1,0 +1,4 @@
+qemu pid 3820 monitor tcp:5631
+serial: 14964 bytes
+True
+qemu parado

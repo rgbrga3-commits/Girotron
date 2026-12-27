@@ -1,0 +1,91 @@
+diff --git a/minix/servers/vfs/worker.c b/minix/servers/vfs/worker.c
+--- a/minix/servers/vfs/worker.c
++++ b/minix/servers/vfs/worker.c
+@@ -3,7 +3,7 @@
+ 
+ static void worker_get_work(void);
+ static void *worker_main(void *arg);
+-static void worker_sleep(void);
++static void worker_sleep(int wait_for_work);
+ static void worker_wake(struct worker_thread *worker);
+ static mthread_attr_t tattr;
+ 
+@@ -60,26 +60,30 @@
+  */
+   struct fproc *rfp;
+ 
+-  /* Do we have queued work to do? */
+-  if (pending > 0) {
+-	/* Find pending work */
+-	for (rfp = &fproc[0]; rfp < &fproc[NR_PROCS]; rfp++) {
+-		if (rfp->fp_flags & FP_PENDING) {
+-			self->w_fp = rfp;
+-			rfp->fp_worker = self;
+-			rfp->fp_flags &= ~FP_PENDING; /* No longer pending */
+-			pending--;
+-			assert(pending >= 0);
+-			return;
++  for (;;) {
++	if (self->w_fp != NULL)
++		return;
++
++	/* Do we have queued work to do? */
++	if (pending > 0) {
++		/* Find pending work */
++		for (rfp = &fproc[0]; rfp < &fproc[NR_PROCS]; rfp++) {
++			if (rfp->fp_flags & FP_PENDING) {
++				self->w_fp = rfp;
++				rfp->fp_worker = self;
++				rfp->fp_flags &= ~FP_PENDING; /* No longer pending */
++				pending--;
++				assert(pending >= 0);
++				return;
++			}
+ 		}
++		panic("Pending work inconsistency");
+ 	}
+-	panic("Pending work inconsistency");
+-  }
+-
+-  /* Wait for work to come to us */
+-  worker_sleep();
+-}
+-
++
++	/* Wait for work to come to us */
++	worker_sleep(TRUE);
++  }
++}
+ /*===========================================================================*
+  *				worker_available			     *
+  *===========================================================================*/
+@@ -299,13 +303,18 @@
+ /*===========================================================================*
+  *				worker_sleep				     *
+  *===========================================================================*/
+-static void worker_sleep(void)
++static void worker_sleep(int wait_for_work)
+ {
+   struct worker_thread *worker = self;
+   ASSERTW(worker);
+   if (mutex_lock(&worker->w_event_mutex) != 0)
+ 	panic("unable to lock event mutex");
+-  if (cond_wait(&worker->w_event, &worker->w_event_mutex) != 0)
++  if (wait_for_work) {
++	while (worker->w_fp == NULL) {
++		if (cond_wait(&worker->w_event, &worker->w_event_mutex) != 0)
++			panic("could not wait on conditional variable");
++	}
++  } else if (cond_wait(&worker->w_event, &worker->w_event_mutex) != 0)
+ 	panic("could not wait on conditional variable");
+   if (mutex_unlock(&worker->w_event_mutex) != 0)
+ 	panic("unable to unlock event mutex");
+@@ -372,7 +381,7 @@
+ 
+   (void) worker_suspend(); /* worker_sleep already saves and restores 'self' */
+ 
+-  worker_sleep();
++  worker_sleep(FALSE);
+ 
+   /* We continue here after waking up */
+   worker_resume(self);

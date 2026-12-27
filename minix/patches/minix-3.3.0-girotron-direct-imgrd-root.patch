@@ -1,0 +1,22 @@
+diff --git a/etc/rc b/etc/rc
+--- a/etc/rc
++++ b/etc/rc
+@@ -144,5 +144,8 @@
+     # Unmount and free now defunct ramdisk
+-    umount /dev/imgrd > /dev/null || echo "Failed to unmount boot ramdisk"
+-    ramdisk 0 /dev/imgrd || echo "Failed to free boot ramdisk"
++    if [ "`printroot -r`" != /dev/imgrd ]
++    then
++	umount /dev/imgrd > /dev/null || echo "Failed to unmount boot ramdisk"
++	ramdisk 0 /dev/imgrd || echo "Failed to free boot ramdisk"
++    fi
+ 
+     # Edit settings for boot system services
+diff --git a/releasetools/release.functions b/releasetools/release.functions
+--- a/releasetools/release.functions
++++ b/releasetools/release.functions
+@@ -66,3 +66,3 @@
+-menu=Iniciar GiroTron:vesa 1024x768x32;multiboot /kernel rootdevname=ram ramimagename=imgrd console=tty00
++menu=Iniciar GiroTron:vesa 1024x768x32;multiboot /kernel rootdevname=imgrd console=tty00
+ clear=1
+ timeout=3

@@ -1,0 +1,25 @@
+diff --git a/minix/kernel/Makefile b/minix/kernel/Makefile
+index eee01007..d97d3b9c 100644
+--- a/minix/kernel/Makefile
++++ b/minix/kernel/Makefile
+@@ -25,6 +25,7 @@ CPPFLAGS+= -D__kernel__
+ 
+ # kernel headers are always called through kernel/*.h
+ CPPFLAGS+= -I${NETBSDSRCDIR}/minix
++CPPFLAGS+= -I${.OBJDIR}
+ 
+ # kernel headers are always called through kernel/*.h, this
+ # time for generated headers, during cross compilation
+diff --git a/minix/kernel/arch/i386/sconst.h b/minix/kernel/arch/i386/sconst.h
+index 971cab2d..4bd501cb 100644
+--- a/minix/kernel/arch/i386/sconst.h
++++ b/minix/kernel/arch/i386/sconst.h
+@@ -2,7 +2,7 @@
+ #define __SCONST_H__
+ 
+ #include "kernel/const.h"
+-#include "kernel/procoffsets.h"
++#include "procoffsets.h"
+ 
+ /*
+  * offset to current process pointer right after trap, we assume we always have

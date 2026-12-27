@@ -1,0 +1,58 @@
+diff --git a/minix/drivers/bus/pci/pci.c b/minix/drivers/bus/pci/pci.c
+--- a/minix/drivers/bus/pci/pci.c
++++ b/minix/drivers/bus/pci/pci.c
+@@ -703,2 +703,3 @@
+ static void pci_intel_init()
+ {
++	pci_init_trace("pci_intel_init_entered", OK);
+@@ -717,1 +718,2 @@
+ 	func= 0;
++	pci_init_trace("pci_config_probe_begin", OK);
+@@ -719,1 +721,2 @@
+ 	vid= PCII_RREG16_(bus, dev, func, PCI_VID);
++	pci_init_trace("pci_config_vendor_read", vid);
+@@ -720,1 +723,3 @@
+ 	did= PCII_RREG16_(bus, dev, func, PCI_DID);
++	pci_init_trace("pci_config_device_read", did);
++	pci_init_trace("pci_config_clear_begin", OK);
+@@ -721,2 +726,3 @@
+ 	if (OK != (s=sys_outl(PCII_CONFADD, PCII_UNSEL)))
+ 		printf("PCI: warning, sys_outl failed: %d\n", s);
++	pci_init_trace("pci_config_clear_result", s);
+@@ -773,1 +779,3 @@
++	pci_init_trace("pci_bus_scan_begin", busind);
+ 	probe_bus(busind);
++	pci_init_trace("pci_bus_scan_complete", busind);
+@@ -812,2 +820,3 @@
+ 	if (debug)
+ 		printf("probe_bus(%d)\n", busind);
++	pci_init_trace("probe_bus_entered", busind);
+@@ -826,1 +835,3 @@
+ 			pcidev[devind].pd_func= func;
++			pci_init_trace("probe_bus_slot",
++				(int)((dev << 3) | func));
+@@ -923,3 +934,5 @@
+ 			pcidev[devind].pd_bar_nr= 0;
++			pci_init_trace("record_irq_begin", devind);
+ 			record_irq(devind);
++			pci_init_trace("record_irq_complete", devind);
+ 			switch(headt & PHT_MASK)
+@@ -980,4 +993,5 @@
+ static int acpi_get_irq(unsigned bus, unsigned dev, unsigned pin)
+ {
+ 	int err;
++	int irq;
+ 	message m;
+@@ -988,1 +1002,2 @@
+ 	((struct acpi_get_irq_req *)&m)->pin = pin;
++	pci_init_trace("acpi_get_irq_begin", bus);
+@@ -990,5 +1005,8 @@
+ 	if ((err = ipc_sendrec(acpi_ep, &m)) != OK)
+ 		panic("PCI: error %d while receiveing from ACPI\n", err);
+ 
+-	return ((struct acpi_get_irq_resp *)&m)->irq;
++	pci_init_trace("acpi_get_irq_ipc_complete", err);
++	irq = ((struct acpi_get_irq_resp *)&m)->irq;
++	pci_init_trace("acpi_get_irq_complete", irq);
++	return irq;
+ }

@@ -1,0 +1,33 @@
+diff --git a/minix/kernel/proc.c b/minix/kernel/proc.c
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -421,11 +421,18 @@
+   char *callname;
+   static int girotron_init_ipc_reported;
+   static int girotron_init_ipc_completed;
++  static int girotron_init_ipc_count;
++  static int girotron_init_ipc_pending;
+ 
+   if (caller_ptr->p_nr == INIT_PROC_NR && !girotron_init_ipc_reported) {
+       girotron_init_ipc_reported = 1;
+       printf("GIROTRON: init entered IPC call=%d dst=%d\n",
+           call_nr, src_dst_e);
++  }
++  if (caller_ptr->p_nr == INIT_PROC_NR && girotron_init_ipc_count < 12) {
++      girotron_init_ipc_pending = ++girotron_init_ipc_count;
++      printf("GIROTRON: init IPC enter #%d call=%d dst=%d\n",
++          girotron_init_ipc_pending, call_nr, src_dst_e);
+   }
+ 
+   /* Check destination. RECEIVE is the only call that accepts ANY (in addition
+@@ -536,5 +543,10 @@
+   }
+ 
+   /* Now, return the result of the system call to the caller. */
++  if (caller_ptr->p_nr == INIT_PROC_NR && girotron_init_ipc_pending) {
++      printf("GIROTRON: init IPC exit #%d call=%d result=%d\n",
++          girotron_init_ipc_pending, call_nr, result);
++      girotron_init_ipc_pending = 0;
++  }
+   if (caller_ptr->p_nr == INIT_PROC_NR && girotron_init_ipc_reported &&
+       !girotron_init_ipc_completed) {

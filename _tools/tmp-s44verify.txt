@@ -1,0 +1,109 @@
+extracao: 0 (335544320 bytes)
+-- menu 15b na imagem (nao pode escapar para a outra linhagem) --
+menu=1 - GiroTron (VBE...) presente
+-- Eolita: ensaio em disco real --
+F8 NTFS escrita                        1
+F8 so se aplica a NTFS                 1
+NTFS em escrita recusado               1
+F12 so copia o texto                   1
+F11 cola, F6 cria pasta                1
+F12 copia o texto                      1
+F5 atualiza+grava                      1
+cache gravado (FLUSH CACHE)            1
+DIOCFLUSH                              2
+MARCADO SUJO                           1
+nao altera o sistema                   2
+/dev/kbdmux                            27
+-- sonda: binario /usr/bin/sonda e secoes do relatorio --
+sonda: nao foi possivel escrever       1
+leitura dos registos de /var/run (so' leitura) 2
+ESTADOS DOS SERVICOS                   2
+MARCADORES E PID DO ARRANQUE           2
+REGISTOS DE /var/run (copiados pelo fim) 2
+REGISTO DE ARRANQUE                    3
+GERENCIADOR DE STATUS                  5
+CONTROLADORES USB                      2
+ERROS DO RC                            2
+SERVIDOR PCI                           2
+DEVMAND                                8
+ENTRADA USB HID                        2
+REDE                                   10
+ENTRADA                                6
+DESKTOP                                7
+ARRANQUE GRAFICO                       2
+VERIFICACAO FAT                        2
+URB STATS                              2
+SONDA DO TERMINAL                      2
+ESCRITA NO TERMINAL                    2
+IA - ARRANQUE                          2
+IA - SERVICO                           2
+IA - AUTOTESTE                         2
+AVX                                    110
+ESCRITA USB                            2
+girotron-boot.log                      13
+girotron-status.log                    8
+girotron-clipboard.txt                 9
+F11 no Eolita grava                    3
+-- console: saida da sonda e entrada opcional --
+binario /usr/bin/sonda                 1
+Sonda a correr (pid %d)                1
+a interface abre na mesma, so com teclado 1
+entrada completa: /dev/kbdmux e /dev/mousemux abertos 1
+-- rc: diagnostico que nao pode travar o arranque --
+terminal_echo                          37
+terminal_copy                          15
+terminal_dump                          44
+terminal_ps                            20
+probe_terminal                         6
+terminal bloqueado                     2
+girotron_terminal_ok                   14
+girotron_input_report                  4
+entrada kbdmux=                        2
+rato USB nos:                          2
+init_complete=                         18
+USB sem host                           2
+entrada kbdmux=                        2
+girotron_usb_controller=               7
+GiroTron: processos:                   2
+-- USB: inventario de controladores, candidatos xHCI e portas --
+USBD: active host controller           3
+PORTSC=                                5
+PCI USB controller(s) visible          1
+candidate %u is %s class %06x id %04x:%04x 1
+PORTSC=0x%08x pp=%u ccs=%u             2
+using controller %u (%u port(s) with a device) 1
+no xHCI controller reports a device    1
+-- USB: regras anti-congelamento e diagnostico no serial --
+USBD: EHCI/UHCI/OHCI left to the BIOS  2
+EHCI companion (OHCI) left to the BIOS 1
+girotron_usb_legacy=1 (or force one of them) 1
+xHCI: control completion code/actual   1
+xHCI: transfer timeout, no completion  1
+xhci-port                              1
+xHCI: control submit slot/port         1
+-- desktop: framebuffer, frames e 2a amostra com registos --
+framebuffer %ux%u bpp=%u linha=%u bytes=%lu 1
+primeiro frame escrito no framebuffer  2
+nenhum evento de teclado em 10 s; %d   1
+entrada sem eventos ha %ld s; %d       1
+CONTROLADORES USB / USBD (girotron-hdc.log) 2
+SERVIDOR PCI (girotron-pci-init.log)   2
+-- USB 2.0: diagnostico dos tres HCDs chega ao painel --
+no PCI class 0x0c0320 controller found 1
+no PCI class 0x0c0310 controller found 1
+no PCI class 0x0c0300 controller found 1
+found PCI %s class %06x id %04x:%04x   3
+-- sonda: binario externo lancado pelo console (a interface nunca espera) --
+Sonda a correr (pid %d)                1
+O relatorio fica em /var/run/girotron-clipboard.txt 1
+sonda (binario /usr/bin/sonda, leitura de /var/run) 1
+-- barra de tarefas: relogio no lugar do titulo --
+%d-%m-%Y %H:%M:%S                      2
+GIROTRON  |  VBE (removido)            0
+-- binario do Eolita no RAM-root --
+1
+FAT=%d NTFS=%d                         3
+Goto                                   8
+UP                                     5015
+DN                                     1550
+VERIFICACAO: OK

@@ -1,0 +1,17 @@
+diff --git a/minix/servers/rs/main.c b/minix/servers/rs/main.c
+--- a/minix/servers/rs/main.c
++++ b/minix/servers/rs/main.c
+@@ -99,4 +99,5 @@
+ 	  case RS_UP:
+ 			result = do_up(&m);
++			rs_up_debugcon("handler_return", result);
+ 			printf("PAE RS_UP_RESULT: source=%d result=%d\n", who_e, result);
+ 			break;
+@@ -121,5 +122,7 @@
+           /* Finally send reply message, unless disabled. */
+           if (result != EDONTREPLY) {
+ 	      m.m_type = result;
++	      rs_up_debugcon("reply_begin", result);
+               reply(who_e, NULL, &m);
++	      rs_up_debugcon("reply_done", result);
+           }

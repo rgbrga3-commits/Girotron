@@ -1,0 +1,76 @@
+diff --git a/etc/system.conf b/etc/system.conf
+index bc1962dd..0ffe34ed 100644
+--- a/etc/system.conf
++++ b/etc/system.conf
+@@ -722,3 +722,15 @@ service edfictl
+ {
+         ipc ALL;
+ };
++
++service girotron_hdc
++{
++        uid 0;
++        ipc ALL;
++        system BASIC;
++        vm BASIC;
++        sigmgr rs;
++        scheduler sched;
++        priority 4;
++        quantum 500;
++};
+diff --git a/minix/commands/Makefile b/minix/commands/Makefile
+index 9882d297..897d92d8 100644
+--- a/minix/commands/Makefile
++++ b/minix/commands/Makefile
+@@ -35,5 +35,6 @@ SUBDIR=	add_route arp at backup btrace \
+ 	atnormalize dosread fdisk loadfont \
+ 	autopart part partition playwave  \
+ 	recwave repartition screendump
++SUBDIR+= girotron
+ 
+ .include <bsd.subdir.mk>
+diff --git a/minix/include/minix/Makefile b/minix/include/minix/Makefile
+--- a/minix/include/minix/Makefile
++++ b/minix/include/minix/Makefile
+@@ -27,5 +27,6 @@ INCS+=	virtio.h
+ 	vboxfs.h vboxif.h vboxtype.h vm.h \
+ 	vfsif.h vtreefs.h libminixfs.h netsock.h \
+ 	virtio.h
++INCS+=	girotron_hdc.h girotron_ipc.h
+ 
+ .include <bsd.kinc.mk>
+diff --git a/minix/servers/Makefile b/minix/servers/Makefile
+index a39b2bda..db72a204 100644
+--- a/minix/servers/Makefile
++++ b/minix/servers/Makefile
+@@ -1,6 +1,7 @@
+ .include <bsd.own.mk>
+ 
+ SUBDIR+=	ds input pm rs sched vfs vm
++SUBDIR+= girotron
+ 
+ .if ${MKIMAGEONLY} == "no"
+ SUBDIR+=	ipc is devman
+diff --git a/distrib/sets/lists/minix/mi b/distrib/sets/lists/minix/mi
+--- a/distrib/sets/lists/minix/mi
++++ b/distrib/sets/lists/minix/mi
+@@ -156,4 +156,5 @@
+ ./service/ds				minix-sys
+ ./service/ext2				minix-sys
++./service/girotron_hdc			minix-sys
+ ./service/hello				minix-sys
+ ./service/inet				minix-sys
+@@ -343,2 +344,3 @@
+ ./usr/bin/getopt			minix-sys
++./usr/bin/girotron			minix-sys
+ ./usr/bin/gprof				minix-sys	binutils
+@@ -1349,3 +1351,5 @@
+ ./usr/include/minix/gcov.h		minix-sys
++./usr/include/minix/girotron_hdc.h	minix-sys
++./usr/include/minix/girotron_ipc.h	minix-sys
+ ./usr/include/minix/gpio.h		minix-sys
+ ./usr/include/minix/hash.h		minix-sys
+@@ -2330,2 +2334,3 @@
+ ./usr/man/man1/getopts.1		minix-sys	obsolete
++./usr/man/man1/girotron.1		minix-sys
+ ./usr/man/man1/gprof.1			minix-sys	binutils

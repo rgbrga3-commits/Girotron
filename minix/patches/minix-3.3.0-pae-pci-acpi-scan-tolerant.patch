@@ -1,0 +1,44 @@
+GiroTron PAE: o varrimento PCI nao fala com o ACPI antes de ele estar pronto.
+--- a/minix/drivers/bus/pci/pci.c
++++ b/minix/drivers/bus/pci/pci.c
+@@ -1003,6 +1003,18 @@
+ 	return 0;
+ }
+ 
++/* GiroTron: o ACPI so responde depois de publicar a prontidao. Falar com
++ * ele antes disso podia bloquear o init do PCI (e o RS). */
++static int acpi_service_ready(void)
++{
++	FILE *acpi_ready_fp = fopen("/var/run/girotron-acpi-ready", "r");
++
++	if (acpi_ready_fp == NULL)
++		return 0;
++	fclose(acpi_ready_fp);
++	return 1;
++}
++
+ static int acpi_get_irq(unsigned bus, unsigned dev, unsigned pin)
+ {
+ 	int err;
+@@ -1014,6 +1026,11 @@
+ 	((struct acpi_get_irq_req *)&m)->dev = dev;
+ 	((struct acpi_get_irq_req *)&m)->pin = pin;
+ 	pci_init_trace("acpi_get_irq_begin", bus);
++
++	if (!acpi_service_ready()) {
++		pci_init_trace("acpi_get_irq_skip_not_ready", 0);
++		return -1;
++	}
+ 
+ 	if ((err = ipc_sendrec(acpi_ep, &m)) != OK)
+ 		panic("PCI: error %d while receiveing from ACPI\n", err);
+@@ -1889,6 +1906,9 @@
+ 	((struct acpi_map_bridge_req *)&m)->secondary_bus = sbnr;
+ 	((struct acpi_map_bridge_req *)&m)->device = dev;
+ 
++	if (!acpi_service_ready())
++		return;
++
+ 	if ((err = ipc_sendrec(acpi_ep, &m)) != OK)
+ 		panic("PCI: error %d while receiveing from ACPI\n", err);
+ 

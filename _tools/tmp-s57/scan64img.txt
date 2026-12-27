@@ -1,0 +1,12 @@
+imagem: _tools\tmp-s57\final-s57.img (396361728 bytes)
+ELF 32 bits i386 : 13
+ELF 64 bits      : 0
+ELF de outro tipo: 7
+  ?? ELF de outro tipo em 0x0001ed15 (setor 246) classe=0 maquina=27765
+  ?? ELF de outro tipo em 0x0004b2f7 (setor 601) classe=117 maquina=257
+  ?? ELF de outro tipo em 0x0007cb37 (setor 997) classe=117 maquina=257
+  ?? ELF de outro tipo em 0x000c4767 (setor 1571) classe=117 maquina=257
+  ?? ELF de outro tipo em 0x067f7247 (setor 212921) classe=117 maquina=257
+  ?? ELF de outro tipo em 0x068ce349 (setor 214641) classe=0 maquina=27765
+  ?? ELF de outro tipo em 0x0d173109 (setor 428952) classe=0 maquina=27765
+VEREDICTO: OK: nenhum ELF 64 bits na imagem

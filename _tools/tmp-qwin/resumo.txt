@@ -1,0 +1,54 @@
+GiroTron: iniciando input: ativo
+GiroTron: entrada kbdmux=presente mousemux=presente (o desktop exige os dois)
+GiroTron: iniciando at_wini: ativo
+GiroTron: ahci ativo (SATA)
+GiroTron: drivers de disco ativos; girotron_hdc nao arranca no boot
+GiroTron: blindagem USB: usbd aguardou o disco 0s (HDC=indisponivel (worker exit 239))
+GiroTron: processos: devmand.pid=62 usbd=presente
+GiroTron: devmand log (arranque do usbd; ultimas 40 linhas)
+USBD: Starting USBD
+USBD: Built: Dec 20 2026 23:41:16
+USBD: Initializing
+USBD-TRACE: after ddekit_init
+USBD-TRACE: after usbd_init
+USBD-TRACE: before HCD initialization
+USBD-TRACE: USBD: inventory: before ddekit_pci_init
+USBD-TRACE: USBD: inventory: after ddekit_pci_init
+USBD: USBD: USB[0] 0.3.0 OHCI class 0c0310 id 106b:003f
+USBD: USBD: 1 PCI USB controller(s) visible
+USBD-TRACE: USBD: forced host controller selected
+USBD-TRACE: USBD: BIOS-owned controller forced: keyboard and mouse may stop
+USBD: USBD: WARNING: ehci carries the BIOS PS/2 emulation; the desktop may lose keyboard and mouse while it is initialized
+USBD: Initializing PCI ehci host controller (forced)
+USBD: EHCI: no PCI class 0x0c0320 controller found
+USBD: USBD: forced USB host controller ehci not available
+USBD-TRACE: USBD: forced host controller unavailable
+USBD-TRACE: USBD: BIOS-owned controller forced: keyboard and mouse may stop
+USBD: USBD: WARNING: ohci carries the BIOS PS/2 emulation; the desktop may lose keyboard and mouse while it is initialized
+USBD: Initializing PCI ohci host controller (forced)
+USBD: OHCI: found PCI 0.3.0 class 0c0310 id 106b:003f
+USBD: OHCI: 3 root port(s), revision 0x10
+USBD-TRACE: OHCI: controller found
+USBD: OHCI: controller running (revision 0x10 HcControl=0x000000b4)
+USBD: OHCI: port 1 status 0x00000101 connected full-speed
+USBD: OHCI: port 2 status 0x00000101 connected full-speed
+USBD: OHCI: port 3 status 0x00000100 empty full-speed
+USBD-TRACE: OHCI: ports/devices 3/2
+USBD: OHCI: controller ready, 3 root port(s), 2 connected
+USBD-TRACE: OHCI: controller ready for transfers
+USBD: OHCI: PCI BAR0=0xfebf4000 size=256; polling transfers active
+USBD: USBD: ohci active (2 device(s))
+USBD-TRACE: USBD: forced host controller(s) ready
+USBD-TRACE: after HCD initialization
+USBD-TRACE: before devman initialization
+USBD-TRACE: after devman initialization
+USBD-TRACE: before USB server loop
+USBD-TRACE: USBD_ACTIVE: HCD, devman, USB server and URB scheduler initialized
+USBD-TRACE: DDEKit USB callbacks registered
+USBD: OHCI: root port 1 connected (status 0x00000101)
+USBD-TRACE: OHCI: root port connected
+USBD: Started USB device thread dev0
+USBD: OHCI: root port 2 connected (status 0x00000101)
+USBD-TRACE: OHCI: root port connected
+USBD: Started USB device thread dev1
+USBD: Starting USB device enumeration

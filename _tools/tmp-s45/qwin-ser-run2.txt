@@ -1,0 +1,237 @@
+GiroTron: rc.local started
+GiroTron: VBE handoff=
+GiroTron: terminal aceita escrita; diagnostico tambem no ecra/serie
+GiroTron: nos de bloco preparados (MAKEDEV)
+GiroTron: rede a pedido (inet/rede no console; nada no arranque)
+GiroTron: varrimento USB do arranque: no (pendrive a pedido: F5 no Eolita)
+GiroTron: preparing graphics devices
+GiroTron: USB experimental selecionado no boot (girotron_usb_controller=ehci+ohci)
+GiroTron: framebuffer service requested
+GiroTron: HDC aguardando desktop
+GiroTron: waiting for desktop before USB boot-log startup
+GiroTron: VBE em accao; o texto do arranque termina no primeiro frame
+GiroTron: launching desktop
+GiroTron: rede a cargo do desktop (ver /var/run/girotron-net.log)
+GiroTron: waiting for HDC startup before USB boot log
+GiroTron: first framebuffer frame; starting input
+GiroTron: iniciando ACPI
+GiroTron: iniciando input
+GiroTron: iniciando ACPI: ativo
+GiroTron: iniciando input: ativo
+GiroTron: iniciando PCI
+GiroTron: iniciando teclado pckbd
+GiroTron: iniciando teclado pckbd: ativo
+service up /service/input exit=0
+aviso RS (inofensivo): Request 0x700 to RS failed: specified endpoint is not alive (error 215)
+aviso RS: endpoint anterior morto; isto nao significa que o service up abaixo falhou
+service up /service/pckbd exit=0
+GiroTron: entrada kbdmux=presente mousemux=presente (o desktop exige os dois)
+GiroTron: iniciando PCI: aguardando init_complete
+GiroTron: PCI service up request returned 0
+GiroTron: PCI inicializado (init_complete=0)
+GiroTron: rasto do arranque do PCI (init_complete=yes init_complete=0; na convencao da MINIX OK=0)
+service callback not reached
+callback_entered=0
+sys_getmachine=0
+apic_enabled=1
+acpi_endpoint_lookup_begin=0
+acpi_endpoint_lookup_result=0
+pci_intel_init_entered=0
+pci_config_probe_begin=0
+pci_config_vendor_read=32902
+pci_config_device_read=10688
+pci_config_clear_begin=0
+pci_config_clear_result=0
+pci_bus_scan_begin=0
+probe_bus_entered=0
+probe_bus_slot=0
+record_irq_begin=0
+record_irq_complete=0
+probe_bus_slot=8
+record_irq_begin=1
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=1
+probe_bus_slot=16
+record_irq_begin=2
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=2
+probe_bus_slot=24
+record_irq_begin=3
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=3
+probe_bus_slot=32
+probe_bus_slot=40
+probe_bus_slot=48
+probe_bus_slot=56
+probe_bus_slot=64
+probe_bus_slot=72
+probe_bus_slot=80
+probe_bus_slot=88
+probe_bus_slot=96
+probe_bus_slot=104
+probe_bus_slot=112
+probe_bus_slot=120
+probe_bus_slot=128
+probe_bus_slot=136
+probe_bus_slot=144
+probe_bus_slot=152
+probe_bus_slot=160
+probe_bus_slot=168
+probe_bus_slot=176
+probe_bus_slot=184
+probe_bus_slot=192
+probe_bus_slot=200
+probe_bus_slot=208
+probe_bus_slot=216
+probe_bus_slot=224
+probe_bus_slot=232
+probe_bus_slot=240
+probe_bus_slot=248
+record_irq_begin=4
+record_irq_complete=4
+probe_bus_slot=249
+probe_bus_slot=250
+record_irq_begin=5
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=5
+probe_bus_slot=251
+record_irq_begin=6
+acpi_get_irq_begin=0
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+acpi_get_irq_begin=203
+acpi_get_irq_ipc_complete=0
+acpi_get_irq_complete=-1
+record_irq_complete=6
+probe_bus_slot=252
+probe_bus_slot=253
+probe_bus_slot=254
+probe_bus_slot=255
+pci_bus_scan_complete=0
+pci_intel_init=0
+init_complete=0
+GiroTron: som de abertura em /desktop/sons (a pedido)
+GiroTron: iniciando at_wini
+GiroTron: iniciando at_wini: ativo
+GiroTron: iniciando ahci
+GiroTron: iniciando ahci: ativo
+GiroTron: ahci ativo (SATA)
+GiroTron: ahci dono do /dev/c0d0; particoes a pedido (Eolita)
+GiroTron: drivers de disco ativos; girotron_hdc nao arranca no boot
+GiroTron: HDC startup worker exited (239)
+GiroTron: blindagem USB: usbd aguardou o disco 0s (HDC=indisponivel (worker exit 239))
+GiroTron: ensuring USB device manager is available
+GiroTron: USB device manager and PCI active
+GiroTron: starting USB host controller
+GiroTron: processos: devmand.pid=62 usbd=presente
+GiroTron: USB HCD/devman/URB ready after 0s (nao prova disco nem HID)
+GiroTron: devmand pid=62 vivo=sim log_bytes=    2661
+GiroTron: devmand log (arranque do usbd; ultimas 40 linhas)
+devmand supervisor: starting
+DEVMAND-TRACE: startup pid=62 argc=6
+DEVMAND-TRACE: pid file ready; parsing configuration
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 489:  parse_config()| Parsing configuration directories... 
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 493:  parse_config()| Parsing config dir /etc/devmand 
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 531:  parse_config()| Parsing file /etc/devmand/usb_hid.cfg
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 547:  parse_config()| Done.
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 531:  parse_config()| Parsing file /etc/devmand/usb_hub.cfg
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 547:  parse_config()| Done.
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 531:  parse_config()| Parsing file /etc/devmand/usb_storage.cfg
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 547:  parse_config()| Done.
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 493:  parse_config()| Parsing config dir /usr/pkg/etc/devmand 
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 498:  parse_config()| Failed to read directory '/usr/pkg/etc/devmand':No such file or directory (skipping) 
+
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 552:  parse_config()| Parsing configuration directories done... 
+DEVMAND-TRACE: configuration parsed; cleaning device nodes
+DEVMAND-TRACE: clean begin driver=usb_disk
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/block clean usb_disk "
+DEVMAND-TRACE: clean end driver=usb_disk
+DEVMAND-TRACE: clean begin driver=usb_hid
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_hid "
+DEVMAND-TRACE: clean end driver=usb_hid
+DEVMAND-TRACE: clean begin driver=usb_hid
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_hid "
+DEVMAND-TRACE: clean end driver=usb_hid
+DEVMAND-TRACE: clean begin driver=usb_mouse
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_mouse "
+DEVMAND-TRACE: clean end driver=usb_mouse
+DEVMAND-TRACE: clean begin driver=usb_keyboard
+/root/minix-nonpae-fix-ps2/minix/commands/devmand/main.c: 152: run_cleanscript()| Running Upscript:  "/etc/devmand/scripts/singlechar clean usb_keyboard "
+DEVMAND-TRACE: clean end driver=usb_keyboard
+DEVMAND-TRACE: entering event loop path=/sys/
+GiroTron: OHCI HCD trace (last 100 lines)
+service up /service/acpi exit=0
+service up /service/pci exit=0
+aviso RS (inofensivo): Request 0x700 to RS failed: specified endpoint is not alive (error 215)
+aviso RS: endpoint anterior morto; isto nao significa que o service up abaixo falhou
+service up /service/at_wini exit=0
+service up /service/ahci exit=0
+USBD: Starting USBD
+USBD: Built: Dec 20 2026 23:41:16
+USBD: Initializing
+USBD-TRACE: after ddekit_init
+USBD-TRACE: after usbd_init
+USBD-TRACE: before HCD initialization
+USBD-TRACE: USBD: inventory: before ddekit_pci_init
+USBD-TRACE: USBD: inventory: after ddekit_pci_init
+USBD: USBD: USB[0] 0.3.0 OHCI class 0c0310 id 106b:003f
+USBD: USBD: 1 PCI USB controller(s) visible
+USBD-TRACE: USBD: forced host controller selected
+USBD-TRACE: USBD: BIOS-owned controller forced: keyboard and mouse may stop
+USBD: USBD: WARNING: ehci carries the BIOS PS/2 emulation; the desktop may lose keyboard and mouse while it is initialized
+USBD: Initializing PCI ehci host controller (forced)
+USBD: EHCI: no PCI class 0x0c0320 controller found
+USBD: USBD: forced USB host controller ehci not available
+USBD-TRACE: USBD: forced host controller unavailable
+USBD-TRACE: USBD: BIOS-owned controller forced: keyboard and mouse may stop
+USBD: USBD: WARNING: ohci carries the BIOS PS/2 emulation; the desktop may lose keyboard and mouse while it is initialized
+USBD: Initializing PCI ohci host controller (forced)
+USBD: OHCI: found PCI 0.3.0 class 0c0310 id 106b:003f
+USBD: OHCI: 3 root port(s), revision 0x10
+USBD-TRACE: OHCI: controller found
+USBD: OHCI: controller running (revision 0x10 HcControl=0x000000b4)
+USBD: OHCI: port 1 status 0x00000101 connected full-speed
+USBD: OHCI: port 2 status 0x00000101 connected full-speed
+USBD: OHCI: port 3 status 0x00000100 empty full-speed
+USBD-TRACE: OHCI: ports/devices 3/2
+USBD: OHCI: controller ready, 3 root port(s), 2 connected
+USBD-TRACE: OHCI: controller ready for transfers
+USBD: OHCI: PCI BAR0=0xfebf4000 size=256; polling transfers active
+USBD: USBD: ohci active (2 device(s))
+USBD-TRACE: USBD: forced host controller(s) ready
+USBD-TRACE: after HCD initialization
+USBD-TRACE: before devman initialization
+USBD-TRACE: after devman initialization
+USBD-TRACE: before USB server loop
+USBD-TRACE: USBD_ACTIVE: HCD, devman, USB server and URB scheduler initialized
+USBD-TRACE: DDEKit USB callbacks registered
+USBD: OHCI: root port 1 connected (status 0x00000101)
+USBD-TRACE: OHCI: root port connected
+USBD: Started USB device thread dev0
+USBD: OHCI: root port 2 connected (status 0x00000101)
+USBD-TRACE: OHCI: root port connected
+USBD: Started USB device thread dev1
+USBD: Starting USB device enumeration
+GiroTron: usb_hid ainda sem log (nenhum driver HID lancado)
+GiroTron: rato USB nos: nenhum; mousemux=presente
+GiroTron: USB boot-log worker exited (239)

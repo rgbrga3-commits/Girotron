@@ -1,0 +1,24 @@
+diff --git a/minix/drivers/usb/usbd/base/usbd.c b/minix/drivers/usb/usbd/base/usbd.c
+--- a/minix/drivers/usb/usbd/base/usbd.c
++++ b/minix/drivers/usb/usbd/base/usbd.c
+@@ -84,13 +84,19 @@
+ 		usbd_trace("after HCD initialization");
+ 
+ 		/* Try initializing 'devman' */
++		usbd_trace("before devman initialization");
+ 		if (EXIT_SUCCESS == devman_init()) {
++			usbd_trace("after devman initialization");
+ 
+ 			/* Run USB driver (actually DDEKit threads)
+ 			 * until this call returns: */
++			usbd_trace("before USB server loop");
+ 			ret_val = usbd_start();
++			usbd_trace("USB server loop returned");
+ 
+-		} else
++		} else {
++			usbd_trace("devman initialization failed");
+ 			USB_MSG("Initializing devman, failed");
++		}
+ 
+ 		/* Clean whatever was initialized */

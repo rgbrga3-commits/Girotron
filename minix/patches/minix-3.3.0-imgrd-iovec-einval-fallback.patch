@@ -1,0 +1,87 @@
+diff --git a/minix/lib/libminixfs/cache.c b/minix/lib/libminixfs/cache.c
+--- a/minix/lib/libminixfs/cache.c
++++ b/minix/lib/libminixfs/cache.c
+@@ -495,6 +495,42 @@ void lmfs_put_block(struct buf *bp, int block_type)
+ 
+ /*===========================================================================*
+  *				read_block				     *
+  *===========================================================================*/
++#ifdef GIROTRON_IMGRD_EINVAL_FALLBACK
++static ssize_t retry_bdev_gather(dev_t dev, off_t pos, iovec_t *iovec,
++	int count)
++{
++	static unsigned int fallback_activations;
++	ssize_t total = 0;
++	int i;
++
++	printf("GIROTRON_IMGRD_FALLBACK: activation=%u dev=%d/%d "
++		"segments=%d\n", ++fallback_activations, major(dev),
++		minor(dev), count);
++
++	for (i = 0; i < count; i++) {
++		ssize_t r;
++
++		r = bdev_read(dev, pos, (char *) iovec[i].iov_addr,
++			iovec[i].iov_size, BDEV_NOFLAGS);
++		if (r < 0) {
++			printf("fs cache: individual read retry failed: %ld\n",
++				(long) r);
++			return total > 0 ? total : r;
++		}
++		total += r;
++		pos += r;
++		if (r != (ssize_t) iovec[i].iov_size) {
++			printf("fs cache: individual read retry was short: "
++				"%ld of %lu bytes\n", (long) r,
++				(unsigned long) iovec[i].iov_size);
++			return total;
++		}
++	}
++
++	return total;
++}
++#endif
++
+ static void read_block(
+   struct buf *bp	/* buffer pointer */
+ )
+@@ -530,6 +566,10 @@ static void read_block(
+ 		blockrem -= chunk;
+ 		p++;
+ 	}
+   	r = bdev_gather(dev, pos, iovec, p, BDEV_NOFLAGS);
++#ifdef GIROTRON_IMGRD_EINVAL_FALLBACK
++	if (r == -EINVAL)
++		r = retry_bdev_gather(dev, pos, iovec, p);
++#endif
+   } else {
+   	r = bdev_read(dev, pos, bp->data, fs_block_size,
+   		BDEV_NOFLAGS);
+@@ -703,8 +743,16 @@ void lmfs_rw_scattered(
+ 	pos = (off_t)bufq[0]->lmfs_blocknr * fs_block_size;
+-	if (rw_flag == READING)
++	if (rw_flag == READING) {
+ 		r = bdev_gather(dev, pos, iovec, niovecs, BDEV_NOFLAGS);
+-	else
++#ifdef GIROTRON_IMGRD_EINVAL_FALLBACK
++		if (r == -EINVAL)
++			r = retry_bdev_gather(dev, pos, iovec, niovecs);
++#endif
++	} else {
+ 		r = bdev_scatter(dev, pos, iovec, niovecs, BDEV_NOFLAGS);
++	}
+ 
+ 	/* Harvest the results.  The driver may have returned an error, or it
+ 	 * may have done less than what we asked for.
+diff --git a/minix/lib/libminixfs/Makefile b/minix/lib/libminixfs/Makefile
+--- a/minix/lib/libminixfs/Makefile
++++ b/minix/lib/libminixfs/Makefile
+@@ -1,5 +1,8 @@
+ NOGCCERROR=yes
+ NOCLANGERROR=yes
+ CPPFLAGS+= -D_MINIX_SYSTEM
++.if defined(GIROTRON_IMGRD_EINVAL_FALLBACK)
++CPPFLAGS.cache.c+= -DGIROTRON_IMGRD_EINVAL_FALLBACK
++.endif
+ 
+ # Makefile for libminixfs

@@ -1,0 +1,54 @@
+diff --git a/sbin/init/init.c b/sbin/init/init.c
+--- a/sbin/init/init.c
++++ b/sbin/init/init.c
+@@ -700,19 +700,29 @@ setctty(const char *name)
+ {
+ 	int fd;
+ 
+ #if !defined(__minix)
+ 	(void)revoke(name);
+ #else
++	boot_debug("init: setctty setsid begin\n");
+ 	if (setsid() < 0)
+ 		warn("child setsid() failed");
++	boot_debug("init: setctty setsid returned\n");
+ #endif /* !defined(__minix) */
++	boot_debug("init: setctty delay begin\n");
+ 	(void)nanosleep(&dtrtime, NULL);	/* leave DTR low for a bit */
++	boot_debug("init: setctty delay returned\n");
++	boot_debug("init: setctty open begin\n");
+ 	if ((fd = open(name, O_RDWR)) == -1) {
++		boot_debug("init: setctty open failed\n");
+ 		stall("can't open %s: %m", name);
+ 		_exit(1);
+ 	}
++	boot_debug("init: setctty open returned\n");
++	boot_debug("init: setctty login_tty begin\n");
+ 	if (login_tty(fd) == -1) {
++		boot_debug("init: setctty login_tty failed\n");
+ 		stall("can't get %s for controlling terminal: %m", name);
+ 		_exit(2);
+ 	}
++	boot_debug("init: setctty login_tty returned\n");
+ }
+@@ -915,3 +925,4 @@ runetcrc(int trychroot)
+ 
++	boot_debug("init: runcom fork begin\n");
+ 	switch ((pid = fork())) {
+ 	case 0:
+@@ -922,3 +933,4 @@ runetcrc(int trychroot)
+ 		(void)sigaction(SIGHUP, &sa, NULL);
+ 
++		boot_debug("init: runcom fork returned child\n");
+ 		setctty(_PATH_CONSOLE);
+@@ -946,4 +958,5 @@ runetcrc(int trychroot)
+ 		/*NOTREACHED*/
+ 	case -1:
++		boot_debug("init: runcom fork failed\n");
+ 		emergency("can't fork for `%s' on `%s': %m", INIT_BSHELL,
+ 		    _PATH_RUNCOM);
+@@ -954,3 +967,4 @@ runetcrc(int trychroot)
+ 	default:
++		boot_debug("init: runcom fork returned parent\n");
+ 		break;
+ 	}

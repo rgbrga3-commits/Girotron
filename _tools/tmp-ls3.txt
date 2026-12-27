@@ -1,0 +1,14 @@
+/tmp/g.sh: 6: {: not found
+== ficheios ==
+head: invalid trailing option -- 
+Try 'head --help' for more information.
+== gep ipc em seves/s ==
+head: invalid trailing option -- 
+Try 'head --help' for more information.
+== gep -dev em commands/sevice ==
+head: invalid trailing option -- 
+Try 'head --help' for more information.
+== system.conf: sevicos com ipc ==
+head: invalid trailing option -- 
+Try 'head --help' for more information.
+/tmp/g.sh: 15: Syntax error: "}" unexpected

@@ -1,0 +1,52 @@
+﻿=== S44 fim ===
+O wrapper `/root/obj.i386-nonpae/nbmake-i386` tem
+`DESTDIR='/root/minix-src/obj/destdir.i386'` (partilhado com o build do
+minix-src). Esse `usr/lib/libsys.a` era de **Dec 5 17:47** (188268 B) e tinha
+o `tsc_calibrate` antigo (`sub $0x38,%esp`, `val_len=0`). O `libsys.a` corrigido
+(188284 B, 19:49) ficou em `/root/obj.i386-nonpae/minix/lib/libsys/` e **nunca
+entrou no link** -- por isso o `objdump` ao `.o` da libsys "parecia" correcto.
+
+### 7.4 Correcao (S44AD: `_tools/tmp-s44ad-build.sh`)
+1. backup: `destdir.../usr/lib/libsys.a` -> `libsys.a.s44ad-bak`
+2. `cp /root/obj.i386-nonpae/minix/lib/libsys/libsys.a` para o destdir
+3. `rm` do binario + `nbmake-i386` em `e1000` e `rtl8169`
+
+Resultado (20:58):
+- `e1000` 62300 B sha `c9fd8c15a87deaa5471434a8a05538e94eed6395ab6424bc3642415b7ffede40`
+  com `tsc_calibrate`: `sub $0x128,%esp` + `movl $0x100,0x8(%esp)` +
+  `lea -0x108(%ebp),%eax` (buffer 256 B em `-0x108(%ebp)`, `freq` em
+  `-0x104(%ebp)` = offset 4, porque `struct cpu_info` i386 e' 4x u8 + freq +
+  flags[2] = 16 B).
+- `rtl8169` 67468 B sha `034bc940bce3726700bd3f286295b06e5d74bb96f3e30f01a7d086f405070758`
+
+**Regra para o futuro**: qualquer alteracao a `lib/libsys` so' chega aos
+binarios depois de copiada para `/root/minix-src/obj/destdir.i386/usr/lib/`
+(ou de um `nbmake-i386 install`); o `libsys.a` do objdir nao e' o que o linker
+usa.
+
+=== INV fim ===
+     `dl_conf`, `pci_init ok`, `first_dev`, `devind 2`, `devname`,
+     `reserve ok`, `bar base=-21495808`, `bar size=131072`, **`vm_map r=0`**,
+     `vm_map ok`, `reg_read`, `init_hw`, **`DL_CONF ok`**, e depois
+     `msg 513/514/515` (WRITEV/READV/STAT_UPDATE) em ciclo;
+   - `/tmp/s44.pcap`: `52:54:00:12:34:56` -> `BOOTP/DHCP Request` ->
+     `10.0.2.2.67 > 255.255.255.255.68 BOOTP/DHCP Reply` -> ARP
+     `who-has 10.0.2.15 tell 10.0.2.15` -> DHCP Request/Reply -> ICMP router
+     solicitation **de 10.0.2.15**: o **DHCP fechou** (fim do `SEM-IP`).
+7. **Entregavel reconstruida (S44AG/S44AH)**:
+   - `_tools/Make-Llama2Image.sh` passou a injetar
+     `/root/obj.i386-nonpae/minix/drivers/net/{e1000,rtl8169}`;
+   - `service/e1000` 62300 B sha
+     `c9fd8c15a87deaa5471434a8a05538e94eed6395ab6424bc3642415b7ffede40`;
+     `service/rtl8169` 67468 B sha
+     `034bc940bce3726700bd3f286295b06e5d74bb96f3e30f01a7d086f405070758`;
+   - imagem `_tools/downloads/girotron-15b-llama2-final-menu7-model.img`
+     sha256 `deaf1ac0022f6ef0e1a2f3e56e07d1f5bebdd0e1b384a9c0c573c83b583899a3`
+     (396 361 728 B);
+   - `Verify-GiroTron-Final-Image.sh ...` -> `VERIFICACAO: OK`;
+   - `tmp-suite.sh` -> **243 testes, 2 falhas** (as 2 conhecidas).
+8. **Regra**: qualquer alteracao a `lib/libsys` so' chega aos binarios depois
+   de copiada para `/root/minix-src/obj/destdir.i386/usr/lib/` (ou
+   `nbmake-i386 install`); o `libsys.a` do objdir nao e' o que o linker usa.
+   E os drivers da imagem tem de ser construidos com o objdir
+   `/root/obj.i386-nonpae` (nunca com `/root/minix-src/obj`).

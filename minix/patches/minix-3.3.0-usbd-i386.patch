@@ -1,0 +1,9 @@
+diff --git a/minix/drivers/usb/Makefile b/minix/drivers/usb/Makefile
+--- a/minix/drivers/usb/Makefile
++++ b/minix/drivers/usb/Makefile
+@@ -3,3 +3,5 @@
+ .if ${MACHINE_ARCH} == "earm"
+ SUBDIR+=	usbd
++.elif ${MACHINE_ARCH} == "i386"
++SUBDIR+=	usbd
+ .endif # ${MACHINE_ARCH} == "earm"

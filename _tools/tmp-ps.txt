@@ -1,0 +1,23 @@
+﻿
+Name               Id
+----               --
+dasHost          3820
+powershell       2680
+powershell       5156
+powershell       8672
+qemu-system-i386  532
+qemu-system-i386 2560
+qemu-system-i386 2964
+qemu-system-i386 5552
+qemu-system-i386 6112
+qemu-system-i386 6156
+qemu-system-i386 8272
+wslhost          1116
+wslhost          5260
+wslhost          5324
+wslhost          5752
+wslhost          5932
+wslhost          6700
+wslhost          8104
+
+

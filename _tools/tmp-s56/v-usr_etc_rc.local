@@ -1,0 +1,2313 @@
+# O diagnostico do arranque nunca pode bloquear o arranque. No PC real, com
+# o VBE ativo, ninguem le /dev/console: a escrita enchia o buffer e o worker do
+# rc ficava preso ali -- foi o que o sonda.txt de 2026-11-24 mostrou (o lock do
+# PCI por remover, o usbd nunca lancado e o boot.log a parar a meio, sem um
+# unico timeout). Por isso o registo em ficheiro (a fonte da sonda) e escrito
+# SEMPRE primeiro e o eco no ecra/serie passa por terminal_echo, que nunca
+# espera e se desliga sozinho quando probe_terminal prova que o terminal enche.
+#
+# Regra R1/R2 do PROCEDIMENTO-GERAL.md: o ficheiro e a via; este sink e so eco.
+# A escrita vai para segundo plano ( `&` ), logo um terminal morto ou cheio
+# nunca atrasa nem prende o arranque.
+girotron_terminal_sink=/dev/tty00
+girotron_terminal_ok=unknown
+girotron_terminal_echoes=0
+girotron_terminal_echo_limit=400
+if [ -f /etc/girotron-minixai-force-scalar ]; then
+    MINIXAI_FORCE_SCALAR=1
+    export MINIXAI_FORCE_SCALAR
+fi
+# Texto de arranque no ecra: enquanto o servico de framebuffer nao toma o modo,
+# o console e o ecra de texto VGA e e ali que o operador ve a carga (modulos,
+# servicos, memoria). O marcador abaixo e criado no handoff do VBE
+# (launch_desktop): a partir dele o texto deixa de fazer sentido e o eco para --
+# quem manda e o primeiro frame da interface.
+girotron_vbe_handoff_file=/var/run/girotron-vbe-handoff
+
+terminal_echo()
+{
+    [ "$girotron_terminal_ok" != "no" ] || return 0
+    [ "$girotron_terminal_echoes" -lt "$girotron_terminal_echo_limit" ] ||
+        return 0
+    girotron_terminal_echoes=$((girotron_terminal_echoes + 1))
+    printf '%s\n' "$1" >"$girotron_terminal_sink" 2>/dev/null &
+    # O eco para o console so vale enquanto o modo grafico nao esta posto: e o
+    # que faz o arranque ter texto no ecra (o menu VBE sozinho deixava o ecra
+    # preto desde o fim dos modulos ate ao primeiro frame). A escrita e sempre
+    # em segundo plano, logo um console morto nunca prende o rc.
+    if [ ! -f "$girotron_vbe_handoff_file" ]; then
+        printf '%s\n' "$1" >/dev/console 2>/dev/null &
+    fi
+    return 0
+}
+
+terminal_copy()
+{
+    [ "$girotron_terminal_ok" != "no" ] || return 0
+    [ "$girotron_terminal_echoes" -lt "$girotron_terminal_echo_limit" ] ||
+        return 0
+    [ -r "$1" ] || return 0
+    girotron_terminal_echoes=$((girotron_terminal_echoes + 1))
+    cat "$1" >"$girotron_terminal_sink" 2>/dev/null &
+    return 0
+}
+
+boot_status()
+{
+    if [ -d /var/run ]; then
+        boot_timestamp=$(date '+%Y-%m-%dT%H:%M:%S' \
+            2>>"$rc_error_log") ||
+            boot_timestamp=
+        if [ -n "$boot_timestamp" ]; then
+            if ! printf '%s %s\n' "$boot_timestamp" "$1" >>"$boot_log_file"; then
+                echo "girotron_x86.rc: cannot append to $boot_log_file" >&2
+            fi
+        elif ! printf '%s\n' "$1" >>"$boot_log_file"; then
+            echo "girotron_x86.rc: cannot append to $boot_log_file" >&2
+        fi
+    fi
+    terminal_echo "$1"
+}
+
+case "$1" in
+start|autoboot)
+    if [ ! -d /var/run ]; then
+        if /bin/mkdir -p /var/run; then
+            :
+        else
+            run_status=$?
+            echo "girotron_hdc: cannot create /var/run (exit $run_status)" >&2
+        fi
+    fi
+    rc_error_log=/var/run/girotron-rc-errors.log
+    if ! : >"$rc_error_log"; then
+        echo "girotron_x86.rc: cannot create $rc_error_log" >&2
+    fi
+    girotron_vbe_active=$(/bin/sysenv girotron_vbe \
+        2>>"$rc_error_log") || girotron_vbe_active=
+    boot_log_file=/var/run/girotron-boot.log
+    if ! : >"$boot_log_file"; then
+        echo "girotron_x86.rc: cannot create $boot_log_file" >&2
+    fi
+    boot_status "GiroTron: rc.local started"
+    boot_status "GiroTron: VBE handoff=$girotron_vbe_active"
+    if [ -f /etc/girotron-rawprobe-test ]; then
+        boot_status "RAW_TEST: probe deferred until system services start"
+        return 0
+    fi
+    hdc_log=/var/run/girotron-hdc.log
+    : >"$hdc_log"
+    rm -f /var/run/girotron.desktop.ready
+    write_component_status()
+    {
+        case "$1" in
+        input) status_file=/var/run/girotron-input.status ;;
+        pckbd) status_file=/var/run/girotron-pckbd.status ;;
+        pci) status_file=/var/run/girotron-pci.status ;;
+        at_wini) status_file=/var/run/girotron-at-wini.status ;;
+        hdc) status_file=/var/run/girotron-hdc-boot.status ;;
+        usb) status_file=/var/run/girotron-usb.status ;;
+        *) return 2 ;;
+        esac
+        status_tmp=$(/usr/bin/mktemp "${status_file}.tmp.XXXXXX") || {
+            echo "girotron_x86.rc: cannot create temporary status file for $status_file" >&2
+            return 1
+        }
+        if ! printf '%s\n' "$2" >"$status_tmp"; then
+            echo "girotron_x86.rc: cannot write $status_tmp" >&2
+            rm -f "$status_tmp"
+            return 1
+        fi
+        if ! mv -f "$status_tmp" "$status_file"; then
+            echo "girotron_x86.rc: cannot publish $status_file" >&2
+            rm -f "$status_tmp"
+            return 1
+        fi
+    }
+    # ------------------------------------------------------------------
+    # Rede universal + TCP binario do minixai
+    #
+    # A imagem leva quatro drivers ethernet (virtio_net, e1000, rtl8169,
+    # rtl8139) e o servidor inet com lwIP; o ai_netd fala TCP puro (8080 por
+    # omissao) para o Master e os Slaves trocarem gradientes e para as APIs de
+    # treino/inferencia falarem com o motor.
+    #
+    # Quem a arranca e o DESKTOP (net_bootstrap -> /etc/girotron-netinit) logo
+    # depois do primeiro frame, nao o rc: em arranque o RS esta saturado pelos
+    # workers do USB/HDC e o `service up` do driver ficava preso (provado no
+    # ui11). O estado fica em /var/run/girotron-net.status para a sonda.
+    # ------------------------------------------------------------------
+    launch_vga_ui_fallback()
+    {
+        boot_status "GiroTron: tentando interface VGA texto como fallback"
+        start_keyboard_services
+        if /usr/bin/girotron --vga-ui </dev/tty00 \
+                >/dev/tty00 2>>/var/run/girotron-vga-ui.log; then
+            return 0
+        else
+            vga_ui_status=$?
+            boot_status "GiroTron: interface VGA fallback terminou com erro $vga_ui_status"
+            return "$vga_ui_status"
+        fi
+    }
+
+    launch_desktop()
+    {
+        (
+            # Keep PS/2 and input-server IRQ handling out of the dark
+            # pre-frame window. The desktop publishes this marker only after
+            # its first framebuffer flush; it retries opening input meanwhile.
+            (
+                attempt=0
+                while [ "$attempt" -lt 600 ] &&
+                        [ ! -f /var/run/girotron.desktop.ready ]; do
+                    sleep 1
+                    attempt=$((attempt + 1))
+                done
+                if [ ! -f /var/run/girotron.desktop.ready ]; then
+                    write_component_status input \
+                        "desativado (primeiro frame nao ficou pronto)"
+                    write_component_status pckbd \
+                        "desativado (primeiro frame nao ficou pronto)"
+                    boot_status "GiroTron: input startup skipped; desktop frame timeout"
+                    exit 0
+                fi
+                boot_status "GiroTron: first framebuffer frame; starting input"
+                start_keyboard_services
+            ) &
+            if [ -f /etc/girotron-ai-kernel-test ] ||
+                    [ -f /etc/girotron-ai-kernel-test.conf ]; then
+                boot_status "SYS_AI_KERNEL_TEST: queued until desktop ready"
+                (
+                    attempt=0
+                    while [ "$attempt" -lt 360 ] &&
+                            [ ! -f /var/run/girotron.desktop.ready ]; do
+                        sleep 1
+                        attempt=$((attempt + 1))
+                    done
+                    if [ ! -f /var/run/girotron.desktop.ready ]; then
+                        boot_status "SYS_AI_KERNEL_TEST: FAIL (desktop readiness timeout)"
+                        exit 0
+                    fi
+                    boot_status "SYS_AI_KERNEL_TEST: starting after first framebuffer frame"
+                    boot_status "SYS_AI AVX_CONTEXT_TEST: starting"
+                    avx_test_log=/var/run/girotron-avx-test.log
+                    if run_with_timeout 120 /usr/bin/minixai avx-test \
+                            >"$avx_test_log" 2>&1; then
+                        if grep -Fq 'AVX_TEST_SKIP:' "$avx_test_log"; then
+                            boot_status "SYS_AI AVX_CONTEXT_TEST: SKIP (CPUID/OSXSAVE/XCR0 gate is scalar)"
+                        elif grep -Fq 'AVX_TEST_PROCESS: exited=0' \
+                                "$avx_test_log"; then
+                            boot_status "SYS_AI AVX_CONTEXT_TEST: PASS (child and command exited 0)"
+                        else
+                            boot_status "SYS_AI AVX_CONTEXT_TEST: FAIL (missing independent exit proof)"
+                        fi
+                    else
+                        avx_test_status=$?
+                        boot_status "SYS_AI AVX_CONTEXT_TEST: FAIL (status=$avx_test_status)"
+                    fi
+                    terminal_copy "$avx_test_log"
+
+                    service_log=/var/run/girotron-ai-kernel-test-service.log
+                    service_label=gai_$$
+                    boot_status "SYS_AI_KERNEL_TEST: service label=$service_label"
+                    # A prior opt-in run may have left either the old fixed
+                    # label or this boot's generated label registered in RS.
+                    for stale_service_label in \
+                            girotron_ai_kernel_test_probe "$service_label"; do
+                        if /bin/service down "$stale_service_label" \
+                                >/dev/null 2>&1; then
+                            boot_status "SYS_AI_KERNEL_TEST: cleared stale service label=$stale_service_label"
+                        else
+                            service_down_status=$?
+                            if [ "$service_down_status" -ne 3 ]; then
+                                boot_status "SYS_AI_KERNEL_TEST: could not clear label=$stale_service_label status=$service_down_status"
+                            fi
+                        fi
+                    done
+                    if run_with_timeout 30 /bin/service -c -n up \
+                            /service/girotron_ai_kernel_test_probe \
+                            -config /etc/girotron-ai-kernel-test.conf \
+                            -label "$service_label" \
+                            >"$service_log" 2>&1; then
+                        service_started=yes
+                    else
+                        service_exit=$?
+                        boot_status "SYS_AI_KERNEL_TEST: FAIL (service startup, status=$service_exit)"
+                        if [ -r "$service_log" ]; then
+                            while IFS= read -r service_line; do
+                                boot_status "SYS_AI service: $service_line"
+                            done <"$service_log"
+                        fi
+                        service_started=no
+                    fi
+                    if [ "$service_started" = yes ]; then
+                        attempt=0
+                        while [ "$attempt" -lt 75 ] &&
+                                [ ! -s /var/run/girotron-ai-kernel-test.status ]; do
+                            sleep 1
+                            attempt=$((attempt + 1))
+                        done
+                        if grep -Fq 'PASS' \
+                                /var/run/girotron-ai-kernel-test.status; then
+                            boot_status "SYS_AI_KERNEL_TEST: PASS"
+                        elif [ -s /var/run/girotron-ai-kernel-test.status ]; then
+                            boot_status "SYS_AI_KERNEL_TEST: FAIL (ver /var/run/girotron-ai-kernel-test.log)"
+                        else
+                            boot_status "SYS_AI_KERNEL_TEST: FAIL (timeout waiting for service)"
+                        fi
+                        if [ -r /var/run/girotron-ai-kernel-test.log ]; then
+                            while IFS= read -r test_line; do
+                                boot_status "SYS_AI test: $test_line"
+                            done </var/run/girotron-ai-kernel-test.log
+                        fi
+                        terminal_copy /var/run/girotron-ai-kernel-test.log
+                    fi
+                ) &
+            fi
+            boot_status "GiroTron: preparing graphics devices"
+            if ! /bin/service -c -n up /service/fb -dev /dev/fb0; then
+                echo "girotron_desktop: failed to request framebuffer service" >&2
+                boot_status "GiroTron: framebuffer service failed"
+                launch_vga_ui_fallback
+                exit 1
+            fi
+            boot_status "GiroTron: framebuffer service requested"
+            # Handoff do VBE: a partir daqui o ecra de texto do arranque
+            # desaparece e quem manda e o primeiro frame da interface.
+            : >"$girotron_vbe_handoff_file" 2>/dev/null
+            boot_status "GiroTron: VBE em accao; o texto do arranque termina no primeiro frame"
+            boot_status "GiroTron: launching desktop"
+            # Rede por fio: driver + inet/lwIP + DHCP + ai_netd (8080).
+            #
+            # A rede (driver + inet + DHCP + ai_netd:8080) NAO arranca aqui.
+            #
+            # Em arranque o RS esta saturado pelos workers do USB/HDC e o
+            # `service up /service/e1000` ficou preso neste ponto (ui11). Quem
+            # a arranca e o desktop, num filho, logo depois do primeiro frame
+            # (net_bootstrap -> /etc/girotron-netinit). O estado fica em
+            # /var/run/girotron-net.status e a sonda publica-o.
+            boot_status "GiroTron: rede a cargo do desktop (ver /var/run/girotron-net.log)"
+    # --- minixai: motor Mamba/SSM + cluster master/slave ------------------
+    # Tudo opt-in por sysenv: no arranque normal o comportamento e o de
+    # sempre. Com girotron_ai_role definido, o rc prova o motor e lanca o
+    # daemon em SEGUNDO PLANO (regra R3: nunca atrasa nem prende o arranque).
+    #
+    #   girotron_ai_role=master|slave
+    #   girotron_ai_master=10.0.0.1      (so no slave)
+    #   girotron_ai_port=8341
+    #   girotron_ai_nodes=2
+    #   girotron_ai_rounds=200
+    girotron_ai_role=$(/bin/sysenv girotron_ai_role \
+        2>>"$rc_error_log") || girotron_ai_role=
+    # Sem papel explicito, a IA fica desligada: a rede e o selftest sao opt-in.
+    if [ -z "$girotron_ai_role" ]; then
+        girotron_ai_role=off
+    fi
+    if [ "$girotron_ai_role" != off ] && [ -x /service/ai_netd ]; then
+        girotron_ai_master=$(/bin/sysenv girotron_ai_master \
+            2>>"$rc_error_log") || girotron_ai_master=10.0.0.1
+        girotron_ai_port=$(/bin/sysenv girotron_ai_port \
+            2>>"$rc_error_log") || girotron_ai_port=8080
+        girotron_ai_nodes=$(/bin/sysenv girotron_ai_nodes \
+            2>>"$rc_error_log") || girotron_ai_nodes=2
+        girotron_ai_rounds=$(/bin/sysenv girotron_ai_rounds \
+            2>>"$rc_error_log") || girotron_ai_rounds=200
+
+        boot_status "GiroTron: minixai role=$girotron_ai_role porta=$girotron_ai_port nos=$girotron_ai_nodes rondas=$girotron_ai_rounds"
+
+        # Selftest do minixai em SEGUNDO PLANO (não bloqueia o lançamento do desktop).
+        # O resultado fica em /var/run/girotron-ai-selftest.log para diagnóstico.
+        (
+            if run_with_timeout 60 /usr/bin/minixai selftest \
+                    >/var/run/girotron-ai-selftest.log 2>&1; then
+                boot_status "GiroTron: minixai selftest OK"
+            else
+                boot_status "GiroTron: minixai selftest FALHOU ou expirou (ver /var/run/girotron-ai-selftest.log)"
+            fi
+            boot_status "GiroTron: minixai: ai_netd arranca com a rede (8080)"
+        ) &
+    fi
+            # O stdout/stderr do desktop vao para ficheiro proprio, nao para o terminal:
+            # com o VBE ativo ninguem le o terminal e uma escrita bloqueante prendia
+            # a interface (PROCEDIMENTO-GERAL.md §1 R2/R3).
+            if /usr/bin/girotron --desktop \
+                    >>/var/run/girotron-desktop.log 2>&1; then
+                :
+            else
+                desktop_status=$?
+                boot_status "GiroTron: desktop grafico terminou com erro $desktop_status"
+                boot_status "GiroTron: diagnostico do desktop apos falha"
+                terminal_dump /var/run/girotron-desktop.log 60
+                terminal_dump /var/run/girotron-boot.log 60
+                launch_vga_ui_fallback
+                exit $?
+            fi
+        )
+    }
+    dump_devmand_log()
+    {
+        # O devmand corre com --verbose=1 e escreve em /var/run/devmand-debug.log.
+        # Esse log traz as linhas "devmand: driver ... matched/launched ... for
+        # device ...", que dizem se o usbd e o usb_storage chegaram a arrancar.
+        # Aqui despeja-se o fim do log no serial para o diagnostico ser visivel
+        # tambem na entrada de produto (sem /etc/girotron-usb-io-test).
+        if [ ! -r /var/run/devmand-debug.log ]; then
+            boot_status "GiroTron: devmand log ausente (${1:-sem etiqueta})"
+            return 0
+        fi
+        dump_devmand_lines=$2
+        [ -n "$dump_devmand_lines" ] || dump_devmand_lines=60
+        boot_status "GiroTron: devmand log (${1:-final}; ultimas ${dump_devmand_lines} linhas)"
+        terminal_dump /var/run/devmand-debug.log "$dump_devmand_lines"
+    }
+    dump_devmand_state()
+    {
+        # Responde com dados, nao com suposicoes, a pergunta "o devmand esta a
+        # correr e a escrever no log?". O pid vem do ficheiro do devmand e o
+        # tamanho do log diz se o modo --verbose chegou a produzir texto.
+        dump_devmand_pid=
+        if [ -r /var/run/devmand.pid ]; then
+            dump_devmand_pid=$(/bin/cat /var/run/devmand.pid \
+                2>>"$rc_error_log") || dump_devmand_pid=
+        fi
+        dump_devmand_alive=nao
+        if [ -n "$dump_devmand_pid" ] &&
+                kill -0 "$dump_devmand_pid" 2>>"$rc_error_log"; then
+            dump_devmand_alive=sim
+        fi
+        dump_devmand_bytes=0
+        if [ -r /var/run/devmand-debug.log ]; then
+            dump_devmand_bytes=$(/usr/bin/wc -c \
+                </var/run/devmand-debug.log 2>>"$rc_error_log") ||
+                dump_devmand_bytes=0
+        fi
+        boot_status "GiroTron: devmand pid=${dump_devmand_pid:-ausente} vivo=$dump_devmand_alive log_bytes=$dump_devmand_bytes"
+    }
+    dump_devmand_driver_report()
+    {
+        # Resume o que o devmand fez com os drivers num unico marcador, para o
+        # serial dizer de imediato se houve encaminhamento (binding) do USB.
+        if [ ! -r /var/run/devmand-debug.log ]; then
+            return 0
+        fi
+        for dump_devmand_marker in \
+                "driver " \
+                "launched driver" \
+                "no driver matched" \
+                "failed to start driver"; do
+            dump_devmand_hits=$(/usr/bin/grep -c \
+                "$dump_devmand_marker" /var/run/devmand-debug.log \
+                2>>"$rc_error_log") || dump_devmand_hits=0
+            boot_status "GiroTron: devmand '${dump_devmand_marker}' linhas=$dump_devmand_hits"
+        done
+    }
+    run_with_timeout()
+    {
+        timeout_seconds=$1
+        shift
+        timeout_label=$*
+        "$@" &
+        timeout_command_pid=$!
+        timeout_cancel=/var/run/girotron-timeout-${timeout_command_pid}.cancel
+        timeout_expired=/var/run/girotron-timeout-${timeout_command_pid}.expired
+        : >"$timeout_cancel"
+        rm -f "$timeout_expired"
+        (
+            timeout_elapsed=0
+            while [ "$timeout_elapsed" -lt "$timeout_seconds" ]; do
+                [ -s "$timeout_cancel" ] && exit 0
+                sleep 1
+                timeout_elapsed=$((timeout_elapsed + 1))
+            done
+            if kill -0 "$timeout_command_pid" 2>>"$rc_error_log"; then
+                printf 'expired\n' >"$timeout_expired"
+                kill "$timeout_command_pid" 2>>"$rc_error_log" || true
+                sleep 1
+                kill -9 "$timeout_command_pid" 2>>"$rc_error_log" || true
+                if [ -f /etc/girotron-usb-io-test ]; then
+                    boot_status "USB_TEST: timeout after ${timeout_seconds}s: ${timeout_label}"
+                else
+                    boot_status "GiroTron: command timed out after ${timeout_seconds}s: ${timeout_label}"
+                fi
+            fi
+        ) &
+        timeout_timer_pid=$!
+        if wait "$timeout_command_pid"; then
+            timeout_status=0
+        else
+            timeout_status=$?
+        fi
+        printf 'cancel\n' >"$timeout_cancel"
+        wait "$timeout_timer_pid" 2>>"$rc_error_log" || true
+        if [ -f "$timeout_expired" ]; then
+            return 124
+        fi
+        return "$timeout_status"
+    }
+
+    # Diagnostico de varias linhas: fica no registo (a fonte da sonda) e, se o
+    # terminal aceitar, vai tambem para o ecra/serie sem bloquear o arranque.
+    terminal_dump()
+    {
+        terminal_dump_source=$1
+        terminal_dump_lines=$2
+        [ -r "$terminal_dump_source" ] || return 0
+        [ -n "$terminal_dump_lines" ] || terminal_dump_lines=60
+        if ! /usr/bin/tail -n "$terminal_dump_lines" "$terminal_dump_source" \
+                >>"$boot_log_file" 2>>"$rc_error_log"; then
+            echo "girotron_x86.rc: cannot record $terminal_dump_source" >&2
+        fi
+        [ "$girotron_terminal_ok" != "no" ] || return 0
+        [ "$girotron_terminal_echoes" -lt "$girotron_terminal_echo_limit" ] ||
+            return 0
+        girotron_terminal_echoes=$((girotron_terminal_echoes + 1))
+        /usr/bin/tail -n "$terminal_dump_lines" "$terminal_dump_source" \
+            >"$girotron_terminal_sink" 2>/dev/null &
+        return 0
+    }
+    # O MINIX deste ramo nao instala o "ps": o rc-errors.log do sonda.txt de
+    # 2026-11-24 mostrou "/bin/ps: not found". O registo dos processos passa a
+    # ser o que existe mesmo -- os pid files de /var/run, que o rc, o devmand e
+    # o usbd deixam, mais o marcador do usbd -- sem depender de binarios que a
+    # imagem pode nao ter.
+    terminal_ps()
+    {
+        [ "$girotron_terminal_ok" != "no" ] || return 0
+        [ "$girotron_terminal_echoes" -lt "$girotron_terminal_echo_limit" ] ||
+            return 0
+        girotron_terminal_echoes=$((girotron_terminal_echoes + 1))
+        terminal_ps_report=
+        for terminal_ps_pidfile in /var/run/*.pid; do
+            [ -f "$terminal_ps_pidfile" ] || continue
+            terminal_ps_report="$terminal_ps_report ${terminal_ps_pidfile##*/}=$(/bin/cat "$terminal_ps_pidfile" 2>>"$rc_error_log")"
+        done
+        if [ -e /var/run/girotron-usbd.started ]; then
+            terminal_ps_report="$terminal_ps_report usbd=presente"
+        else
+            terminal_ps_report="$terminal_ps_report usbd=ausente"
+        fi
+        boot_status "GiroTron: processos:${terminal_ps_report:- nenhum}"
+    }
+    # Uma vez por arranque e com prazo: decide se o ecra/serie pode receber o
+    # diagnostico. Se a escrita bloquear, o arranque continua e o registo em
+    # ficheiro fica completo -- era aqui que o worker do PCI/HDC ficava preso.
+    probe_terminal()
+    {
+        if run_with_timeout 3 printf 'GiroTron: terminal probe\n' \\
+                >"$girotron_terminal_sink"; then
+            girotron_terminal_ok=yes
+            boot_status "GiroTron: terminal aceita escrita; diagnostico tambem no ecra/serie"
+        else
+            girotron_terminal_ok=no
+            boot_status "GiroTron: terminal bloqueado; diagnostico so no registo (boot.log)"
+        fi
+    }
+    probe_terminal
+    filter_service_output()
+    {
+        # A labelled service whose earlier endpoint already died makes RS
+        # answer "specified endpoint is not alive (error 215)" while the
+        # request that follows still succeeds. Keep the line, but mark it as
+        # harmless so the HDC log stops looking like a failure by itself.
+        filtered_source=$1
+        filtered_target=$2
+        filtered_warning=0
+        if [ ! -r "$filtered_source" ]; then
+            return 0
+        fi
+        while IFS= read -r filtered_line; do
+            case "$filtered_line" in
+            *"to RS failed: specified endpoint is not alive"*)
+                filtered_warning=1
+                printf 'aviso RS (inofensivo): %s\n' "$filtered_line" \
+                    >>"$filtered_target"
+                ;;
+            *)
+                printf '%s\n' "$filtered_line" >>"$filtered_target"
+                ;;
+            esac
+        done <"$filtered_source"
+        if [ "$filtered_warning" -eq 1 ]; then
+            printf '%s\n' \
+                "aviso RS: endpoint anterior morto; isto nao significa que o service up abaixo falhou" \
+                >>"$filtered_target"
+        fi
+        return 0
+    }
+
+    start_boot_service()
+    {
+        service_component=$1
+        service_status_text=$2
+        service_path=$3
+        shift 3
+        service_log=$hdc_log
+        case "$service_component" in
+            input|pckbd) service_log=/var/run/girotron-input.log ;;
+        esac
+        write_component_status "$service_component" "iniciando"
+        boot_status "$service_status_text"
+        service_capture=$(/usr/bin/mktemp \
+            "${service_log}.tmp.XXXXXX" 2>>"$rc_error_log") || service_capture=
+        if [ -n "$service_capture" ]; then
+            if run_with_timeout 20 /bin/service -c up "$service_path" "$@" \
+                    >"$service_capture" 2>&1; then
+                service_exit=0
+            else
+                service_exit=$?
+            fi
+            filter_service_output "$service_capture" "$service_log"
+            rm -f "$service_capture" 2>>"$rc_error_log" || true
+        elif run_with_timeout 20 /bin/service -c up "$service_path" "$@" \
+                >>"$service_log" 2>&1; then
+            service_exit=0
+        else
+            service_exit=$?
+        fi
+        printf 'service up %s exit=%d\n' "$service_path" "$service_exit" \
+            >>"$service_log"
+        if [ "$service_exit" -eq 0 ] || [ "$service_exit" -eq 16 ]; then
+            if [ "$service_component" = "pci" ]; then
+                write_component_status "$service_component" \
+                    "iniciando (aguardando init_complete)"
+                boot_status "$service_status_text: aguardando init_complete"
+            else
+                write_component_status "$service_component" "ativo"
+                boot_status "$service_status_text: ativo"
+            fi
+            return 0
+        fi
+        if [ "$service_exit" -eq 124 ]; then
+            write_component_status "$service_component" "tempo esgotado"
+            boot_status "$service_status_text: tempo esgotado"
+        else
+            service_return_code=$service_exit
+            if [ "$service_component" = "pci" ] &&
+                    [ "$service_exit" -ge 128 ]; then
+                service_return_code=$((service_exit - 256))
+            fi
+            write_component_status "$service_component" \
+                "indisponivel (retorno $service_return_code; exit $service_exit)"
+            boot_status "$service_status_text: indisponivel (retorno $service_return_code; exit $service_exit)"
+        fi
+        return "$service_exit"
+    }
+    start_keyboard_services()
+    {
+        start_boot_service input "GiroTron: iniciando input" \
+            /service/input -dev /dev/kbdmux || true
+        start_boot_service pckbd "GiroTron: iniciando teclado pckbd" \
+            /service/pckbd || true
+        terminal_copy /var/run/girotron-input.log
+        # O rato nao e opcional: o desktop so arranca com /dev/kbdmux E
+        # /dev/mousemux abertos (open_input_devices). O mousemux e servido pelo
+        # servidor input, que recebe os eventos do pckbd (rato PS/2, incluindo
+        # a emulacao que o BIOS faz do rato USB) e do usb_hid (rato USB).
+        girotron_input_report
+    }
+    # Estado da entrada no momento em que ela arranca. Fica no registo do
+    # arranque porque o rato e um requisito do desktop, nao um extra.
+    girotron_input_report()
+    {
+        input_kbd_state=ausente
+        input_mouse_state=ausente
+        if [ -c /dev/kbdmux ]; then input_kbd_state=presente; fi
+        if [ -c /dev/mousemux ]; then input_mouse_state=presente; fi
+        boot_status "GiroTron: entrada kbdmux=$input_kbd_state mousemux=$input_mouse_state (o desktop exige os dois)"
+        if [ "$input_mouse_state" = presente ]; then
+            write_component_status input "ativo (kbdmux+mousemux)"
+        else
+            write_component_status input "ativo (sem mousemux: rato ausente)"
+        fi
+    }
+    # ------------------------------------------------------------------
+    # Preparar /dev antes dos servicos de disco (correcao 2026-12-09).
+    #
+    # A RAM-root desta imagem traz /dev/c0d0p0, /dev/c0d0p1, ... PRE-CRIADOS
+    # como PASTAS VAZIAS (sobra do build) e o `mknod` falha com EEXIST nesses
+    # caminhos. Como NADA invocava o /dev/MAKEDEV, os discos ATA/AHCI ficavam
+    # sem no de bloco: no Eolita apareciam entradas que nunca montavam -- era
+    # o "o Eolita nao monta as particoes do HD".
+    #
+    # Aqui removem-se as pastas vazias das (sub)particoes (as pastas /dev/c0dN
+    # ficam: sao pontos de montagem do devmand) e o MAKEDEV cria os nos
+    # (major 3 para c0*, o do at_wini/AHCI), mais /dev/audio e /dev/mixer.
+    # ------------------------------------------------------------------
+    girotron_prepare_dev_nodes()
+    {
+        for _gd in 0 1 2 3; do
+            for _gp in p0 p1 p2 p3; do
+                for _gs in "" s0 s1 s2 s3; do
+                    if [ -d "/dev/c0d${_gd}${_gp}${_gs}" ]; then
+                        rmdir "/dev/c0d${_gd}${_gp}${_gs}" 2>/dev/null ||
+                            true
+                    fi
+                done
+            done
+        done
+        if [ -x /dev/MAKEDEV ]; then
+            /bin/sh /dev/MAKEDEV c0d0 c0d0p0 c0d0p0s0 c0d1 c0d1p0 \
+                c0d1p0s0 c0d2 c0d2p0 c0d2p0s0 c0d3 c0d3p0 c0d3p0s0 \
+                audio mixer >>"$rc_error_log" 2>&1 || true
+            boot_status "GiroTron: nos de bloco preparados (MAKEDEV)"
+        fi
+    }
+    pci_init_ready()
+    {
+        [ -r /var/run/girotron-pci-init.log ] &&
+            /usr/bin/grep -q '^init_complete=0$' \
+                /var/run/girotron-pci-init.log 2>>"$rc_error_log"
+    }
+    start_pci_service()
+    {
+        pci_lock=/var/run/girotron-pci.lock
+        pci_trace_file=/var/run/girotron-pci-init.log
+        pci_attempt=0
+        while ! mkdir "$pci_lock" 2>>"$rc_error_log"; do
+            if pci_init_ready; then
+                write_component_status pci "ativo"
+                return 0
+            fi
+            pci_startup_status=
+            if [ -r /var/run/girotron-pci.status ]; then
+                pci_startup_status=$(/bin/cat \
+                    /var/run/girotron-pci.status 2>>"$rc_error_log") ||
+                    pci_startup_status=
+            fi
+            case "$pci_startup_status" in
+            indisponivel*|tempo\ esgotado*)
+                return 124
+                ;;
+            esac
+            if [ "$pci_attempt" -ge 45 ]; then
+                write_component_status pci \
+                    "tempo esgotado (aguardando init_complete)"
+                boot_status "GiroTron: PCI aguardando init_complete esgotou"
+                return 124
+            fi
+            pci_attempt=$((pci_attempt + 1))
+            sleep 1
+        done
+        if pci_init_ready; then
+            write_component_status pci "ativo"
+            if ! rmdir "$pci_lock"; then
+                echo "girotron_x86.rc: cannot remove $pci_lock" >&2
+            fi
+            return 0
+        fi
+        if [ ! -e "$pci_trace_file" ] &&
+                ! printf '%s\n' 'service callback not reached' \
+                    >"$pci_trace_file"; then
+            echo "girotron_x86.rc: cannot initialize $pci_trace_file" >&2
+        fi
+        if [ -e /service/acpi ]; then
+            start_boot_service acpi "GiroTron: iniciando ACPI" \
+                /service/acpi || true
+        else
+            boot_status "GiroTron: ACPI service ausente (/service/acpi)"
+        fi
+        if start_boot_service pci "GiroTron: iniciando PCI" /service/pci; then
+            pci_result=0
+        else
+            pci_result=$?
+        fi
+        boot_status "GiroTron: PCI service up request returned $pci_result"
+        if [ "$pci_result" -eq 0 ]; then
+            pci_attempt=0
+            while [ "$pci_attempt" -lt 20 ]; do
+                if pci_init_ready; then
+                    pci_result=0
+                    break
+                fi
+                pci_attempt=$((pci_attempt + 1))
+                sleep 1
+            done
+            if ! pci_init_ready; then
+                pci_result=124
+                write_component_status pci \
+                    "tempo esgotado (init_complete nao confirmado)"
+                boot_status "GiroTron: PCI nao inicializou; init_complete=0 ausente"
+            else
+                write_component_status pci "ativo"
+                boot_status "GiroTron: PCI inicializado (init_complete=0)"
+            fi
+        fi
+        # ATENCAO: o trace do servidor PCI (drivers/bus/pci/pci.c, funcao
+        # pci_init_trace) usa a convencao da MINIX -- o valor e o codigo de
+        # erro e OK=0. So iniciar servicos com ACL PCI depois de
+        # "init_complete=0", nao apenas depois de "service up" retornar.
+        pci_init_complete=no
+        pci_init_trace=
+        if [ -r "$pci_trace_file" ]; then
+            if /usr/bin/grep -q '^init_complete=' "$pci_trace_file" \
+                    2>>"$rc_error_log"; then
+                pci_init_complete=yes
+                pci_init_trace=$(/usr/bin/grep '^init_complete=' \
+                    "$pci_trace_file" 2>>"$rc_error_log") ||
+                    pci_init_trace=
+            fi
+            boot_status "GiroTron: rasto do arranque do PCI (init_complete=$pci_init_complete ${pci_init_trace:-sem registro}; na convencao da MINIX OK=0)"
+            terminal_copy "$pci_trace_file"
+        fi
+        if ! rmdir "$pci_lock"; then
+            echo "girotron_x86.rc: cannot remove $pci_lock" >&2
+        fi
+        girotron_prepare_audio
+        return "$pci_result"
+    }
+    # Preparacao do audio SEM arrancar o driver (2026-12-20, autorizado pelo
+    # operador). O /service/hdaudio deixou de subir no arranque:
+    #   - a regra do AGENTS.md e' "som so' DEPOIS de montar as particoes, NUNCA
+    #     no boot" -- o servico a subir ao lado do at_wini/ahci atrasava a
+    #     montagem das particoes do HD (relato do operador em 2026-12-20);
+    #   - o MAKEDEV do boot deixava /dev/audio e /dev/mixer criados sem driver
+    #     (o icone do som aparecia "verde" sem som nenhum -- foi o que a sonda
+    #     de 2026-12-20 mostrou: hdaudio ativo e som ausente).
+    # O som arranca A PEDIDO pelo desktop (som_activate -> /var/run/girotron-som.status).
+    # Aqui fica so' a parte de ficheiros: pasta /desktop/sons, o WAV de abertura
+    # e o atalho /sons.
+    girotron_prepare_audio()
+    {
+        if [ ! -d /desktop/sons ]; then
+            mkdir -p /desktop/sons 2>>"$rc_error_log" || true
+        fi
+        if [ -f /service/sb16 ] && \
+                [ ! -f /desktop/sons/girotron-startup.wav ]; then
+            mv /service/sb16 /desktop/sons/girotron-startup.wav \
+                2>>"$rc_error_log" || true
+        fi
+        if [ -f /desktop/sons/girotron-startup.wav ] && \
+                [ -x /usr/bin/player ]; then
+            # O som de abertura e tocado pelo desktop (main), nao daqui: um
+            # processo em segundo plano do rc.local morre quando o rc termina.
+            boot_status "GiroTron: som de abertura em /desktop/sons (a pedido)"
+        fi
+        # Os icones do ambiente de trabalho listam a raiz (DESKTOP_ICON_DIR
+        # "/"), por isso a pasta de sons ganha uma entrada propria em /sons,
+        # que aponta para a pasta real. Assim aparece no ecra e continua a ser
+        # a mesma pasta que o Player e o Eolita usam.
+        if [ ! -e /sons ]; then
+            ln -s /desktop/sons /sons 2>>"$rc_error_log" || true
+        fi
+        return 0
+    }
+    usb_disk_has_hdc_partition()
+    {
+        usb_mbr_candidate=$1
+        if ! usb_mbr_file=$(/usr/bin/mktemp \
+                /var/run/girotron-usb-mbr.XXXXXX); then
+            return 1
+        fi
+        if run_with_timeout 15 /usr/bin/dd if="$usb_mbr_candidate" \
+                of="$usb_mbr_file" bs=512 count=1 2>>"$rc_error_log"; then
+            :
+        else
+            usb_mbr_read_status=$?
+            rm -f "$usb_mbr_file"
+            if [ "$usb_mbr_read_status" -eq 124 ]; then
+                echo "usb_disk_has_hdc_partition: MBR read timed out for $usb_mbr_candidate" >&2
+            fi
+            return "$usb_mbr_read_status"
+        fi
+        usb_mbr_signature=$(/usr/bin/od -A n -j 510 -N 2 -t x1 \
+            "$usb_mbr_file" |
+            /usr/bin/tr -d '[:space:]')
+        if [ "$usb_mbr_signature" != "55aa" ]; then
+            rm -f "$usb_mbr_file"
+            return 1
+        fi
+        for usb_mbr_offset in 450 466 482 498; do
+            usb_mbr_type=$(/usr/bin/od -A n -j "$usb_mbr_offset" \
+                -N 1 -t x1 "$usb_mbr_file" |
+                /usr/bin/tr -d '[:space:]')
+            if [ "$usb_mbr_type" = "da" ]; then
+                rm -f "$usb_mbr_file"
+                return 0
+            fi
+        done
+        rm -f "$usb_mbr_file"
+        return 1
+    }
+    usb_test_normalize_decimal()
+    {
+        usb_test_decimal=$1
+        while [ "${#usb_test_decimal}" -gt 1 ] &&
+                [ "${usb_test_decimal#0}" != "$usb_test_decimal" ]; do
+            usb_test_decimal=${usb_test_decimal#0}
+        done
+        printf '%s\n' "$usb_test_decimal"
+    }
+    usb_test_report_rejection()
+    {
+        if [ "$usb_test_diagnose" = "yes" ]; then
+            boot_status "USB_TEST: candidate=$usb_test_candidate rejection=$1"
+        fi
+    }
+    usb_disk_signed_test_partition_start()
+    {
+        usb_test_candidate=$1
+        usb_test_diagnose=${2:-no}
+        if ! usb_test_mbr_file=$(/usr/bin/mktemp \
+                /var/run/girotron-usb-test-mbr.XXXXXX); then
+            return 1
+        fi
+        if ! usb_test_marker_file=$(/usr/bin/mktemp \
+                /var/run/girotron-usb-test-marker.XXXXXX); then
+            rm -f "$usb_test_mbr_file"
+            return 1
+        fi
+        if run_with_timeout 10 /usr/bin/dd if="$usb_test_candidate" \
+                of="$usb_test_mbr_file" bs=512 count=1 2>>"$rc_error_log"; then
+            :
+        else
+            usb_test_read_status=$?
+            usb_test_report_rejection "mbr_read_status=$usb_test_read_status"
+            rm -f "$usb_test_mbr_file" "$usb_test_marker_file"
+            return "$usb_test_read_status"
+        fi
+
+        usb_test_mbr_signature=$(/usr/bin/od -A n -j 510 -N 2 -t x1 \
+            "$usb_test_mbr_file" | /usr/bin/tr -d '[:space:]')
+        if [ "$usb_test_mbr_signature" != "55aa" ]; then
+            usb_test_report_rejection \
+                "mbr_signature=$usb_test_mbr_signature"
+            rm -f "$usb_test_mbr_file" "$usb_test_marker_file"
+            return 1
+        fi
+
+        usb_test_partition_count=0
+        usb_test_partition_start=
+        usb_test_partition_size=
+        for usb_test_offset in 450 466 482 498; do
+            usb_test_type=$(/usr/bin/od -A n -j "$usb_test_offset" \
+                -N 1 -t x1 "$usb_test_mbr_file" |
+                /usr/bin/tr -d '[:space:]')
+            usb_test_start_offset=$((usb_test_offset + 4))
+            usb_test_size_offset=$((usb_test_offset + 8))
+            usb_test_start=$(/usr/bin/od -A n -j "$usb_test_start_offset" \
+                -N 4 -t u4 "$usb_test_mbr_file" |
+                /usr/bin/tr -d '[:space:]')
+            usb_test_start=$(usb_test_normalize_decimal "$usb_test_start")
+            usb_test_size=$(/usr/bin/od -A n -j "$usb_test_size_offset" \
+                -N 4 -t u4 "$usb_test_mbr_file" |
+                /usr/bin/tr -d '[:space:]')
+            usb_test_size=$(usb_test_normalize_decimal "$usb_test_size")
+            if [ "$usb_test_type" = "db" ]; then
+                usb_test_partition_count=$((usb_test_partition_count + 1))
+                usb_test_partition_start=$usb_test_start
+                usb_test_partition_size=$usb_test_size
+            elif [ "$usb_test_type" != "00" ] ||
+                    [ "$usb_test_start" != "0" ] ||
+                    [ "$usb_test_size" != "0" ]; then
+                usb_test_report_rejection \
+                    "mbr_entry_offset=$usb_test_offset type=$usb_test_type start=$usb_test_start size=$usb_test_size"
+                rm -f "$usb_test_mbr_file" "$usb_test_marker_file"
+                return 1
+            fi
+        done
+        rm -f "$usb_test_mbr_file"
+
+        if [ "$usb_test_partition_count" -ne 1 ] ||
+                [ "$usb_test_partition_start" != "2048" ] ||
+                [ "$usb_test_partition_size" != "16384" ]; then
+            usb_test_report_rejection \
+                "partition_layout db_count=$usb_test_partition_count start=$usb_test_partition_start size=$usb_test_partition_size"
+            rm -f "$usb_test_marker_file"
+            return 1
+        fi
+        if run_with_timeout 10 /usr/bin/dd if="$usb_test_candidate" \
+                of="$usb_test_marker_file" bs=512 \
+                skip="$usb_test_partition_start" count=1 2>>"$rc_error_log"; then
+            :
+        else
+            usb_test_read_status=$?
+            usb_test_report_rejection "marker_read_status=$usb_test_read_status"
+            rm -f "$usb_test_marker_file"
+            return "$usb_test_read_status"
+        fi
+
+        usb_test_marker_magic=$(/usr/bin/od -A n -N 8 -t x1 \
+            "$usb_test_marker_file" | /usr/bin/tr -d '[:space:]')
+        usb_test_marker_version=$(/usr/bin/od -A n -j 8 -N 4 -t u4 \
+            "$usb_test_marker_file" | /usr/bin/tr -d '[:space:]')
+        usb_test_marker_version=$(usb_test_normalize_decimal \
+            "$usb_test_marker_version")
+        usb_test_marker_size=$(/usr/bin/od -A n -j 12 -N 4 -t u4 \
+            "$usb_test_marker_file" | /usr/bin/tr -d '[:space:]')
+        usb_test_marker_size=$(usb_test_normalize_decimal \
+            "$usb_test_marker_size")
+        rm -f "$usb_test_marker_file"
+        if [ "$usb_test_marker_magic" != "47544c4750525431" ] ||
+                [ "$usb_test_marker_version" != "1" ] ||
+                [ "$usb_test_marker_size" != "16384" ]; then
+            usb_test_report_rejection \
+                "marker magic=$usb_test_marker_magic version=$usb_test_marker_version size=$usb_test_marker_size"
+            return 1
+        fi
+        boot_status "USB_TEST: validated signed candidate=$usb_test_candidate start=$usb_test_partition_start"
+        printf '%s\n' "$usb_test_partition_start"
+    }
+
+    rm -f /var/run/girotron-input.status /var/run/girotron-pckbd.status \
+        /var/run/girotron-pci.status /var/run/girotron-at-wini.status \
+        /var/run/girotron-hdc-boot.status /var/run/girotron-usb.status \
+        /var/run/girotron-usb.request /var/run/girotron-hdc-formatted \
+        /var/run/girotron-hdc-formatted.tmp
+    : >/var/run/girotron-input.log
+    write_component_status input "aguardando"
+    write_component_status pckbd "aguardando"
+    write_component_status pci "aguardando"
+    write_component_status at_wini "aguardando"
+    write_component_status hdc "aguardando"
+    write_component_status usb "desativado (aguardando solicitacao no desktop)"
+
+    # Nos de bloco antes de qualquer servico de disco (ver a funcao).
+    girotron_prepare_dev_nodes
+
+    # Rede no arranque: REMOVIDO (2026-12-20, autorizado pelo operador). A rede
+    # arranca SO' A PEDIDO -- comando `inet`/`rede` no console/Eolita, botao
+    # INET do modal de drivers ou APLICAR do modal de internet (o desktop
+    # define GIROTRON_NET_REQUEST=1 e o /etc/girotron-netinit recusa qualquer
+    # outra origem). No arranque nem se le a variavel girotron_net_auto: era
+    # ela que ligava a rede a seguir a' interface e atrasava a montagem das
+    # particoes do HD (procfs + service up + cat /proc/pci em cima do MFS, que
+    # e' um servidor unico -- ver a sonda de 2026-12-20).
+    boot_status "GiroTron: rede a pedido (inet/rede no console; nada no arranque)"
+
+    girotron_console_login=$(/bin/sysenv girotron_console_login \
+        2>>"$rc_error_log") ||
+        girotron_console_login=
+    if [ "$girotron_console_login" = "yes" ]; then
+        write_component_status input "controlado pelo console MINIX"
+        write_component_status pckbd "controlado pelo console MINIX"
+        write_component_status pci "desativado (console MINIX)"
+        write_component_status at_wini "desativado (console MINIX)"
+        write_component_status hdc "desativado (console MINIX)"
+        boot_status "Console MINIX (login): VBE, desktop e armazenamento desativados"
+        return 0
+    fi
+
+    girotron_vga_diagnostic=$(/bin/sysenv girotron_vga_diagnostic \
+        2>>"$rc_error_log") ||
+        girotron_vga_diagnostic=
+    if [ "$girotron_vga_diagnostic" = "yes" ]; then
+        start_keyboard_services
+        write_component_status pci "desativado (diagnostico VGA)"
+        write_component_status at_wini "desativado (diagnostico VGA)"
+        write_component_status hdc "desativado (diagnostico VGA)"
+        boot_status "GiroTron: VGA diagnostico; VBE e armazenamento desativados"
+        return 0
+    fi
+
+    girotron_safe_mode=$(/bin/sysenv girotron_safe 2>>"$rc_error_log") ||
+        girotron_safe_mode=
+    if [ "$girotron_safe_mode" = "yes" ]; then
+        write_component_status pci "desativado (modo seguro)"
+        write_component_status at_wini "desativado (modo seguro)"
+        write_component_status hdc "desativado (modo seguro)"
+        boot_status "GiroTron: modo seguro; armazenamento e USB desativados"
+        launch_desktop &
+        return 0
+    else
+    girotron_usb_experimental=$(/bin/sysenv girotron_usb_experimental \
+        2>>"$rc_error_log") ||
+        girotron_usb_experimental=
+    # Controlador USB pedido no menu de arranque (auto por omissao). Fica no
+    # registo porque, sem ele, um sonda.txt com "xHCI sem portas" nao diz se o
+    # EHCI chegou a ser tentado (ver usbd_i386.c).
+    girotron_usb_controller=$(/bin/sysenv girotron_usb_controller \
+        2>>"$rc_error_log") ||
+        girotron_usb_controller=auto
+    # POLITICA 2026-12-12 (USB-ERROS-E-RESOLUCOES.md §40, opcao 4 escolhida
+    # pelo operador): o arranque NAO sonda o disco USB.
+    #
+    # O que se mediu: o worker do boot-log fazia 20 tentativas com 90 s de
+    # limite ao /dev/usb_disk*, e o `start_hdc_startup` varria o mesmo disco ate
+    # 300 s (mais um varrimento tardio de 10 min). Nesta emulacao OHCI cada
+    # operacao ao pendrive leva ~50 s, e o VFS do MINIX 3.3 e' um servidor
+    # unico: enquanto uma leitura USB esta pendente, qualquer escrita em
+    # ficheiro de qualquer processo espera -- inclusive o registo e o
+    # /dev/fb0 do desktop. Resultado medido: a interface pintava 12-15 frames
+    # e congelava, com teclado e rato mortos, sempre que havia um pendrive
+    # ligado e o script `block` do devmand funcionava.
+    #
+    # Com `girotron_boot_usb_probe=yes` (sysenv) volta o comportamento antigo,
+    # para quem quiser o registo de arranque gravado no pendrive.
+    girotron_boot_usb_probe=$(/bin/sysenv girotron_boot_usb_probe \
+        2>>"$rc_error_log") ||
+        girotron_boot_usb_probe=no
+    boot_status "GiroTron: varrimento USB do arranque: ${girotron_boot_usb_probe} (pendrive a pedido: F5 no Eolita)"
+    girotron_vga_ui=$(/bin/sysenv girotron_vga_ui 2>>"$rc_error_log") ||
+        girotron_vga_ui=
+    if [ "$girotron_vga_ui" = "yes" ]; then
+        boot_status "GiroTron: interface reduzida em VGA texto; VBE desativado"
+    else
+        launch_desktop &
+    fi
+    if [ "$girotron_usb_experimental" != "yes" ]; then
+        write_component_status pci \
+            "desativado (USB experimental nao selecionado)"
+        write_component_status at_wini \
+            "desativado (USB experimental nao selecionado)"
+        write_component_status hdc \
+            "desativado (USB experimental nao selecionado)"
+        write_component_status usb \
+            "desativado (selecione USB experimental no boot)"
+        boot_status "GiroTron: USB host desativado; entrada experimental nao selecionada"
+        return 0
+    fi
+    usb_startup_pid=
+    hdc_startup_pid=
+    if /usr/bin/mkfifo /var/run/girotron-usb.request; then
+    (
+        if [ "$girotron_usb_experimental" = "yes" ]; then
+            write_component_status usb "iniciando (entrada USB experimental)"
+            boot_status "GiroTron: USB experimental selecionado no boot (girotron_usb_controller=${girotron_usb_controller:-auto})"
+            usb_request=start
+        elif [ -f /etc/girotron-usb-io-test ]; then
+            write_component_status usb "iniciando (teste USB isolado)"
+            boot_status "USB_TEST: bypassing desktop request"
+            usb_request=start
+        elif [ -f /etc/girotron-bootlog ]; then
+            write_component_status usb "preparando log de boot"
+            boot_status "GiroTron: preparing USB boot-log persistence"
+            usb_request=start
+        else
+            write_component_status usb \
+                "desativado (aguardando solicitacao no desktop)"
+            boot_status "GiroTron: USB desativado; aguardando solicitacao"
+            usb_request=$(/bin/cat /var/run/girotron-usb.request) || {
+                write_component_status usb "indisponivel (canal de solicitacao)"
+                boot_status "GiroTron: falha no canal de solicitacao USB"
+                exit 1
+            }
+        fi
+        rm -f /var/run/girotron-usb.request
+        if [ "$usb_request" != "start" ]; then
+            write_component_status usb "indisponivel (solicitacao invalida)"
+            boot_status "GiroTron: solicitacao USB invalida"
+            exit 1
+        fi
+        write_component_status usb "iniciando"
+        if [ -f /etc/girotron-usb-io-test ]; then
+            boot_status "USB_TEST: bypassing desktop readiness gate"
+        elif [ -f /etc/girotron-bootlog ]; then
+            boot_status "GiroTron: waiting for desktop before USB boot-log startup"
+            attempt=0
+            while [ "$attempt" -lt 120 ] &&
+                    [ ! -f /var/run/girotron.desktop.ready ]; do
+                attempt=$((attempt + 1))
+                sleep 1
+            done
+            if [ ! -f /var/run/girotron.desktop.ready ]; then
+                write_component_status usb "indisponivel (desktop nao pronto)"
+                boot_status "GiroTron: USB boot-log startup skipped"
+                exit 0
+            fi
+            bootlog_hdc_device=$(/bin/sysenv girotron_hdc_raw_device \
+                2>>"$rc_error_log") ||
+                bootlog_hdc_device=
+            case "$bootlog_hdc_device" in
+            # 2026-12-23 (S45): auto-usb0 passou a ser o disco interno
+            # (/dev/c0d0, ver start_hdc_startup); so' um /dev/usb_diskN
+            # explicito e' um HDC USB.
+            /dev/usb_disk*)
+                boot_status "GiroTron: USB boot log starts before USB-backed HDC"
+                ;;
+            *)
+                boot_status "GiroTron: waiting for HDC startup before USB boot log"
+                attempt=0
+                hdc_startup_status=
+                while [ "$attempt" -lt 120 ]; do
+                    hdc_startup_status=
+                    if [ -r /var/run/girotron-hdc-boot.status ]; then
+                        hdc_startup_status=$(/bin/cat \
+                            /var/run/girotron-hdc-boot.status \
+                            2>>"$rc_error_log") || hdc_startup_status=
+                    fi
+                    case "$hdc_startup_status" in
+                    ativo|desativado*|indisponivel*|tempo\ esgotado*) break ;;
+                    esac
+                    attempt=$((attempt + 1))
+                    sleep 1
+                done
+                case "$hdc_startup_status" in
+                ativo|desativado*|indisponivel*|tempo\ esgotado*) ;;
+                *)
+                    boot_status "GiroTron: HDC wait expired; continuing USB boot-log startup"
+                    ;;
+                esac
+                ;;
+            esac
+        else
+            boot_status "GiroTron: waiting for desktop readiness before USB startup"
+            attempt=0
+            while [ "$attempt" -lt 60 ] &&
+                    [ ! -f /var/run/girotron.desktop.ready ]; do
+                attempt=$((attempt + 1))
+                sleep 1
+            done
+            if [ ! -f /var/run/girotron.desktop.ready ]; then
+                echo "usbd: desktop did not become ready; USB startup skipped" >&2
+                write_component_status usb "indisponivel (desktop nao pronto)"
+                boot_status "GiroTron: USB startup skipped"
+                exit 0
+            fi
+        fi
+        # GiroTron 2026-12-23 (S45, "blindagem USB" -- politica de 2026-12-12
+        # reforcada, pedido do operador): o usbd/devmand so' arranca DEPOIS de o
+        # disco interno dar veredicto. O pendrive no OHCI leva ~50 s por
+        # operacao e o VFS do MINIX 3.3 e' um servidor unico: com o usbd a
+        # enumerar o pendrive ao mesmo tempo que o at_wini/ahci tomam o disco, a
+        # montagem das particoes do HD ficava a espera (ver
+        # USB-ERROS-E-RESOLUCOES sec. 40 e 47). Ficam de fora o teste isolado de
+        # USB (/etc/girotron-usb-io-test), quem pede o varrimento no arranque
+        # (girotron_boot_usb_probe=yes) e um HDC USB explicito
+        # (girotron_hdc_raw_device=/dev/usb_diskN).
+        if [ ! -f /etc/girotron-usb-io-test ] &&
+                [ "$girotron_boot_usb_probe" != "yes" ]; then
+            usb_gate_hdc_device=$(/bin/sysenv girotron_hdc_raw_device \
+                2>>"$rc_error_log") ||
+                usb_gate_hdc_device=
+            case "$usb_gate_hdc_device" in
+            /dev/usb_disk*) ;;
+            *)
+                usb_gate_attempt=0
+                usb_gate_verdict=
+                while [ "$usb_gate_attempt" -lt 90 ]; do
+                    usb_gate_verdict=
+                    if [ -r /var/run/girotron-hdc-boot.status ]; then
+                        usb_gate_verdict=$(/bin/cat \
+                            /var/run/girotron-hdc-boot.status \
+                            2>>"$rc_error_log") || usb_gate_verdict=
+                    fi
+                    case "$usb_gate_verdict" in
+                    ativo|desativado*|indisponivel*|tempo\ esgotado*) break ;;
+                    esac
+                    usb_gate_attempt=$((usb_gate_attempt + 1))
+                    sleep 1
+                done
+                boot_status "GiroTron: blindagem USB: usbd aguardou o disco ${usb_gate_attempt}s (HDC=${usb_gate_verdict:-sem estado})"
+                ;;
+            esac
+        fi
+        boot_status "GiroTron: ensuring USB device manager is available"
+        if [ ! -x /usr/bin/devmand ]; then
+            echo "devmand: executable not found; USB startup skipped" >&2
+            write_component_status usb "indisponivel (devmand ausente)"
+            boot_status "GiroTron: devmand unavailable; USB startup skipped"
+            exit 0
+        fi
+        if [ ! -r /sys/events ]; then
+            boot_status "GiroTron: /sys/events missing; retrying filesystem mounts"
+            if ! /bin/mount -a >>"$rc_error_log" 2>&1; then
+                echo "devmand: mount -a failed while preparing /sys/events" >&2
+            fi
+            if [ ! -r /sys/events ]; then
+                if ! /bin/mount -t devman -o rw,rslabel=devman none /sys \
+                        >>"$rc_error_log" 2>&1; then
+                    echo "devmand: could not mount devman at /sys" >&2
+                fi
+            fi
+            devman_mount_attempt=0
+            while [ "$devman_mount_attempt" -lt 10 ] &&
+                    [ ! -r /sys/events ]; do
+                devman_mount_attempt=$((devman_mount_attempt + 1))
+                sleep 1
+            done
+        fi
+        if [ ! -r /sys/events ]; then
+            echo "devmand: /sys/events is unavailable; USB startup skipped" >&2
+            write_component_status usb "indisponivel (/sys/events ausente)"
+            boot_status "GiroTron: /sys/events unavailable; USB startup skipped"
+            exit 0
+        fi
+        devmand_pid=
+        attempt=0
+        while [ "$attempt" -lt 5 ] && [ -z "$devmand_pid" ]; do
+            if [ -f /var/run/devmand.pid ]; then
+                running_pid=$(cat /var/run/devmand.pid \
+                    2>>"$rc_error_log") || running_pid=
+                if [ -n "$running_pid" ] &&
+                        kill -0 "$running_pid" 2>>"$rc_error_log"; then
+                    devmand_pid=$running_pid
+                else
+                    rm -f /var/run/devmand.pid
+                fi
+            fi
+            if [ -z "$devmand_pid" ]; then
+                attempt=$((attempt + 1))
+                sleep 1
+            fi
+        done
+        if [ -f /etc/girotron-usb-io-test ] &&
+                [ -n "$devmand_pid" ]; then
+            boot_status "USB_TEST: retaining devmand to avoid restart"
+        fi
+        if [ -z "$devmand_pid" ]; then
+            # Keep a verbose devman log in every boot. The desktop
+            # diagnostics panel already lists /var/run/devmand-debug.log, and
+            # without it a host whose USB controller is never matched leaves
+            # no visible trace of the reason (no serial console on PC
+            # hardware). verbose=1 only adds the match/dispatch lines.
+            /bin/sh /etc/girotron-devmand-run &
+            devmand_supervisor_pid=$!
+            attempt=0
+            while [ "$attempt" -lt 10 ]; do
+                if [ -r /var/run/devmand.pid ]; then
+                    devmand_pid=$(cat /var/run/devmand.pid)
+                    break
+                fi
+                kill -0 "$devmand_supervisor_pid" 2>/dev/null || break
+                attempt=$((attempt + 1))
+                sleep 1
+            done
+            if [ -z "$devmand_pid" ]; then
+                terminal_dump /var/run/devmand-debug.log 40
+                terminal_dump /var/run/girotron-devmand.status 1
+                write_component_status usb "indisponivel (devmand sem PID)"
+                exit 0
+            fi
+        fi
+        attempt=0
+        while [ "$attempt" -lt 10 ]; do
+            if [ -f /var/run/devmand.pid ] &&
+                    [ "$(cat /var/run/devmand.pid \
+                        2>>"$rc_error_log")" = "$devmand_pid" ] &&
+                    kill -0 "$devmand_pid" 2>>"$rc_error_log"; then
+                break
+            fi
+            if ! kill -0 "$devmand_pid" 2>>"$rc_error_log"; then
+                break
+            fi
+            attempt=$((attempt + 1))
+            sleep 1
+        done
+        if [ -f /var/run/devmand.pid ] &&
+                [ "$(cat /var/run/devmand.pid \
+                    2>>"$rc_error_log")" = "$devmand_pid" ] &&
+                kill -0 "$devmand_pid" 2>>"$rc_error_log"; then
+            sleep 2
+        fi
+        if [ ! -f /var/run/devmand.pid ] ||
+                [ "$(cat /var/run/devmand.pid \
+                    2>>"$rc_error_log")" != "$devmand_pid" ] ||
+                ! kill -0 "$devmand_pid" 2>>"$rc_error_log"; then
+            echo "devmand: exited during startup; USB persistence is unavailable" >&2
+            terminal_dump /var/run/devmand-debug.log 40
+            terminal_dump /var/run/girotron-devmand.status 1
+            write_component_status usb "indisponivel (devmand encerrou ao iniciar)"
+            write_component_status pci "indisponivel (devmand encerrou ao iniciar)"
+            write_component_status at_wini "indisponivel (devmand encerrou ao iniciar)"
+            boot_status "GiroTron: devmand exited during startup; USB startup skipped"
+            exit 0
+        fi
+        write_component_status usb "devmand ativo; iniciando PCI"
+        if start_pci_service; then
+            :
+        else
+            if [ -f /etc/girotron-usb-io-test ]; then
+                terminal_copy "$hdc_log"
+                terminal_dump /var/run/devmand-debug.log 60
+            fi
+            write_component_status usb "indisponivel (PCI nao disponivel)"
+            boot_status "GiroTron: PCI indisponivel; USB host nao iniciado"
+            exit 0
+        fi
+        write_component_status usb "PCI ativo; iniciando usbd"
+        boot_status "GiroTron: USB device manager and PCI active"
+        boot_status "GiroTron: starting USB host controller"
+        if [ -f /etc/girotron-usb-io-test ]; then
+            (
+                boot_status "USB_TEST: waiting for a USB disk node"
+                usb_disk=
+                usb_test_partition_start=
+                usb_test_stable_scans=0
+                usb_test_previous_nodes=
+                usb_test_diagnosed_nodes=
+                attempt=0
+                while [ "$attempt" -lt 120 ] &&
+                        [ "$usb_test_stable_scans" -lt 4 ]; do
+                    usb_test_current_nodes=
+                    usb_test_signed_matches=0
+                    if [ "$attempt" -eq 0 ]; then
+                        boot_status "USB_TEST: waiting for two USB storage nodes"
+                    fi
+                    for candidate in /dev/usb_disk*; do
+                        [ -b "$candidate" ] || continue
+                        suffix=${candidate##*/usb_disk}
+                        case "$suffix" in
+                            ''|*[!0-9]*) continue ;;
+                        esac
+                        usb_test_current_nodes="$usb_test_current_nodes $candidate"
+                        case " $usb_test_diagnosed_nodes " in
+                            *" $candidate "*)
+                                usb_test_candidate_diagnose=no
+                                ;;
+                            *)
+                                usb_test_candidate_diagnose=yes
+                                usb_test_diagnosed_nodes="$usb_test_diagnosed_nodes $candidate"
+                                ;;
+                        esac
+                        if usb_test_start=$(usb_disk_signed_test_partition_start \
+                                "$candidate" "$usb_test_candidate_diagnose"); then
+                            usb_test_signed_matches=$((usb_test_signed_matches + 1))
+                            usb_disk=$candidate
+                            usb_test_partition_start=$usb_test_start
+                            boot_status "USB_TEST: signed candidate=$candidate partition_start=$usb_test_start"
+                        else
+                            usb_test_candidate_status=$?
+                            boot_status "USB_TEST: candidate=$candidate signature_check_status=$usb_test_candidate_status"
+                        fi
+                    done
+                    if [ "$usb_test_signed_matches" -gt 1 ]; then
+                        boot_status "USB_TEST: multiple signed 0xDB test disks; refusing to write"
+                        terminal_dump /var/run/devmand-debug.log 120
+                        exit 1
+                    fi
+                    usb_test_node_count=0
+                    for usb_test_node in $usb_test_current_nodes; do
+                        usb_test_node_count=$((usb_test_node_count + 1))
+                    done
+                    if [ "$usb_test_signed_matches" -eq 1 ] &&
+                            [ "$usb_test_node_count" -ge 2 ] &&
+                            [ "$usb_test_current_nodes" = \
+                                "$usb_test_previous_nodes" ]; then
+                        usb_test_stable_scans=$((usb_test_stable_scans + 1))
+                    else
+                        usb_test_stable_scans=0
+                    fi
+                    if [ "$usb_test_stable_scans" -ge 4 ]; then
+                        boot_status "USB_TEST: two USB storage nodes stable; signed target selected"
+                        break
+                    fi
+                    usb_test_previous_nodes=$usb_test_current_nodes
+                    attempt=$((attempt + 1))
+                    if [ $((attempt % 10)) -eq 0 ]; then
+                        boot_status "USB_TEST: USB node discovery wait=${attempt}s"
+                        terminal_dump /var/run/devmand-debug.log 20
+                    fi
+                    sleep 1
+                done
+                if [ "$usb_test_stable_scans" -lt 4 ] ||
+                        [ -z "$usb_disk" ] ||
+                        [ -z "$usb_test_partition_start" ]; then
+                    boot_status "USB_TEST: two storage nodes and one signed 0xDB partition not detected"
+                    terminal_dump /var/run/devmand-debug.log 120
+                    exit 1
+                fi
+                usb_test_sector=$((usb_test_partition_start + 1))
+                boot_status "USB_TEST: signed 0xDB partition on $usb_disk start=$usb_test_partition_start"
+                if ! usb_target_before_file=$(/usr/bin/mktemp \
+                        /var/run/girotron-usb-target-before.XXXXXX); then
+                    boot_status "USB_TEST: cannot create target-sector check file"
+                    exit 1
+                fi
+                if run_with_timeout 30 /usr/bin/dd if="$usb_disk" \
+                        of="$usb_target_before_file" bs=512 \
+                        skip="$usb_test_sector" count=1 2>>"$rc_error_log"; then
+                    usb_target_before_hex=$(/usr/bin/od -An -v -tx1 \
+                        "$usb_target_before_file" |
+                        /usr/bin/tr -d ' \n')
+                    rm -f "$usb_target_before_file"
+                else
+                    usb_target_read_status=$?
+                    rm -f "$usb_target_before_file"
+                    boot_status "USB_TEST: target-sector pre-read failed"
+                    boot_status "USB_TEST: target-sector read status=$usb_target_read_status"
+                    exit 1
+                fi
+                if [ "${#usb_target_before_hex}" -ne 1024 ]; then
+                    boot_status "USB_TEST: target-sector pre-read length mismatch"
+                    exit 1
+                fi
+                case "$usb_target_before_hex" in
+                    *[!0]*)
+                        boot_status "USB_TEST: refusing to overwrite nonempty target sector"
+                        exit 1
+                        ;;
+                esac
+                usb_write_payload_file=/var/run/girotron-usb-write-payload
+                if ! /usr/bin/printf '%512s' '' |
+                        /usr/bin/tr ' ' 'G' >"$usb_write_payload_file"; then
+                    boot_status "USB_TEST: cannot create write payload"
+                    exit 1
+                fi
+                usb_expected_readback=$(/usr/bin/od -An -v -tx1 \
+                    "$usb_write_payload_file" |
+                    /usr/bin/tr -d ' \n')
+                usb_write_error_file=/var/run/girotron-usb-write-error.log
+                if ! : >"$usb_write_error_file"; then
+                    boot_status "USB_TEST: cannot create write error log"
+                    exit 1
+                fi
+                boot_status "USB_TEST: starting block write at $usb_disk sector=$usb_test_sector"
+                if run_with_timeout 30 /usr/bin/dd if="$usb_write_payload_file" \
+                        of="$usb_disk" bs=512 seek="$usb_test_sector" count=1 \
+                        2>"$usb_write_error_file"; then
+                    rm -f "$usb_write_error_file"
+                    :
+                else
+                    usb_write_status=$?
+                    rm -f "$usb_write_payload_file"
+                    boot_status "USB_TEST: block write failed at $usb_disk"
+                    boot_status "USB_TEST: block write status=$usb_write_status"
+                    while IFS= read -r usb_write_error_line; do
+                        boot_status "USB_TEST: dd: $usb_write_error_line"
+                    done <"$usb_write_error_file"
+                    rm -f "$usb_write_error_file"
+                    exit 1
+                fi
+                rm -f "$usb_write_payload_file"
+                boot_status "USB_TEST: block write completed"
+                if run_with_timeout 10 sync; then
+                    :
+                else
+                    usb_sync_status=$?
+                    boot_status "USB_TEST: sync failed"
+                    boot_status "USB_TEST: sync status=$usb_sync_status"
+                    exit 1
+                fi
+                if ! usb_readback_file=$(/usr/bin/mktemp \
+                        /var/run/girotron-usb-readback.XXXXXX); then
+                    boot_status "USB_TEST: cannot create read-back temporary file"
+                    exit 1
+                fi
+                if run_with_timeout 30 /usr/bin/dd if="$usb_disk" \
+                        of="$usb_readback_file" bs=512 \
+                        skip="$usb_test_sector" count=1 2>>"$rc_error_log"; then
+                    usb_readback_hex=$(/usr/bin/od -An -v -tx1 \
+                        "$usb_readback_file" |
+                        /usr/bin/tr -d ' \n')
+                    rm -f "$usb_readback_file"
+                    :
+                else
+                    usb_read_status=$?
+                    rm -f "$usb_readback_file"
+                    boot_status "USB_TEST: block read failed at $usb_disk"
+                    boot_status "USB_TEST: block read status=$usb_read_status"
+                    exit 1
+                fi
+                boot_status "USB_TEST: block read-back completed"
+                if [ "${#usb_readback_hex}" -eq 1024 ] &&
+                        [ "$usb_readback_hex" = "$usb_expected_readback" ]; then
+                    boot_status "USB_TEST: READ_WRITE_OK"
+                else
+                    boot_status "USB_TEST: read-back mismatch"
+                    exit 1
+                fi
+            ) &
+        fi
+        # Um unico usbd por boot. O framework "service" reinicia um usbd que
+        # morra; se o rc voltar a lancar outro, o segundo reseta a porta e
+        # re-enumera o mesmo dispositivo, orfanando o usb_storage ja ligado
+        # (foi o que o log fix2 mostrou: dois "USBD: Starting USBD"). O
+        # marcador impede o rc de ser a segunda origem e o ps -e deixa a
+        # contagem de processos visivel no tty00 para diagnostico no PC real.
+        if [ -f /var/run/girotron-usbd.started ]; then
+            boot_status "GiroTron: usbd ja iniciado neste boot; rc nao relanca (usbd unico)"
+            terminal_ps
+            write_component_status usb "usbd solicitado anteriormente (nao prova prontidao)"
+            usbd_confirm_hits=1
+            usbd_confirm_attempt=0
+        elif /bin/service -c -n up /service/usbd; then
+            : > /var/run/girotron-usbd.started
+            terminal_ps
+            usbd_confirm_attempt=0
+            usbd_confirm_hits=0
+            while [ "$usbd_confirm_attempt" -lt 20 ]; do
+                usbd_confirm_hits=0
+                # Only the running server may publish readiness. Mentions of
+                # usb_disk in devmand clean scripts are not enumeration.
+                if [ -s /var/run/girotron-usbd.ready ]; then
+                    usbd_confirm_hits=1
+                fi
+                if [ "${usbd_confirm_hits:-0}" -gt 0 ]; then
+                    break
+                fi
+                usbd_confirm_attempt=$((usbd_confirm_attempt + 1))
+                sleep 1
+            done
+            if [ "${usbd_confirm_hits:-0}" -gt 0 ]; then
+                write_component_status usb "usbd ativo"
+                boot_status "GiroTron: USB HCD/devman/URB ready after ${usbd_confirm_attempt}s (nao prova disco nem HID)"
+                dump_devmand_state
+                dump_devmand_log "arranque do usbd" 40
+            else
+                # Nao usar "indisponivel" aqui: esse texto faz o worker do HDC
+                # abortar o scan antes dos 180 s, e o scan e que prova que o
+                # disco USB nao aparece.
+                write_component_status usb \
+                    "usbd solicitado (nao confirmado em 20s)"
+                boot_status "GiroTron: USB host startup unconfirmed after 20s; dumping devmand log"
+                dump_devmand_state
+                dump_devmand_log "usbd nao confirmado" 80
+                dump_devmand_driver_report
+            fi
+            case "$girotron_usb_controller" in
+            *ohci*)
+                boot_status "GiroTron: OHCI HCD trace (last 100 lines)"
+                terminal_dump /var/run/girotron-hdc.log 100
+                ;;
+            esac
+            # (o dump do log do usb_hid foi retirado: com ele o serial parava em
+            # "scanning USB disks"; o ficheiro fica para a sonda/hardware real).
+            # Fica so um resumo de contagens, barato para o terminal: e o que
+            # diz se o usb_hid chegou a reconhecer um rato e se o servico input
+            # o configurou. O texto completo esta em
+            # /var/run/girotron-usb-hid.log (o /dev/tty00 recusa escrita com o
+            # desktop a correr: errno 5 nas sondas de 2026-11-28).
+            if [ -r /var/run/girotron-usb-hid.log ]; then
+                hid_lines=$(/usr/bin/wc -l \
+                    </var/run/girotron-usb-hid.log 2>>"$rc_error_log") ||
+                    hid_lines=0
+                hid_mouse=$(/usr/bin/grep -c 'as mouse' \
+                    /var/run/girotron-usb-hid.log 2>>"$rc_error_log") ||
+                    hid_mouse=0
+                hid_kbd=$(/usr/bin/grep -c 'as keyboard' \
+                    /var/run/girotron-usb-hid.log 2>>"$rc_error_log") ||
+                    hid_kbd=0
+                hid_ready=$(/usr/bin/grep -c 'input server configured' \
+                    /var/run/girotron-usb-hid.log 2>>"$rc_error_log") ||
+                    hid_ready=0
+                boot_status "GiroTron: usb_hid log linhas=$hid_lines teclado=$hid_kbd rato=$hid_mouse configurados=$hid_ready"
+            else
+                boot_status "GiroTron: usb_hid ainda sem log (nenhum driver HID lancado)"
+            fi
+        else
+            echo "usbd: failed to start; USB persistence is unavailable" >&2
+            write_component_status usb "indisponivel (usbd falhou)"
+            boot_status "GiroTron: USB host controller unavailable"
+            dump_devmand_log "usbd falhou" 80
+            exit 0
+        fi
+        # Rato USB nativo (usb_hid emula o dispositivo para o servidor input,
+        # que o publica em /dev/mousemux). Sem estes nos o rato USB nunca
+        # chega ao desktop, mesmo com o teclado a funcionar.
+        usb_mouse_nodes=
+        for usb_mouse_candidate in /dev/usb_mouse*; do
+            [ -c "$usb_mouse_candidate" ] || continue
+            usb_mouse_nodes="$usb_mouse_nodes $usb_mouse_candidate"
+        done
+        if [ -c /dev/mousemux ]; then
+            usb_mouse_mux=presente
+        else
+            usb_mouse_mux=ausente
+        fi
+        boot_status "GiroTron: rato USB nos:${usb_mouse_nodes:- nenhum}; mousemux=$usb_mouse_mux"
+        echo "usbd: asynchronous startup requested; enumeration and driver binding are traced in /var/run/devmand-debug.log"
+        echo "usb_storage: devman will start the driver after device enumeration"
+        # O log de arranque so precisa de /etc/girotron-bootlog. Exigir tambem
+        # /etc/girotron-usb-io-test (marcador da variante de teste isolado, que
+        # a imagem de produto nao tem) deixava este worker a saltar o bloco
+        # inteiro em silencio: nenhuma sonda, nenhuma escrita e o pendrive
+        # ficava com os slots do boot log a geracao=0 (veredicto SEM GRAVACAO).
+        if [ -f /etc/girotron-bootlog ] &&
+                [ "$girotron_boot_usb_probe" = "yes" ]; then
+            boot_status "GiroTron: boot-log markers bootlog=sim io-test=$([ -f /etc/girotron-usb-io-test ] && echo sim || echo nao)"
+            (
+                boot_status "GiroTron: boot log uses dedicated 0xDB partition; raw HDC 0xDA is untouched"
+                boot_status "GiroTron: allowing USB storage 10 seconds to settle"
+                sleep 10
+                # O pendrive responde ao TEST UNIT READY do usb_storage em ~50 s
+                # por operacao (medido no serial das corridas UHCI): uma sonda de
+                # 3 s expirava sempre, o worker terminava em "sem particao
+                # dedicada" e o veredicto era SEM GRAVACAO. As sondas e as
+                # escritas passaram a ter margem para o disco ficar pronto.
+                boot_status "GiroTron: boot-log worker started; scanning /dev/usb_disk* (20 tentativas, 90 s por sonda)"
+                attempt=0
+                while [ "$attempt" -lt 20 ]; do
+                    boot_status "GiroTron: boot-log probe attempt=$attempt"
+                    bootlog_device=
+                    bootlog_devices=0
+                    for candidate in /dev/usb_disk*; do
+                        [ -b "$candidate" ] || continue
+                        candidate_suffix=${candidate##*/usb_disk}
+                        case "$candidate_suffix" in
+                            ''|*[!0-9]*) continue ;;
+                        esac
+                        if [ "$attempt" -eq 0 ]; then
+                            boot_status "GiroTron: probing boot-log candidate $candidate"
+                        fi
+                        if run_with_timeout 90 /usr/bin/girotron_bootlog \
+                                --probe "$candidate" \
+                                >/var/run/girotron-bootlog-probe.log 2>&1; then
+                            bootlog_devices=$((bootlog_devices + 1))
+                            bootlog_device=$candidate
+                        else
+                            bootlog_probe_status=$?
+                            if [ "$attempt" -eq 0 ]; then
+                                boot_status "GiroTron: boot-log probe failed for $candidate ($bootlog_probe_status)"
+                                if [ -s /var/run/girotron-bootlog-probe.log ]; then
+                                    terminal_copy /var/run/girotron-bootlog-probe.log
+                                fi
+                            fi
+                        fi
+                    done
+                    if [ "$bootlog_devices" -gt 1 ]; then
+                        boot_status "GiroTron: multiple boot-log USB partitions found; refusing to choose"
+                        exit 0
+                    fi
+                    if [ "$bootlog_devices" -eq 1 ]; then
+                        boot_status "GiroTron: boot-log partition found on $bootlog_device"
+                        boot_status "GiroTron: boot-log write start device=$bootlog_device log=$boot_log_file"
+                        if run_with_timeout 180 /usr/bin/girotron_bootlog \
+                                    "$bootlog_device" "$boot_log_file" \
+                                    >/var/run/girotron-bootlog-write.log 2>&1; then
+                                while IFS= read -r bootlog_line; do
+                                    boot_status "$bootlog_line"
+                                done </var/run/girotron-bootlog-write.log
+                                boot_status "GiroTron: boot log persisted to $bootlog_device"
+                                if run_with_timeout 180 /usr/bin/girotron_bootlog \
+                                        "$bootlog_device" "$boot_log_file" \
+                                        >/var/run/girotron-bootlog-write.log 2>&1; then
+                                    boot_status "GiroTron: boot log read-back verified"
+                                else
+                                    bootlog_status=$?
+                                    boot_status "GiroTron: second boot-log write failed ($bootlog_status)"
+                                    if ! cat /var/run/girotron-bootlog-write.log \
+                                            >>"$boot_log_file"; then
+                                        boot_status "GiroTron: could not append second-write error details"
+                                    fi
+                                fi
+                            else
+                                bootlog_status=$?
+                                boot_status "GiroTron: boot-log write failed ($bootlog_status)"
+                                if ! cat /var/run/girotron-bootlog-write.log \
+                                        >>"$boot_log_file"; then
+                                    boot_status "GiroTron: could not append write error details"
+                                fi
+                                if run_with_timeout 180 /usr/bin/girotron_bootlog \
+                                        "$bootlog_device" "$boot_log_file" \
+                                        >/var/run/girotron-bootlog-write.log 2>&1; then
+                                    boot_status "GiroTron: boot-log error details persisted"
+                                else
+                                    boot_status "GiroTron: could not persist boot-log error details"
+                                fi
+                        fi
+                        exit 0
+                    fi
+                    attempt=$((attempt + 1))
+                    sleep 1
+                done
+                boot_status "GiroTron: no dedicated USB boot-log partition after 20 attempts"
+                terminal_dump /var/run/devmand-debug.log 80
+                boot_status "GiroTron: boot-log worker end status=0 (sem particao dedicada)"
+                exit 0
+            )
+        fi
+    ) &
+    usb_startup_pid=$!
+    else
+        write_component_status usb "indisponivel (canal de solicitacao)"
+        boot_status "GiroTron: nao foi possivel preparar canal USB"
+    fi
+    # Sonda de leitura a um disco, com algumas tentativas.
+    #
+    # O driver AHCI so' aceita pedidos depois do spin-up do dispositivo
+    # (sensivelmente 1 s) e responde EAGAIN ate la'; uma unica tentativa fazia
+    # o `rc` concluir "sem disco" a primeira. Uma leitura de 512 bytes para
+    # /dev/null nao altera nada no disco.
+    probe_disk_read()
+    {
+        probe_attempt=0
+        while [ "$probe_attempt" -lt 4 ]; do
+            if run_with_timeout 10 /usr/bin/dd if="$1" of=/dev/null \
+                    count=1 >/dev/null 2>>"$rc_error_log"; then
+                return 0
+            fi
+            probe_attempt=$((probe_attempt + 1))
+            sleep 2
+        done
+        return 1
+    }
+    # Sonda rapida, uma tentativa so', 5 s. Serve para DECIDIR se vale a pena
+    # mexer no dono do /dev/c0d0 (o caso "o at_wini ja' le o disco"): uma
+    # maquina sem disco no at_wini nao pode pagar 4 x 12 s para depois seguir
+    # pelo ahci como sempre.
+    probe_disk_once()
+    {
+        run_with_timeout 5 /usr/bin/dd if="$1" of=/dev/null count=1 \
+            >/dev/null 2>>"$rc_error_log"
+    }
+    start_ahci_service()
+    {
+        # GiroTron: o AHCI e tentado depois do at_wini, tanto no caminho IDE
+        # como no caminho USB (o auto-usb0 tambem arranca o at_wini, para um
+        # disco IDE servir de reserva). Uma falha aqui nunca invalida o resto
+        # do HDC: a funcao devolve sempre 0.
+        # sysenv ahci=0 ou no_ahci=1 desliga o AHCI sem gastar timeouts nas
+        # maquinas sem SATA; a lista de unidades (ahci0_devices/ahci_devices)
+        # e lida pelo proprio driver.
+        ahci_sysenv=$(/bin/sysenv ahci 2>>"$rc_error_log") || ahci_sysenv=
+        no_ahci_sysenv=$(/bin/sysenv no_ahci 2>>"$rc_error_log") ||
+            no_ahci_sysenv=
+        if [ "$ahci_sysenv" = "0" ] || [ "$no_ahci_sysenv" = "1" ]; then
+            boot_status "GiroTron: ahci desligado por sysenv (ahci=${ahci_sysenv:-} no_ahci=${no_ahci_sysenv:-})"
+            write_component_status hdc "ahci desligado (sysenv)"
+            return 0
+        fi
+        # CORRECAO 2026-12-12 (erro 6 nas linhas do HD na maquina real):
+        #
+        # O at_wini arranca sempre antes desta funcao (caminho IDE e caminho
+        # USB). Quando ele JA' le o disco, o HD esta' bom e nao se mexe nele:
+        # arrancar o ahci com `-dev /dev/c0d0` trocava o dono do no' por um
+        # driver que responde ENXIO a TODAS as particoes `c0dNpM` sempre que o
+        # HBA nao tem uma unidade sua -- BIOS com o SATA em IDE/legado, FCH com
+        # o disco noutra porta, ou controlador sem portas.
+        #
+        # Foi isso que se mediu na maquina real: at_wini "ativo", ahci
+        # "ativo (SATA)" e a sonda da pagina principal com erro 6 (ENXIO) em
+        # todas as linhas P0..P2, com o Eolita a nao abrir uma pasta nem um
+        # ficheiro. O ahci so' entra agora se o at_wini NAO souber ler o disco.
+        #
+        # `sysenv ahci=1|yes` continua a mandar: quem pede o AHCI a' mao tem-no
+        # (a sonda rapida nao decide por cima da vontade escrita).
+        # GiroTron 2026-12-13 (sec. 47): SEM sonda `dd` ao c0d0 via at_wini.
+        # Num disco SATA o at_wini nao o serve e o `dd` prende o VFS (servidor
+        # unico): o desktop congela a escrever no framebuffer (medido: o boot
+        # log parava em "desktop loop: iter=105" logo depois da sonda). O ahci
+        # (SATA) e arrancado logo abaixo; se nao houver controlador AHCI o
+        # `service up` falha e o at_wini (ja de pe) fica dono do /dev/c0d0.
+        if start_boot_service ahci \
+                "GiroTron: iniciando ahci" /service/ahci \
+                -dev /dev/c0d0 -label ahci_0; then
+            boot_status "GiroTron: ahci ativo (SATA)"
+            write_component_status at_wini "ativo (ahci)"
+            # Sem sonda `dd` (prende o VFS): o Eolita abre as particoes a
+            # pedido e o driver le o MBR por IRQ; fica o ahci como dono.
+            write_component_status hdc "ativo (ahci, SATA)"
+            boot_status "GiroTron: ahci dono do /dev/c0d0; particoes a pedido (Eolita)"
+            return 0
+
+        else
+            ahci_status=$?
+        fi
+        boot_status "GiroTron: ahci indisponivel (erro $ahci_status)"
+        if [ "$ahci_status" -eq 124 ]; then
+            write_component_status hdc "tempo esgotado (ahci)"
+        fi
+        # Sem controlador AHCI (maquina IDE): o at_wini, ja arrancado por
+        # quem chamou, fica dono do /dev/c0d0. Nenhuma sonda dd aqui.
+        write_component_status hdc "ativo (at_wini, IDE)"
+        return 0
+    }
+    start_hdc_startup()
+    {
+        if [ -f /etc/girotron-usb-io-test ]; then
+            write_component_status hdc "desativado (teste USB isolado)"
+            boot_status "USB_TEST: bypassing HDC startup"
+            return 0
+        fi
+
+        girotron_hdc_enabled=$(/bin/sysenv girotron_hdc \
+            2>>"$rc_error_log") ||
+            girotron_hdc_enabled=
+        if [ "$girotron_hdc_enabled" != "yes" ]; then
+            if [ "$girotron_usb_experimental" != "yes" ]; then
+                write_component_status pci "desativado (opt-in HDC ausente)"
+            fi
+            write_component_status at_wini "desativado (opt-in ausente)"
+            write_component_status hdc "desativado (opt-in ausente)"
+            boot_status "GiroTron: armazenamento desativado; opt-in ausente"
+            exit 0
+        fi
+
+        hdc_device=$(/bin/sysenv girotron_hdc_raw_device \
+            2>>"$rc_error_log") ||
+            hdc_device=
+        # GiroTron 2026-12-13 (sec. 47): arranque SO' com o disco HD interno.
+        # O BOOT.CFG traz girotron_hdc_raw_device=auto-usb0, que mandava o arranque
+        # varrer o disco USB (lento no OHCI) e adiava o at_wini/ahci para depois da
+        # sonda do Eolita -- as particoes do HD ficavam OPEN=ENXIO(6). O pendrive
+        # passa a ser listado no Eolita a pedido (F5); o arranque trata so' o disco
+        # interno. Um girotron_hdc_raw_device=/dev/c0dN escrito a mao continua a mandar.
+        if [ "$hdc_device" = "auto-usb0" ]; then
+            hdc_device=/dev/c0d0
+        fi
+        hdc_usb=no
+        case "$hdc_device" in
+            /dev/c0d0|/dev/c0d1|/dev/c0d2|/dev/c0d3) ;;
+        auto-usb0)
+            hdc_usb=yes
+            ;;
+            /dev/usb_disk*)
+                usb_disk_suffix=${hdc_device#/dev/usb_disk}
+                case "$usb_disk_suffix" in
+                    ''|*[!0-9]*)
+                        write_component_status hdc "indisponivel (dispositivo nao configurado)"
+                        boot_status "GiroTron: HDC opt-in sem dispositivo valido"
+                        exit 0
+                        ;;
+                esac
+                hdc_usb=yes
+                ;;
+            *)
+                write_component_status at_wini "desativado (dispositivo nao configurado)"
+                write_component_status hdc "indisponivel (dispositivo nao configurado)"
+                boot_status "GiroTron: HDC opt-in sem dispositivo valido"
+                exit 0
+                ;;
+        esac
+
+        write_component_status at_wini "aguardando"
+        write_component_status hdc "aguardando (desktop)"
+        if [ "$girotron_vga_ui" = "yes" ]; then
+            boot_status "GiroTron: HDC iniciando sem framebuffer"
+        else
+            boot_status "GiroTron: HDC aguardando desktop"
+            attempt=0
+            while [ "$attempt" -lt 600 ] &&
+                    [ ! -f /var/run/girotron.desktop.ready ]; do
+                attempt=$((attempt + 1))
+                sleep 1
+            done
+            if [ ! -f /var/run/girotron.desktop.ready ]; then
+                write_component_status at_wini "desativado (desktop nao pronto)"
+                write_component_status hdc "desativado (desktop nao pronto)"
+                boot_status "GiroTron: HDC skipped; desktop did not become ready"
+                exit 0
+            fi
+        fi
+
+        if [ "$hdc_usb" = yes ]; then
+            pci_current_status=
+            if [ -r /var/run/girotron-pci.status ]; then
+                pci_current_status=$(/bin/cat \
+                    /var/run/girotron-pci.status \
+                    2>>"$rc_error_log") || pci_current_status=
+            fi
+            # O estado do PCI pertence ao worker do PCI (start_pci_service):
+            # aqui so se observa. Escrever "aguardando USB host" neste
+            # ficheiro apagava o "iniciando"/"ativo" dele e uma leitura a
+            # meio do arranque parecia um estado final.
+            if [ "$pci_current_status" != "ativo" ]; then
+                boot_status "GiroTron: HDC aguardando PCI (${pci_current_status:-sem estado})"
+            fi
+            write_component_status hdc "aguardando particao HDC USB"
+            if [ ! -b "$hdc_device" ]; then
+                if [ -f /etc/girotron-bootlog ]; then
+                    usb_startup_status=
+                    if [ -r /var/run/girotron-usb.status ]; then
+                        usb_startup_status=$(/bin/cat \
+                            /var/run/girotron-usb.status \
+                            2>>"$rc_error_log") || usb_startup_status=
+                    fi
+                    case "$usb_startup_status" in
+                    indisponivel*)
+                        write_component_status hdc \
+                            "indisponivel (USB: $usb_startup_status)"
+                        boot_status "GiroTron: USB startup failed; HDC not started"
+                        exit 0
+                        ;;
+                    esac
+                    if [ -z "$usb_startup_pid" ] ||
+                            ! kill -0 "$usb_startup_pid" \
+                                2>>"$rc_error_log"; then
+                        write_component_status usb "indisponivel (worker USB ausente)"
+                        write_component_status hdc "indisponivel (worker USB ausente)"
+                        boot_status "GiroTron: USB boot-log worker is not running"
+                        exit 0
+                    fi
+                    boot_status "GiroTron: USB boot-log worker already starting"
+                else
+                    usb_startup_status=
+                    if [ -r /var/run/girotron-usb.status ]; then
+                        usb_startup_status=$(/bin/cat \
+                            /var/run/girotron-usb.status \
+                            2>>"$rc_error_log") || usb_startup_status=
+                    fi
+                    case "$usb_startup_status" in
+                    "desativado (aguardando solicitacao no desktop)")
+                        if [ -z "$usb_startup_pid" ] ||
+                                ! kill -0 "$usb_startup_pid" \
+                                    2>>"$rc_error_log" ||
+                                [ ! -p /var/run/girotron-usb.request ]; then
+                            write_component_status usb "indisponivel (worker USB ausente)"
+                            write_component_status hdc "indisponivel (canal USB)"
+                            boot_status "GiroTron: USB request worker unavailable"
+                            exit 0
+                        fi
+                        write_component_status usb "iniciando pelo HDC"
+                        if ! printf 'start\n' >/var/run/girotron-usb.request; then
+                            write_component_status usb "indisponivel (solicitacao falhou)"
+                            write_component_status hdc "indisponivel (solicitacao USB)"
+                            boot_status "GiroTron: solicitacao USB falhou; HDC nao iniciado"
+                            exit 0
+                        fi
+                        ;;
+                    "preparando log de boot"|"iniciando"|"iniciando "*|\
+                    "devmand ativo;"*|"PCI ativo;"*|"disco HDC disponivel "*)
+                        boot_status "GiroTron: USB startup already in progress"
+                        ;;
+                    indisponivel*)
+                        write_component_status hdc "indisponivel (USB: $usb_startup_status)"
+                        boot_status "GiroTron: USB startup failed; HDC not started"
+                        exit 0
+                        ;;
+                    *)
+                        write_component_status usb "indisponivel (estado desconhecido)"
+                        write_component_status hdc "indisponivel (estado USB desconhecido)"
+                        boot_status "GiroTron: USB state is unknown; HDC not started"
+                        exit 0
+                        ;;
+                    esac
+                fi
+            fi
+            pci_attempt=0
+            while [ "$pci_attempt" -lt 45 ]; do
+                pci_current_status=
+                if [ -r /var/run/girotron-pci.status ]; then
+                    pci_current_status=$(/bin/cat \
+                        /var/run/girotron-pci.status \
+                        2>>"$rc_error_log") || pci_current_status=
+                fi
+                case "$pci_current_status" in
+                ativo|indisponivel*|tempo\ esgotado*) break ;;
+                esac
+                pci_attempt=$((pci_attempt + 1))
+                sleep 1
+            done
+            if [ "$pci_current_status" != "ativo" ]; then
+                case "$pci_current_status" in
+                indisponivel*|tempo\ esgotado*)
+                    pci_failure=$pci_current_status
+                    ;;
+                *)
+                    pci_failure="PCI USB nao iniciou"
+                    ;;
+                esac
+                write_component_status hdc "indisponivel ($pci_failure)"
+                # Nao sair: o PCI serve o USB, mas o at_wini/ahci dao o disco
+                # interno. Sair aqui deixava a sessao sem volume nenhum quando
+                # o pendrive falha (sonda.txt de 2026-11-24: sem usbd e sem
+                # /dev/usb_disk*).
+                boot_status "GiroTron: $pci_failure; USB sem host, a seguir o armazenamento interno"
+            fi
+            if [ "$pci_current_status" = "ativo" ]; then
+                if start_boot_service at_wini \
+                        "GiroTron: iniciando at_wini" /service/at_wini \
+                        -dev /dev/c0d0 -label at_wini_0; then
+                    :
+                else
+                    at_wini_status=$?
+                    boot_status "GiroTron: at_wini indisponivel (erro $at_wini_status); \
+continuando HDC USB"
+                fi
+                # AHCI tambem exige uma ACL PCI valida no RS.
+                start_ahci_service
+            else
+                write_component_status at_wini \
+                    "desativado (PCI nao inicializado)"
+                write_component_status ahci \
+                    "desativado (PCI nao inicializado)"
+                boot_status "GiroTron: armazenamento PCI ignorado; init do PCI nao confirmado"
+            fi
+            # POLITICA 2026-12-12 (§40, opcao 4): nada sonda o disco USB no
+            # arranque. O varrimento que vinha a seguir (ate 300 s, mais um
+            # varrimento tardio de 10 min em segundo plano) e' que prendia o
+            # VFS -- e com ele o desktop -- enquanto havia um pendrive ligado.
+            # O pendrive continua a ser enumerado pelo usbd e o devmand publica
+            # /dev/usb_disk*, pelo que o Eolita o lista a pedido (F5/sonda) e
+            # monta as particoes quando o utilizador quiser.
+            if [ "$girotron_boot_usb_probe" != "yes" ]; then
+                write_component_status usb \
+                    "sem varrimento no arranque (lista a pedido no Eolita)"
+                write_component_status hdc \
+                    "sem varrimento USB no arranque (a pedido no Eolita)"
+                boot_status "GiroTron: varrimento USB do arranque desligado; \
+o Eolita lista o pendrive a pedido (F5)"
+                return 0
+            fi
+            write_component_status usb "procurando pendrive com particao HDC 0xDA"
+            hdc_partition_device=
+            hdc_usb_failure=
+            attempt=0
+            boot_status "GiroTron: scanning USB disks for HDC partition"
+            while [ "$attempt" -lt 300 ] &&
+                    [ -z "$hdc_partition_device" ] &&
+                    [ -z "$hdc_usb_failure" ]; do
+                usb_startup_status=
+                if [ -r /var/run/girotron-usb.status ]; then
+                    usb_startup_status=$(/bin/cat \
+                        /var/run/girotron-usb.status \
+                        2>>"$rc_error_log") || usb_startup_status=
+                fi
+                case "$usb_startup_status" in
+                indisponivel*) hdc_usb_failure=$usb_startup_status ;;
+                esac
+                [ -n "$hdc_usb_failure" ] && break
+                hdc_partition_matches=0
+                for candidate in /dev/usb_disk*; do
+                    [ -b "$candidate" ] || continue
+                    usb_disk_suffix=${candidate##*/usb_disk}
+                    case "$usb_disk_suffix" in
+                        ''|*[!0-9]*) continue ;;
+                    esac
+                    if usb_disk_has_hdc_partition "$candidate"; then
+                        hdc_partition_matches=$((hdc_partition_matches + 1))
+                        hdc_partition_device=$candidate
+                    else
+                        hdc_partition_probe_status=$?
+                        if [ "$hdc_partition_probe_status" -eq 124 ]; then
+                            write_component_status usb \
+                                "indisponivel (timeout leitura MBR em $candidate)"
+                            write_component_status hdc \
+                                "indisponivel (timeout leitura MBR USB)"
+                            boot_status "GiroTron: timeout a ler o MBR de $candidate; o veredicto do PCI e do worker do PCI"
+                            boot_status "GiroTron: USB MBR read timed out for $candidate"
+                            exit 0
+                        fi
+                    fi
+                done
+                if [ "$hdc_partition_matches" -gt 1 ]; then
+                    write_component_status usb \
+                        "indisponivel (multiplas particoes HDC 0xDA)"
+                    write_component_status hdc \
+                        "indisponivel (particoes HDC 0xDA ambiguas)"
+                    boot_status "GiroTron: multiple USB HDC partitions found; refusing to choose"
+                    exit 0
+                fi
+                [ "$hdc_partition_matches" -eq 1 ] && break
+                hdc_partition_device=
+                attempt=$((attempt + 1))
+                if [ $((attempt % 30)) -eq 0 ]; then
+                    usb_disk_nodes=0
+                    for candidate in /dev/usb_disk*; do
+                        if [ -b "$candidate" ]; then
+                            usb_disk_nodes=$((usb_disk_nodes + 1))
+                        fi
+                    done
+                    write_component_status usb \
+                        "aguardando disco HDC USB (${attempt}s/300s; vistos: $usb_disk_nodes)"
+                    write_component_status hdc \
+                        "aguardando disco HDC USB (${attempt}s/300s)"
+                    boot_status "GiroTron: USB HDC disk scan wait=${attempt}s usb_disks=$usb_disk_nodes"
+                    case "$attempt" in
+                    30|90|300)
+                        # Sem /dev/usb_disk o problema esta antes do HDC: ver o
+                        # que o devmand fez com o usbd e com o usb_storage.
+                        dump_devmand_state
+                        dump_devmand_log "scan USB ${attempt}s" 40
+                        dump_devmand_driver_report
+                        case "$girotron_usb_controller" in
+                        *ohci*)
+                            boot_status "GiroTron: late OHCI HCD trace at ${attempt}s"
+                            terminal_dump /var/run/girotron-hdc.log 100
+                            ;;
+                        esac
+                        ;;
+                    esac
+                fi
+                sleep 1
+            done
+            if [ -n "$hdc_usb_failure" ]; then
+                write_component_status hdc "indisponivel (USB: $hdc_usb_failure)"
+                if [ "$(cat /var/run/girotron-pci.status \
+                        2>>"$rc_error_log")" = "aguardando USB host" ]; then
+                    write_component_status pci \
+                        "indisponivel (USB: $hdc_usb_failure)"
+                fi
+                boot_status "GiroTron: USB failed before HDC partition discovery"
+                exit 0
+            fi
+            if [ -z "$hdc_partition_device" ]; then
+                write_component_status usb \
+                    "indisponivel (sem disco USB; ver devmand-debug.log)"
+                write_component_status hdc "indisponivel (particao HDC USB nao detectada)"
+                boot_status "GiroTron: particao HDC USB nao detectada"
+                boot_status "GiroTron: nenhum disco USB; controlador HCD/PCI nao ligado?"
+                dump_devmand_state
+                dump_devmand_log "sem disco USB" 120
+                dump_devmand_driver_report
+                # Em hardware real a enumeracao (ou o utilizador a ligar o
+                # pendrive depois do arranque) pode chegar tarde: fica um
+                # varrimento em segundo plano, ate 10 min, que arranca o
+                # girotron_hdc assim que aparecer uma particao 0xDA.
+                (
+                    late_attempt=0
+                    while [ "$late_attempt" -lt 300 ]; do
+                        for candidate in /dev/usb_disk*; do
+                            [ -b "$candidate" ] || continue
+                            late_suffix=${candidate##*/usb_disk}
+                            case "$late_suffix" in
+                                ''|*[!0-9]*) continue ;;
+                            esac
+                            if usb_disk_has_hdc_partition "$candidate"; then
+                                write_component_status usb \
+                                    "disco HDC tardio em $candidate"
+                                write_component_status hdc \
+                                    "iniciando (disco tardio $candidate)"
+                                boot_status \
+                                    "GiroTron: HDC USB tardio em $candidate"
+                                start_boot_service hdc \
+                                    "GiroTron: iniciando girotron_hdc (tardio)" \
+                                    /service/girotron_hdc -label \
+                                    girotron.hdc.sdm -args \
+                                    "GIROTRON_HDC_RAW_DEVICE=$candidate"
+                                exit 0
+                            fi
+                        done
+                        late_attempt=$((late_attempt + 1))
+                        sleep 2
+                    done
+                ) &
+                boot_status "GiroTron: varrimento tardio do disco USB em curso"
+                exit 0
+            fi
+            hdc_device=$hdc_partition_device
+            write_component_status usb "disco HDC disponivel em $hdc_device"
+            boot_status "GiroTron: HDC usando armazenamento USB $hdc_device"
+        else
+            # PCI/IDE starts only for an explicitly configured IDE device.
+            pci_ready=no
+            if start_pci_service; then
+                pci_ready=yes
+            else
+                pci_status=$?
+                boot_status "GiroTron: PCI indisponivel (retorno $pci_status); armazenamento PCI omitido"
+            fi
+
+            if [ "$pci_ready" = "yes" ]; then
+                if start_boot_service at_wini \
+                        "GiroTron: iniciando at_wini" /service/at_wini \
+                        -dev /dev/c0d0 -label at_wini_0; then
+                    :
+                else
+                    at_wini_status=$?
+                    if [ "$at_wini_status" -eq 124 ]; then
+                        write_component_status hdc "tempo esgotado (at_wini)"
+                    else
+                        write_component_status hdc "indisponivel (at_wini falhou)"
+                    fi
+                    boot_status "GiroTron: at_wini falhou; HDC nao iniciado"
+                    exit 0
+                fi
+                start_ahci_service
+            else
+                write_component_status at_wini \
+                    "desativado (PCI nao inicializado)"
+                write_component_status ahci \
+                    "desativado (PCI nao inicializado)"
+                write_component_status hdc \
+                    "indisponivel (PCI nao inicializado)"
+                boot_status "GiroTron: HDC indisponivel; PCI nao inicializado"
+                exit 0
+            fi
+        fi
+
+        # GiroTron 2026-12-13 (sec. 47): "so modulos e drivers" (pedido do
+        # operador). O girotron_hdc (persistencia) abre o /dev/c0d0 para
+        # leitura/escrita; no disco SATA esse I/O prendia o VFS (servidor
+        # unico) e congelava o desktop ~3 s depois de arrancar. Os drivers
+        # (at_wini/ahci) ficam de pe e o Eolita le as particoes a pedido.
+        write_component_status hdc "ativo (drivers; HDC a pedido)"
+        boot_status "GiroTron: drivers de disco ativos; girotron_hdc nao arranca no boot"
+    }
+    if [ "$girotron_vga_ui" = "yes" ]; then
+        if (start_hdc_startup); then
+            :
+        else
+            hdc_startup_exit=$?
+            echo "girotron_x86.rc: HDC startup worker failed (exit $hdc_startup_exit)" >&2
+            boot_status "GiroTron: HDC worker terminou com erro $hdc_startup_exit"
+        fi
+    else
+        (start_hdc_startup) &
+        hdc_startup_pid=$!
+    fi
+    if [ -f /etc/girotron-bootlog ]; then
+        if [ -n "$hdc_startup_pid" ]; then
+            if wait "$hdc_startup_pid"; then
+                :
+            else
+                hdc_worker_status=$?
+                hdc_component_status=
+                if [ -r /var/run/girotron-hdc-boot.status ]; then
+                    hdc_component_status=$(/bin/cat \
+                        /var/run/girotron-hdc-boot.status \
+                        2>>"$rc_error_log") || hdc_component_status=
+                fi
+                case "$hdc_component_status" in
+                ativo|desativado*|indisponivel*|tempo\ esgotado*)
+                    ;;
+                *)
+                    boot_status "GiroTron: HDC startup worker exited ($hdc_worker_status)"
+                    write_component_status hdc \
+                        "indisponivel (worker exit $hdc_worker_status)"
+                    if [ "$(cat /var/run/girotron-pci.status \
+                            2>>"$rc_error_log")" = "aguardando" ]; then
+                        write_component_status pci \
+                            "indisponivel (HDC startup interrompido)"
+                    fi
+                    if [ "$(cat /var/run/girotron-at-wini.status \
+                            2>>"$rc_error_log")" = "aguardando" ]; then
+                        write_component_status at_wini \
+                            "indisponivel (HDC startup interrompido)"
+                    fi
+                    ;;
+                esac
+            fi
+        fi
+        if [ -n "$usb_startup_pid" ]; then
+            # GT-S56 (2026-12-25): ESPERA LIMITADA.  No HP (sonda de 25-12 16:49)
+            # o worker do boot-log ficava ate' 20 min a procurar um pendrive que
+            # nao existe e este `wait` prendia aqui o resto do /usr/etc/rc:
+            # `up random`, `pty`, `uds`, `ipc`, `up log -dev /dev/klog` e
+            # `daemonize syslogd` NUNCA corriam -- a lista de processos da sonda
+            # nao tinha `log` nem `syslogd` (nem `random`/`pty`/`uds`/`ipc`) e
+            # por isso o /var/log/messages nao existia e o netinit ficava cego
+            # (seccao "mensagens dos drivers" vazia).  O worker continua a
+            # correr em segundo plano; o rc.local segue ao fim de 60 s.
+            usb_wait=0
+            while [ "$usb_wait" -lt 60 ] &&
+                    kill -0 "$usb_startup_pid" 2>/dev/null; do
+                sleep 5
+                usb_wait=$((usb_wait + 5))
+            done
+            if kill -0 "$usb_startup_pid" 2>/dev/null; then
+                boot_status "GiroTron: USB boot-log worker segue em segundo plano (${usb_wait}s); rc.local continua"
+            elif wait "$usb_startup_pid"; then
+                :
+            else
+                usb_worker_status=$?
+                boot_status "GiroTron: USB boot-log worker exited ($usb_worker_status)"
+            fi
+        else
+            # O worker do boot-log foi lancado por outro caminho (sem pid para
+            # esperar). Sem esta espera o rc terminava, o MINIX desligava-se e a
+            # gravacao no pendrive -- lenta, ~50 s por operacao SCSI no
+            # usb_storage -- era cortada a meio (QEMU saia com
+            # "QEMU exited early: 0" e o veredicto era SEM GRAVACAO).
+            bootlog_wait=0
+            while [ "$bootlog_wait" -lt 240 ]; do
+                bootlog_usb_status=
+                if [ -r /var/run/girotron-usb.status ]; then
+                    bootlog_usb_status=$(/bin/cat \
+                        /var/run/girotron-usb.status \
+                        2>>"$rc_error_log") || bootlog_usb_status=
+                fi
+                case "$bootlog_usb_status" in
+                indisponivel*|ativo|"log de boot gravado"*)
+                    break
+                    ;;
+                esac
+                bootlog_wait=$((bootlog_wait + 1))
+                sleep 5
+            done
+            if [ "$bootlog_wait" -ge 240 ]; then
+                boot_status "GiroTron: boot-log worker sem desfecho ao fim de 20 min"
+            fi
+        fi
+    fi
+    fi
+    if [ "$girotron_vga_ui" = "yes" ]; then
+        boot_status "GiroTron: abrindo interface reduzida"
+        # EXCECAO legitima a R2: aqui o terminal NAO e log, e a propria
+        # interface de texto (le teclado do tty00 e desenha nele). O
+        # diagnostico continua a ir para /var/run/girotron-boot.log.
+        exec /usr/bin/girotron --vga-ui </dev/tty00 >/dev/tty00 2>&1
+    fi
+    ;;
+esac

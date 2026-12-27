@@ -1,0 +1,33 @@
+diff --git a/minix/drivers/usb/usbd/Makefile b/minix/drivers/usb/usbd/Makefile
+--- a/minix/drivers/usb/usbd/Makefile
++++ b/minix/drivers/usb/usbd/Makefile
+@@ -3,3 +3,5 @@
+ .if ${MACHINE_ARCH} == "earm"
+ SUBDIR= .WAIT base/earm
++.elif ${MACHINE_ARCH} == "i386"
++SUBDIR= .WAIT base/i386
+ .endif
+diff --git a/minix/drivers/usb/usbd/usbd.conf b/minix/drivers/usb/usbd/usbd.conf
+--- a/minix/drivers/usb/usbd/usbd.conf
++++ b/minix/drivers/usb/usbd/usbd.conf
+@@ -10,5 +10,20 @@
+ 			17 #BeagleBoneWhite
+ 			18 #BeagleBoneWhite
+ 			19 #BeagleBoneWhite
++			5 #PCI xHCI legacy IRQ
++			9 #PCI xHCI legacy IRQ
++			10 #PCI xHCI legacy IRQ
++			11 #PCI xHCI legacy IRQ
++			12 #PCI xHCI legacy IRQ
++			14 #PCI xHCI legacy IRQ
++			15 #PCI xHCI legacy IRQ
+ 			;
++	pci class
++			0c/03/30 # PCI xHCI host controller
++			;
++	ipc
++		SYSTEM pm rs log tty ds vfs vm amddev devman
++		pci usbd
++		;
++	uid	0;
+ };

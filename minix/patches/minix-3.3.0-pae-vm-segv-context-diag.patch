@@ -1,0 +1,32 @@
+diff --git a/minix/servers/vm/pagefaults.c b/minix/servers/vm/pagefaults.c
+--- a/minix/servers/vm/pagefaults.c
++++ b/minix/servers/vm/pagefaults.c
+@@ -94,4 +94,5 @@ static void handle_pagefault(endpoint_t ep, vir_bytes addr, u32_t err, int retry)
+ 		if(PFERR_PROT(err))  {
+-			printf("VM: pagefault: SIGSEGV %d protected addr 0x%lx; %s\n",
+-				ep, addr, pf_errstr(err));
++			printf("VM: PAE_SIGSEGV_PROTECTED endpoint=%d addr=0x%lx; %s\n",
++				ep, addr, pf_errstr(err));
++			sys_diagctl_stacktrace(ep);
+ 		} else {
+@@ -111,4 +112,7 @@ static void handle_pagefault(endpoint_t ep, vir_bytes addr, u32_t err, int retry)
+ 	if(!(region->flags & VR_WRITABLE) && wr) {
+-		printf("VM: pagefault: SIGSEGV %d ro map 0x%lx %s\n",
+-				ep, addr, pf_errstr(err));
++		printf("VM: PAE_SIGSEGV_RO endpoint=%d addr=0x%lx "
++			"region=0x%lx length=0x%lx flags=0x%x; %s\n",
++			ep, addr, region->vaddr, region->length, region->flags,
++			pf_errstr(err));
++		sys_diagctl_stacktrace(ep);
+ 		if((s=sys_kill(vmp->vm_endpoint, SIGSEGV)) != OK)
+@@ -145,3 +149,5 @@ static void handle_pagefault(endpoint_t ep, vir_bytes addr, u32_t err, int retry)
+ 	if(result != OK) {
+-		printf("VM: pagefault: SIGSEGV %d pagefault not handled\n", ep);
++		printf("VM: PAE_SIGSEGV_UNHANDLED endpoint=%d addr=0x%lx "
++			"result=%d err=0x%lx\n", ep, addr, result, (long)err);
++		sys_diagctl_stacktrace(ep);
+ 		if((s=sys_kill(ep, SIGSEGV)) != OK)
+ 			panic("sys_kill failed: %d", s);
+ 		if((s=sys_vmctl(ep, VMCTL_CLEAR_PAGEFAULT, 0 /*unused*/)) != OK)
+ 			panic("do_pagefaults: sys_vmctl failed: %d", ep);
+ 		return;

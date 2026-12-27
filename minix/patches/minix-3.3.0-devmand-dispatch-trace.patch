@@ -1,0 +1,252 @@
+diff --git a/minix/commands/devmand/main.c b/minix/commands/devmand/main.c
+--- a/minix/commands/devmand/main.c
++++ b/minix/commands/devmand/main.c
+@@ -11,3 +11,34 @@
+ #include <minix/dmap.h>
+ #include "usb_driver.h"
++#include <fcntl.h>
++#include <stdarg.h>
++#include <unistd.h>
++
++/*
++ * Write one dispatch trace line to the boot serial console.
++ *
++ * devmand's own stdout is not part of the serial log while the desktop
++ * runs, so device-to-driver decisions have to be written explicitly.
++ */
++static void
++devmand_trace(const char *format, ...)
++{
++	static const char prefix[] = "DEVMAND-TRACE: ";
++	static const char newline[] = "\n";
++	char buffer[192];
++	va_list arguments;
++	int fd;
++
++	va_start(arguments, format);
++	vsnprintf(buffer, sizeof(buffer), format, arguments);
++	va_end(arguments);
++
++	fd = open("/dev/tty00", O_WRONLY);
++	if (fd < 0)
++		return;
++	(void)write(fd, prefix, sizeof(prefix) - 1);
++	(void)write(fd, buffer, strlen(buffer));
++	(void)write(fd, newline, sizeof(newline) - 1);
++	(void)close(fd);
++}
+ #include "proto.h"
+ 
+ #define SERVICE_BINARY "/bin/service"
+@@ -49,7 +80,7 @@
+ struct service_command {
+ 	pid_t pid;
+ 	int dev_id;
+-	char label[DEVMAND_DRIVER_LABEL_LEN];
++	char label[DEVMAND_DRIVER_LABEL_LEN];
+ 	LIST_ENTRY(service_command) list;
+ };
+ static LIST_HEAD(service_command_head, service_command) service_commands =
+@@ -207,7 +238,7 @@
+ 	/* generate label */
+ 	ret = snprintf(inst->label, 32,  "%s%d", inst->drv->devprefix,
+ 		inst->dev_id);
+-	if (ret < 0 || ret >= DEVMAND_DRIVER_LABEL_LEN) {
++	if (ret < 0 || ret >= DEVMAND_DRIVER_LABEL_LEN) {
+ 		dbg("label too long");
+ 		return ENOMEM;
+ 	}
+@@ -240,6 +271,7 @@
+ 	}
+ 	if (pid == 0) {
+ 		execv(SERVICE_BINARY, service_argv);
++		devmand_trace("exec failed for %s", inst->label);
+ 		fprintf(stderr, "devmand: exec %s for %s failed: %s\n",
+ 			SERVICE_BINARY, inst->label, strerror(errno));
+ 		_exit(127);
+@@ -249,6 +281,8 @@
+ 	command->dev_id = inst->dev_id;
+ 	snprintf(command->label, sizeof(command->label), "%s", inst->label);
+ 	LIST_INSERT_HEAD(&service_commands, command, list);
++	devmand_trace("launched label=%s major=%d devman_id=%d pid=%ld",
++		inst->label, inst->major, inst->dev_id, (long)pid);
+ 
+ 	printf("devmand: launched driver %s with label %s for device %d "
+ 		"(pid %ld)\n", inst->drv->binary, inst->label, inst->dev_id,
+@@ -281,6 +315,8 @@
+ 	inst = find_instance(command->dev_id);
+ 	if (inst == NULL || strcmp(inst->label, command->label) != 0)
+ 		return;
++	devmand_trace("start failed; dropping label=%s",
++		command->label);
+ 
+ 	if (inst->drv->downscript && run_downscript(inst) != 0)
+ 		fprintf(stderr, "devmand: failed to remove device node for %s\n",
+@@ -312,6 +348,8 @@
+ 				command->label, strerror(errno));
+ 			remove_failed_driver_start(command);
+ 		} else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
++			devmand_trace("service up ok label=%s devman_id=%d",
++				command->label, command->dev_id);
+ 			printf("Started driver with label %s for device %d.\n",
+ 				command->label, command->dev_id);
+ 		} else {
+@@ -341,34 +379,51 @@
+ static int
+ match_usb_id(struct devmand_usb_match_id *mid, struct usb_device_id *id)
+ {
+-	int res = 1;
+ 	unsigned long match = mid->match_flags;
+ 	struct usb_device_id *_id = &mid->match_id;
++	int score = 0;
+ 
+-	if (match & USB_MATCH_ID_VENDOR)
+-		if (id->idVendor != _id->idVendor) res = 0;
+-	if (match & USB_MATCH_ID_PRODUCT)
+-		if (id->idProduct != _id->idProduct) res = 0;
+-	if (match & USB_MATCH_BCD_DEVICE)
+-		if (id->bcdDevice != _id->bcdDevice) res = 0;
+-	if (match & USB_MATCH_DEVICE_PROTOCOL)
+-		if (id->bDeviceProtocol != _id->bDeviceProtocol) res = 0;
+-	if (match & USB_MATCH_DEVICE_SUBCLASS)
+-		if (id->bDeviceSubClass != _id->bDeviceSubClass) res = 0;
+-	if (match & USB_MATCH_DEVICE_PROTOCOL)
+-		if (id->bDeviceProtocol != _id->bDeviceProtocol) res = 0;
+-	if (match & USB_MATCH_INTERFACE_CLASS)
+-		if (id->bInterfaceClass != _id->bInterfaceClass) res = 0;
+-	if (match & USB_MATCH_INTERFACE_SUBCLASS)
+-		if (id->bInterfaceSubClass != _id->bInterfaceSubClass) res = 0;
+-	if (match & USB_MATCH_INTERFACE_PROTOCOL)
+-		if (id->bInterfaceProtocol != _id->bInterfaceProtocol) res = 0;
++	if (match == 0UL)
++		return -1;
+ 
+-	if (match == 0UL) {
+-		res = 0;
++	if (match & USB_MATCH_ID_VENDOR) {
++		if (id->idVendor != _id->idVendor) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_ID_PRODUCT) {
++		if (id->idProduct != _id->idProduct) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_BCD_DEVICE) {
++		if (id->bcdDevice != _id->bcdDevice) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_DEVICE_CLASS) {
++		if (id->bDeviceClass != _id->bDeviceClass) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_DEVICE_SUBCLASS) {
++		if (id->bDeviceSubClass != _id->bDeviceSubClass) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_DEVICE_PROTOCOL) {
++		if (id->bDeviceProtocol != _id->bDeviceProtocol) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_INTERFACE_CLASS) {
++		if (id->bInterfaceClass != _id->bInterfaceClass) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_INTERFACE_SUBCLASS) {
++		if (id->bInterfaceSubClass != _id->bInterfaceSubClass) return -1;
++		score++;
++	}
++	if (match & USB_MATCH_INTERFACE_PROTOCOL) {
++		if (id->bInterfaceProtocol != _id->bInterfaceProtocol) return -1;
++		score++;
+ 	}
+ 
+-	return res;
++	return score;
+ }
+ 
+ /*===========================================================================*
+@@ -379,15 +434,19 @@
+ {
+ 	struct devmand_usb_driver *driver;
+ 	struct devmand_usb_match_id *mid;
++	struct devmand_usb_driver *best = NULL;
++	int score, best_score = -1;
+ 
+ 	LIST_FOREACH(driver, &drivers, list) {
+ 		LIST_FOREACH(mid, &driver->ids, list) {
+-			if (match_usb_id(mid, id)) {
+-				return driver;
++			score = match_usb_id(mid, id);
++			if (score > best_score) {
++				best = driver;
++				best_score = score;
+ 			}
+ 		}
+ 	}
+-	return NULL;
++	return best;
+ }
+ 
+ /*===========================================================================*
+@@ -800,8 +859,10 @@
+ 	int major, ret;
+ 
+ 	/* generate usb_match_id */
++	devmand_trace("intf add path=%s devman_id=%d", path, dev_id);
+ 	id = generate_usb_device_id(path,TRUE);
+ 	if (id == NULL) {
++		devmand_trace("id generation failed for %s", path);
+ 		fprintf(stderr, "WARN: could not create usb_device id...\n"
+ 		                "      ommiting event\n");
+ 		free(id);
+@@ -813,6 +874,7 @@
+ 	free (id);
+ 
+ 	if (drv == NULL) {
++		devmand_trace("no driver matched for %s", path);
+ 		dbg("INFO: could not find a suitable driver for %s", path);
+ 		return;
+ 	}
+@@ -828,8 +890,10 @@
+ 
+ 
+ 	/* allocate inode number, if device files needed */
++	devmand_trace("driver %s matched for %s", drv->name, path);
+ 	major = get_major();
+ 	if (major == INVAL_MAJOR) {
++		devmand_trace("no major available for %s", drv->name);
+ 		fprintf(stderr, "WARN: ran out of major numbers\n"
+ 		                "      cannot start driver %s for %s\n",
+ 							   drv->name, path);
+@@ -845,6 +909,8 @@
+ 	ret = start_driver(drv_inst);
+ 	if (ret != 0) {
+ 		put_major(major);
++		devmand_trace("start failed label=%s ret=%d", drv_inst->label,
++			ret);
+ 		fprintf(stderr, "devmand: failed to start driver %s for %s "
+ 			"(error %d)\n", drv->name, path, ret);
+ 		free(drv_inst);
+@@ -938,15 +1004,20 @@
+ 
+ 		switch (type) {
+ 			case DEV_TYPE_USB_DEVICE:
+-				dbg("USB device added: ommited....");
++				devmand_trace("usb device event omitted path=%s", path);
++			dbg("USB device added: ommited....");
+ 				/* ommit usb devices for now */
+ 				break;
+ 			case DEV_TYPE_USB_INTF:
+ 				dbg("USB interface added: (%s, devid: = %d)",path, dev_id);
++			devmand_trace("intf event accepted path=%s id=%d", path,
++				dev_id);
+ 				usb_intf_add_event(path, dev_id);
+ 				return;
+ 			default:
+-				dbg("default");
++				devmand_trace("event ignored type=%d path=%s", (int)type,
++				path);
++			dbg("default");
+ 				fprintf(stderr, "WARN: ommiting event\n");
+ 		}
+ 	} else if (strncmp("REMOVE ", event, 7) == 0) {

@@ -1,0 +1,20 @@
+diff --git a/minix/servers/vm/mmap.c b/minix/servers/vm/mmap.c
+--- a/minix/servers/vm/mmap.c
++++ b/minix/servers/vm/mmap.c
+@@ -406,12 +406,12 @@
+ 	if((r=vm_isokendpt(target, &n)) != OK)
+ 		return EINVAL;
+ 
+-	startaddr = (vir_bytes)m->m_lsys_vm_map_phys.phaddr;
++	startaddr = m->m_lsys_vm_map_phys.phaddr;
+ 
+ 	/* First check permission, then round range down/up. Caller can't
+ 	 * help it if we can't map in lower than page granularity.
+ 	 */
+ 	if(map_perm_check(m->m_source, target, startaddr, len) != OK) {
+-		printf("VM: unauthorized mapping of 0x%lx by %d\n",
+-			startaddr, m->m_source);
++		printf("VM: unauthorized mapping of 0x%llx by %d\n",
++			(unsigned long long)startaddr, m->m_source);
+ 		return EPERM;
+ 	}

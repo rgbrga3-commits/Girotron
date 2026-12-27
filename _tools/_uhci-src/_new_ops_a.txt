@@ -1,0 +1,92 @@
+static void
+uhci_signal_endpoint(struct uhci_controller *controller, unsigned int endpoint)
+{
+	hcd_device_state *device = controller->driver.active_device;
+
+	if (device == NULL)
+		device = controller->active_device;
+	if (device == NULL)
+		return;
+	hcd_device_continue(device, HCD_EVENT_ENDPOINT, (hcd_reg1)endpoint);
+}
+
+static void
+uhci_setup_device(void *private_data, hcd_reg1 endpoint, hcd_reg1 address,
+	hcd_datatog *tx_toggle, hcd_datatog *rx_toggle)
+{
+	struct uhci_controller *controller = private_data;
+
+	(void)endpoint;
+	controller->active_device = controller->driver.active_device;
+	controller->active_address = address;
+	/*
+	 * The core hands over the per-endpoint toggles for non-control transfers
+	 * and passes NULL for control transfers, whose data stage starts on DATA1.
+	 */
+	controller->tx_toggle = tx_toggle;
+	controller->rx_toggle = rx_toggle;
+}
+
+static int
+uhci_reset_device(void *private_data, hcd_speed *speed)
+{
+	struct uhci_controller *controller = private_data;
+	unsigned int port;
+	uint16_t status;
+
+	controller->active_device = controller->driver.active_device;
+	for (port = 1; port <= UHCI_ROOT_PORTS; port++) {
+		status = uhci_inw(UHCI_PORTSC(port));
+		if ((status & UHCI_PORT_CCS) == 0)
+			continue;
+		uhci_outw(UHCI_PORTSC(port), status | UHCI_PORT_PR);
+		ddekit_thread_msleep(UHCI_PORT_RESET_MS);
+		uhci_outw(UHCI_PORTSC(port), status & ~UHCI_PORT_PR);
+		ddekit_thread_msleep(10);
+		status = uhci_inw(UHCI_PORTSC(port));
+		*speed = (status & UHCI_PORT_LS) ?
+			HCD_SPEED_LOW : HCD_SPEED_FULL;
+		uhci_trace_value("UHCI: root port status after reset", status);
+		if (status & UHCI_PORT_CSC)
+			uhci_outw(UHCI_PORTSC(port), UHCI_PORT_CSC);
+		return EXIT_SUCCESS;
+	}
+	usbd_trace("UHCI: reset_device without a connected root port");
+	return EXIT_FAILURE;
+}
+
+static void
+uhci_setup_stage(void *private_data, hcd_ctrlrequest *setup)
+{
+	struct uhci_controller *controller = private_data;
+	hcd_device_state *device = controller->active_device;
+	uint8_t *setup_bytes = controller->data;
+	int status;
+
+	if (device == NULL)
+		device = controller->driver.active_device;
+	/* The data stage that may follow is driven one packet at a time. */
+	controller->control_wlength = setup->wLength;
+	controller->control_received = 0;
+	controller->control_toggle = 1;		/* data stage starts on DATA1 */
+	controller->last_actual = 0;
+	controller->last_status = EXIT_FAILURE;
+	if (device == NULL) {
+		uhci_signal_endpoint(controller, 0);
+		return;
+	}
+	setup_bytes[0] = setup->bRequestType;
+	setup_bytes[1] = setup->bRequest;
+	setup_bytes[2] = (uint8_t)(setup->wValue & 0xff);
+	setup_bytes[3] = (uint8_t)((setup->wValue >> 8) & 0xff);
+	setup_bytes[4] = (uint8_t)(setup->wIndex & 0xff);
+	setup_bytes[5] = (uint8_t)((setup->wIndex >> 8) & 0xff);
+	setup_bytes[6] = (uint8_t)(setup->wLength & 0xff);
+	setup_bytes[7] = (uint8_t)((setup->wLength >> 8) & 0xff);
+	status = uhci_token_transfer(controller, UHCI_PID_SETUP, 0, 0, 0, 8,
+		device->speed == HCD_SPEED_LOW);
+	controller->last_status = status;
+	controller->last_actual = 0;
+	uhci_trace_value("UHCI: setup request", setup->bRequest);
+	uhci_signal_endpoint(controller, 0);
+}

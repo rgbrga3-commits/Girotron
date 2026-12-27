@@ -1,0 +1,28 @@
+diff --git a/minix/fs/mfs/read.c b/minix/fs/mfs/read.c
+--- a/minix/fs/mfs/read.c
++++ b/minix/fs/mfs/read.c
+@@ -3,6 +3,8 @@
+ #include <stddef.h>
+ #include <string.h>
+ #include <stdlib.h>
++#include <fcntl.h>
++#include <unistd.h>
+ #include <minix/com.h>
+ #include <minix/u64.h>
+ #include "buf.h"
+@@ -317,6 +319,13 @@ rw_chunk(rip, position, off, chunk, left, rw_flag, gid,
+ 	if (block_spec && r != OK)
+ 		printf("MFS: block special safecopy failed (rw=%d, error=%d)\n",
+ 			rw_flag, r);
++	if (block_spec && r != OK) {
++		static const char message[] =
++			"MFS: serial block safecopy trace\n";
++		int fd = open("/dev/tty00", O_WRONLY);
++		if (fd >= 0) {
++			(void) write(fd, message, sizeof(message) - 1);
++			close(fd);
++		}
++	}
+   
+   n = (off + chunk == block_size ? FULL_DATA_BLOCK : PARTIAL_DATA_BLOCK);
+   put_block(bp, n);

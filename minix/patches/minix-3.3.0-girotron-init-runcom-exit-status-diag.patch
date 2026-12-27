@@ -1,0 +1,18 @@
+diff --git a/sbin/init/init.c b/sbin/init/init.c
+--- a/sbin/init/init.c
++++ b/sbin/init/init.c
+@@ -1004,2 +1004,12 @@ runetcrc(int trychroot)
+ 	if (!WIFEXITED(status)) {
++		char status_message[96];
++		if (WIFSIGNALED(status)) {
++			(void)snprintf(status_message, sizeof(status_message),
++			    "init: /etc/rc signal=%d wait=0x%x\n",
++			    WTERMSIG(status), (unsigned int)status);
++		} else {
++			(void)snprintf(status_message, sizeof(status_message),
++			    "init: /etc/rc wait=0x%x\n", (unsigned int)status);
++		}
++		boot_debug(status_message);
+ 		boot_debug("init: /etc/rc terminated abnormally\n");
+ 		warning("`%s' on `%s' terminated abnormally, going to "
+ 		    "single user mode", INIT_BSHELL, _PATH_RUNCOM);

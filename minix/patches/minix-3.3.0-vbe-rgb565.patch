@@ -1,0 +1,82 @@
+diff --git a/minix/drivers/video/fb/arch/i386/fb_arch.c b/minix/drivers/video/fb/arch/i386/fb_arch.c
+--- a/minix/drivers/video/fb/arch/i386/fb_arch.c
++++ b/minix/drivers/video/fb/arch/i386/fb_arch.c
+@@ -36,15 +36,26 @@ framebuffer_info_valid(const struct minix_framebuffer_info *info)
+ 	if (info->mfi_magic != MINIX_FRAMEBUFFER_INFO_MAGIC ||
+ 	    info->mfi_version != MINIX_FRAMEBUFFER_INFO_VERSION ||
+ 	    info->mfi_size != sizeof(*info) ||
+ 	    info->mfi_physaddr == 0 || info->mfi_physaddr > 0xffffffffULL ||
+ 	    info->mfi_width == 0 || info->mfi_width > 8192 ||
+-	    info->mfi_height == 0 || info->mfi_height > 8192 ||
+-	    info->mfi_depth != 32 ||
+-	    info->mfi_rnum != 8 || info->mfi_gnum != 8 ||
+-	    info->mfi_bnum != 8 || info->mfi_rpos != 16 ||
+-	    info->mfi_gpos != 8 || info->mfi_bpos != 0)
++	    info->mfi_height == 0 || info->mfi_height > 8192)
+ 		return 0;
++
++	if (info->mfi_depth == 32) {
++		if (info->mfi_rnum != 8 || info->mfi_gnum != 8 ||
++		    info->mfi_bnum != 8 || info->mfi_rpos != 16 ||
++		    info->mfi_gpos != 8 || info->mfi_bpos != 0)
++			return 0;
++	} else if (info->mfi_depth == 16) {
++		if (info->mfi_rnum != 5 || info->mfi_gnum != 6 ||
++		    info->mfi_bnum != 5 || info->mfi_rpos != 11 ||
++		    info->mfi_gpos != 5 || info->mfi_bpos != 0)
++			return 0;
++	} else {
++		return 0;
++	}
+ 
+-	if (info->mfi_stride < (uint64_t)info->mfi_width * 4 ||
++	if (info->mfi_stride < (uint64_t)info->mfi_width *
++	    (info->mfi_depth / 8) ||
+ 	    info->mfi_stride > 1024 * 1024)
+ 		return 0;
+diff --git a/minix/drivers/video/fb/fb.c b/minix/drivers/video/fb/fb.c
+--- a/minix/drivers/video/fb/fb.c
++++ b/minix/drivers/video/fb/fb.c
+@@ -380,7 +380,8 @@ paint_centered(int minor, char *data, int width, int height)
+ 	arch_get_device(minor, &dev);
+ 	if ((r = arch_get_fixscreeninfo(minor, &fbfs)) != OK ||
+-	    fbvs.bits_per_pixel != 32 || fbvs.yres == 0 ||
+-	    fbfs.line_length < fbvs.xres * 4 ||
++	    (fbvs.bits_per_pixel != 16 && fbvs.bits_per_pixel != 32) ||
++	    fbvs.yres == 0 ||
++	    fbfs.line_length < fbvs.xres * (fbvs.bits_per_pixel / 8) ||
+ 	    fbfs.line_length > dev.dv_size / fbvs.yres) {
+ 		printf("fb: unsupported framebuffer layout for boot logo\n");
+ 		return;
+@@ -402,16 +403,21 @@ paint_centered(int minor, char *data, int width, int height)
+ 		GET_PIXEL(data, pixel);
+ 
+-		((unsigned char *)((u32_t) dev.dv_base + i))[0] = pixel[2];
+-		((unsigned char *)((u32_t) dev.dv_base + i))[1] = pixel[1];
+-                ((unsigned char *)((u32_t) dev.dv_base + i))[2] = pixel[0];
+-		((unsigned char *)((u32_t) dev.dv_base + i))[3] = 0;
++		if (bytespp == 2) {
++			u16_t color = ((pixel[0] >> 3) << 11) |
++			    ((pixel[1] >> 2) << 5) | (pixel[2] >> 3);
++			((u16_t *)((u32_t) dev.dv_base + i))[0] = color;
++		} else {
++			((unsigned char *)((u32_t) dev.dv_base + i))[0] = pixel[2];
++			((unsigned char *)((u32_t) dev.dv_base + i))[1] = pixel[1];
++	                ((unsigned char *)((u32_t) dev.dv_base + i))[2] = pixel[0];
++			((unsigned char *)((u32_t) dev.dv_base + i))[3] = 0;
++		}
+ 
+ 		x_painted++;/* Keep tab of how many row pixels we've painted */
+ 		if (x_painted == width) {
+ 			/* We've reached the end of the row, carriage return
+ 			 * and go to next line.
+ 			 */
+ 			x_painted = 0;
+ 			rows++;
+ 			i = (min_y + rows) * fbfs.line_length + min_x * bytespp;
+ 		} else {
+-			i += 4;
++			i += bytespp;
+ 		}
+ 	}
+ }

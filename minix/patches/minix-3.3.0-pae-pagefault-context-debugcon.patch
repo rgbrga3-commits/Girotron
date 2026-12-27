@@ -1,0 +1,58 @@
+diff --git a/minix/kernel/arch/i386/exception.c b/minix/kernel/arch/i386/exception.c
+--- a/minix/kernel/arch/i386/exception.c
++++ b/minix/kernel/arch/i386/exception.c
+@@ -47,3 +47,41 @@
+ static void proc_stacktrace_execute(struct proc *whichproc, reg_t v_bp, reg_t pc);
+ 
++static void
++pae_pfctx_debugcon_puts(const char *text)
++{
++	while (*text != '\0')
++		outb(0xe9, *text++);
++}
++
++static void
++pae_pfctx_debugcon_hex(reg_t value)
++{
++	static const char digits[] = "0123456789abcdef";
++	int shift;
++
++	for (shift = 28; shift >= 0; shift -= 4)
++		outb(0xe9, digits[(value >> shift) & 0x0f]);
++}
++
++static void
++pae_pfctx_debugcon(struct proc *pr, struct exception_frame *frame,
++	reg_t cr2)
++{
++	pae_pfctx_debugcon_puts("PAE PFCTX: process=");
++	pae_pfctx_debugcon_puts(pr->p_name);
++	pae_pfctx_debugcon_puts(" endpoint=0x");
++	pae_pfctx_debugcon_hex((reg_t)pr->p_endpoint);
++	pae_pfctx_debugcon_puts(" cr2=0x");
++	pae_pfctx_debugcon_hex(cr2);
++	pae_pfctx_debugcon_puts(" err=0x");
++	pae_pfctx_debugcon_hex(frame->errcode);
++	pae_pfctx_debugcon_puts(" pc=0x");
++	pae_pfctx_debugcon_hex(pr->p_reg.pc);
++	pae_pfctx_debugcon_puts(" eip=0x");
++	pae_pfctx_debugcon_hex(frame->eip);
++	pae_pfctx_debugcon_puts(" sp=0x");
++	pae_pfctx_debugcon_hex(pr->p_reg.sp);
++	outb(0xe9, '\n');
++}
++
+ static void pagefault( struct proc *pr,
+@@ -115,10 +153,4 @@
+ 	/* Don't schedule this process until pagefault is handled. */
+-	if (pagefaultcr2 >= 0xfffff000UL) {
+-		printf("PAE PFCTX: process=%s/%d cr2=0x%08lx err=0x%08lx "
+-		    "pc=0x%08lx eip=0x%08lx sp=0x%08lx\n",
+-		    pr->p_name, pr->p_endpoint, (unsigned long)pagefaultcr2,
+-		    (unsigned long)frame->errcode,
+-		    (unsigned long)pr->p_reg.pc, (unsigned long)frame->eip,
+-		    (unsigned long)pr->p_reg.sp);
+-	}
++	if (pagefaultcr2 >= 0xfffff000UL)
++		pae_pfctx_debugcon(pr, frame, pagefaultcr2);
+ 	RTS_SET(pr, RTS_PAGEFAULT);

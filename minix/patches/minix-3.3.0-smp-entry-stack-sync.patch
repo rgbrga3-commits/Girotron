@@ -1,0 +1,59 @@
+diff --git a/minix/kernel/arch/i386/arch_smp.c b/minix/kernel/arch/i386/arch_smp.c
+--- a/minix/kernel/arch/i386/arch_smp.c
++++ b/minix/kernel/arch/i386/arch_smp.c
+@@ -38,6 +38,7 @@
+ extern struct segdesc_s gdt[GDT_SIZE];
+ extern struct gatedesc_s idt[IDT_SIZE];
+ extern struct tss_s tss[CONFIG_MAX_CPUS];
++extern u32_t k_percpu_stacks[CONFIG_MAX_CPUS];
+ extern int prot_init_done;	/* Indicates they are ready */
+ 
+ static phys_bytes trampoline_base;
+@@ -66,6 +67,23 @@
+ 	return (u32_t) vaddr - (u32_t) &trampoline + trampoline_base;
+ }
+ 
++static void sync_syscall_stacks(void)
++{
++	unsigned cpu;
++
++	for (cpu = 0; cpu < ncpus; cpu++) {
++		if (tss[cpu].sp0 == 0)
++			panic("SMP: missing kernel stack for CPU %u", cpu);
++
++		if (k_percpu_stacks[cpu] != tss[cpu].sp0) {
++			printf("SMP: restoring syscall stack CPU %u: %p -> %p\n",
++			    cpu, (void *)k_percpu_stacks[cpu],
++			    (void *)tss[cpu].sp0);
++			k_percpu_stacks[cpu] = tss[cpu].sp0;
++		}
++	}
++}
++
+ /*
+  * copies the 16-bit AP trampoline code to the first 1M of memory
+  */
+@@ -109,5 +124,6 @@
+ 
+ 	if (ncpus <= 1) {
++		sync_syscall_stacks();
+ 		bsp_finish_booting();
+ 		NOT_REACHABLE;
+ 	}
+@@ -177,5 +194,6 @@
+ 	outb(RTC_IO, 0);
+ 
++	sync_syscall_stacks();
+ 	bsp_finish_booting();
+ 	NOT_REACHABLE;
+ }
+@@ -239,8 +255,9 @@
+ 	get_cpulocal_var(bill_ptr) = get_cpulocal_var_ptr(idle_proc);
+ 
+ 	ap_boot_finished(cpu);
+ 	spinlock_unlock(&boot_lock);
+ 
++	sync_syscall_stacks();
+ 	switch_to_user();
+ 	NOT_REACHABLE;
+ }

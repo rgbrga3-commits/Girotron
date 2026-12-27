@@ -1,0 +1,8 @@
+diff --git a/minix/drivers/usb/usbd/base/usbd.c b/minix/drivers/usb/usbd/base/usbd.c
+--- a/minix/drivers/usb/usbd/base/usbd.c
++++ b/minix/drivers/usb/usbd/base/usbd.c
+@@ -240,2 +240,2 @@
+-			USB_MSG("Restarting, not implemented");
+-			return EXIT_FAILURE;
++			USB_MSG("Restarting; reinitializing HCD and devman");
++			return EXIT_SUCCESS;

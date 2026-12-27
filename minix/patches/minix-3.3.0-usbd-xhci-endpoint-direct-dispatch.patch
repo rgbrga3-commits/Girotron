@@ -1,0 +1,10 @@
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -755,7 +755,7 @@ xhci_signal_endpoint(struct xhci_controller *controller,
+ 	usbd_trace("xHCI: signaling endpoint");
+ 	if (controller->active_device != NULL) {
+-		hcd_handle_event(controller->active_device, HCD_EVENT_ENDPOINT,
++		hcd_device_continue(controller->active_device, HCD_EVENT_ENDPOINT,
+ 			(hcd_reg1)endpoint);
+ 		usbd_trace("xHCI: endpoint event dispatched");

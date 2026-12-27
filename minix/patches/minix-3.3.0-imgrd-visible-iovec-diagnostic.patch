@@ -1,0 +1,82 @@
+diff --git a/minix/lib/libblockdriver/Makefile b/minix/lib/libblockdriver/Makefile
+--- a/minix/lib/libblockdriver/Makefile
++++ b/minix/lib/libblockdriver/Makefile
+@@ -5,6 +5,10 @@ CPPFLAGS+= -D_MINIX_SYSTEM
+ 
+ # Makefile for libblockdriver
+ .include <bsd.own.mk>
++.if defined(GIROTRON_IMGRD_DIAGNOSTICS)
++CPPFLAGS.driver.c+= -DGIROTRON_IMGRD_DIAGNOSTICS
++.endif
+ 
+ LIB=	blockdriver
+ 
+diff --git a/minix/lib/libblockdriver/driver.c b/minix/lib/libblockdriver/driver.c
+--- a/minix/lib/libblockdriver/driver.c
++++ b/minix/lib/libblockdriver/driver.c
+@@ -222,6 +222,11 @@ static int do_vrdwt(struct blockdriver *bdp, message *mp, thread_id_t id)
+ {
+ /* Carry out an device read or write to/from a vector of buffers. */
+   iovec_t iovec[NR_IOREQS];
++#ifdef GIROTRON_IMGRD_DIAGNOSTICS
++  static unsigned int imgrd_diagnostic_requests;
++  int imgrd_diagnostic_request;
++  unsigned int imgrd_diagnostic_sequence;
++#endif
+   unsigned int nr_req;
+   u64_t position;
+   int i, do_write;
+@@ -232,6 +237,19 @@ static int do_vrdwt(struct blockdriver *bdp, message *mp, thread_id_t id)
+   /* Copy the vector from the caller to kernel space. */
+   nr_req = mp->m_lbdev_lblockdriver_msg.count;	/* Length of I/O vector */
+   if (nr_req > NR_IOREQS) nr_req = NR_IOREQS;
++#ifdef GIROTRON_IMGRD_DIAGNOSTICS
++  imgrd_diagnostic_request =
++	mp->m_lbdev_lblockdriver_msg.minor == 6 &&
++	(mp->m_type == BDEV_GATHER || mp->m_type == BDEV_SCATTER);
++  imgrd_diagnostic_sequence = imgrd_diagnostic_requests;
++  if (imgrd_diagnostic_request && imgrd_diagnostic_requests < 32) {
++	printf("GIROTRON_IMGRD: request=%u op=%s minor=%d count=%d "
++		"capped=%u endpoint=%d\n", imgrd_diagnostic_requests,
++		mp->m_type == BDEV_GATHER ? "GATHER" : "SCATTER",
++		(int) mp->m_lbdev_lblockdriver_msg.minor,
++		mp->m_lbdev_lblockdriver_msg.count, nr_req, mp->m_source);
++	imgrd_diagnostic_requests++;
++  }
++#endif
+ 
+   if (OK != sys_safecopyfrom(mp->m_source, (vir_bytes) mp->m_lbdev_lblockdriver_msg.grant,
+ 		0, (vir_bytes) iovec, nr_req * sizeof(iovec[0]))) {
+ 	printf("blockdriver: bad I/O vector by: %d\n", mp->m_source);
++#ifdef GIROTRON_IMGRD_DIAGNOSTICS
++	if (imgrd_diagnostic_request)
++		printf("GIROTRON_IMGRD: vector safecopy failed; returning EINVAL\n");
++#endif
+ 		return EINVAL;
+   }
+ 
+@@ -242,4 +261,10 @@ static int do_vrdwt(struct blockdriver *bdp, message *mp, thread_id_t id)
+   for (i = size = 0; i < nr_req; i++) {
+-	if ((ssize_t) (size + iovec[i].iov_size) < size) return EINVAL;
++	if ((ssize_t) (size + iovec[i].iov_size) < size) {
++#ifdef GIROTRON_IMGRD_DIAGNOSTICS
++		if (imgrd_diagnostic_request)
++			printf("GIROTRON_IMGRD: vector size overflow; returning EINVAL\n");
++#endif
++		return EINVAL;
++	}
+ 	size += iovec[i].iov_size;
+@@ -263,6 +289,13 @@ static int do_vrdwt(struct blockdriver *bdp, message *mp, thread_id_t id)
+   r = (*bdp->bdr_transfer)(mp->m_lbdev_lblockdriver_msg.minor, do_write, position, mp->m_source,
+ 	iovec, nr_req, mp->m_lbdev_lblockdriver_msg.flags);
+ 
++#ifdef GIROTRON_IMGRD_DIAGNOSTICS
++  if (imgrd_diagnostic_request && imgrd_diagnostic_sequence < 32)
++	printf("GIROTRON_IMGRD: request=%u transferred=%ld bytes=%ld "
++		"result=%ld\n", imgrd_diagnostic_sequence, (long) size,
++		(long) size, (long) r);
++#endif
++
+   /* Return the number of bytes transferred or an error code. */
+   return r;
+ }

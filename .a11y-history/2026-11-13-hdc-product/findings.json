@@ -1,0 +1,37 @@
+{
+  "skill": "desktop-a11y-specialist",
+  "scope": [
+    "C:\\Users\\Windows\\Downloads\\projetos\\girotron-minix\\minix\\commands\\girotron\\girotron_desktop.c",
+    "C:\\Users\\Windows\\Downloads\\projetos\\girotron-minix\\minix\\commands\\girotron\\girotron_desktop.h"
+  ],
+  "findings": [
+    {
+      "rule": "DESKTOP-KEYBOARD-001",
+      "wcag": "2.1.1 A",
+      "severity": "serious",
+      "location": "girotron_desktop.c:546-580, 865-881, 916-940",
+      "summary": "The memory and disk workflows cannot be opened from the desktop using only the keyboard.",
+      "fix": "Add keyboard navigation and activation for the dock, with a visible focus indicator, so users can open the Memory and Persistencia HDC windows without a mouse.",
+      "evidence": "Dock apps open only in handle_click; handle_key ignores input when there is no active window, and the startup window is APP_HOME."
+    },
+    {
+      "rule": "DESKTOP-AT-001",
+      "wcag": "4.1.2 A",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "girotron_desktop.c:165-202, 347-370, 437-454",
+      "summary": "The custom-drawn memory and disk controls expose no accessible names, roles, values, or states to assistive technology.",
+      "fix": "Expose the input, actions, selected memory mode, disk status, and confirmation through a supported accessibility interface or a synchronized semantic interface.",
+      "evidence": "Controls and labels are painted as pixels with draw_text/draw_button; click handling uses coordinate ranges, and the scoped header exposes only girotron_desktop()."
+    },
+    {
+      "rule": "DESKTOP-STATE-001",
+      "wcag": "1.4.1 A",
+      "severity": "moderate",
+      "location": "girotron_desktop.c:356-370, 959-967",
+      "summary": "After a memory action, the result replaces the text explaining the current mode, leaving mode selection indicated only by button color.",
+      "fix": "Keep a textual BUSCAR/APRENDER mode indicator visible alongside results, and identify which mode produced each result.",
+      "evidence": "draw_memory displays mode instructions only when result is empty; Tab changes memory_learn_mode without clearing the prior result."
+    }
+  ]
+}

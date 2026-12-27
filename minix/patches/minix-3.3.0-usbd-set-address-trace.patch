@@ -1,0 +1,31 @@
+diff --git a/minix/drivers/usb/usbd/hcd/hcd.c b/minix/drivers/usb/usbd/hcd/hcd.c
+--- a/minix/drivers/usb/usbd/hcd/hcd.c
++++ b/minix/drivers/usb/usbd/hcd/hcd.c
+@@ -661,7 +661,9 @@ hcd_set_address(hcd_device_state * this_device)
+ 	/* Put it to be scheduled and wait for control to get back */
+ 	hcd_schedule_internal_urb(&urb);
+ 	hcd_device_wait(this_device, HCD_EVENT_URB, HCD_UNUSED_VAL);
++	usbd_trace("HCD: SET_ADDRESS URB event received");
+ 	hcd_handle_urb(this_device);
++	usbd_trace("HCD: SET_ADDRESS URB handled");
+ 
+ 	/* Check if URB submission completed successfully */
+ 	if (urb.inout_status) {
+diff --git a/minix/drivers/usb/usbd/hcd/xhci/xhci.c b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+--- a/minix/drivers/usb/usbd/hcd/xhci/xhci.c
++++ b/minix/drivers/usb/usbd/hcd/xhci/xhci.c
+@@ -752,9 +752,13 @@ xhci_signal_endpoint(struct xhci_controller *controller,
+ static void
+ xhci_signal_endpoint(struct xhci_controller *controller,
+ 	unsigned int endpoint)
+ {
+-	if (controller->active_device != NULL)
++	usbd_trace("xHCI: signaling endpoint");
++	if (controller->active_device != NULL) {
+ 		hcd_handle_event(controller->active_device, HCD_EVENT_ENDPOINT,
+ 			(hcd_reg1)endpoint);
++		usbd_trace("xHCI: endpoint event dispatched");
++	} else {
++		usbd_trace("xHCI: no active device for endpoint signal");
++	}
+ }

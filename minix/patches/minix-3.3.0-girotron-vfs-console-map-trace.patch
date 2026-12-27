@@ -1,0 +1,14 @@
+diff --git a/minix/servers/vfs/open.c b/minix/servers/vfs/open.c
+--- a/minix/servers/vfs/open.c
++++ b/minix/servers/vfs/open.c
+@@ -172,6 +172,10 @@
+ 		   case S_IFCHR:
+ 			/* Invoke the driver for special processing. */
+ 			dev = vp->v_sdev;
++			if (strcmp(path, "/dev/console") == 0)
++				printf("GIROTRON: VFS console map endpoint=%d major=%d minor=%d driver=%d\n",
++				    fp->fp_endpoint, major(dev), minor(dev),
++				    dmap[major(dev)].dmap_driver);
+ 			/* TTY needs to know about the O_NOCTTY flag. */
+ 			r = cdev_open(dev, bits | (oflags & O_NOCTTY));
+ 			vp = filp->filp_vno;	/* Might be updated by

@@ -1,0 +1,99 @@
+
+/*
+ * Os registos que a sonda copia, pela ordem de importancia para o diagnostico
+ * do arranque. `max_bytes` e' o tecto de cada um (copia-se o FIM: num registo
+ * de arranque e' a ultima linha que diz onde ficou) e o tecto global
+ * (sonda_room) manda em ultimo lugar.
+ */
+typedef struct {
+    const char *note;
+    const char *path;
+    int max_bytes;
+} sonda_log_t;
+
+static const sonda_log_t sonda_logs[] = {
+    { "REGISTO DE ARRANQUE (girotron-boot.log)",
+      "/var/run/girotron-boot.log", 8192 },
+    { "GERENCIADOR DE STATUS (girotron-status.log)",
+      "/var/run/girotron-status.log", 6144 },
+    { "GERENCIADOR DE STATUS, leitura anterior (girotron-status.log.1)",
+      "/var/run/girotron-status.log.1", 4096 },
+    { "CONTROLADORES USB / USBD (girotron-hdc.log)",
+      "/var/run/girotron-hdc.log", 6144 },
+    { "ERROS DO RC (girotron-rc-errors.log)",
+      "/var/run/girotron-rc-errors.log", 3072 },
+    { "SERVIDOR PCI (girotron-pci-init.log)",
+      "/var/run/girotron-pci-init.log", 2048 },
+    { "DEVMAND / USB (devmand-debug.log)",
+      "/var/run/devmand-debug.log", 3072 },
+    { "ENTRADA USB HID (girotron-usb-hid.log)",
+      "/var/run/girotron-usb-hid.log", 2048 },
+    { "REDE (girotron-net.log)", "/var/run/girotron-net.log", 1536 },
+    { "ENTRADA (girotron-input.log)", "/var/run/girotron-input.log", 1536 },
+    { "DESKTOP (girotron-desktop.log)", "/var/run/girotron-desktop.log", 1536 },
+    { "ARRANQUE GRAFICO (girotron-vga-ui.log)",
+      "/var/run/girotron-vga-ui.log", 1024 },
+    { "VERIFICACAO FAT (girotron-fat-verify.log)",
+      "/var/run/girotron-fat-verify.log", 1024 },
+    { "URB STATS DO USBD (girotron-urbstats)",
+      "/var/run/girotron-urbstats", 256 },
+    { "SONDA DO TERMINAL (girotron-bootlog-probe.log)",
+      "/var/run/girotron-bootlog-probe.log", 768 },
+    { "ESCRITA NO TERMINAL (girotron-bootlog-write.log)",
+      "/var/run/girotron-bootlog-write.log", 768 },
+    { "IA - ARRANQUE (girotron-ai-kernel-test.log)",
+      "/var/run/girotron-ai-kernel-test.log", 768 },
+    { "IA - SERVICO (girotron-ai-kernel-test-service.log)",
+      "/var/run/girotron-ai-kernel-test-service.log", 768 },
+    { "IA - AUTOTESTE (girotron-ai-selftest.log)",
+      "/var/run/girotron-ai-selftest.log", 768 },
+    { "AVX (girotron-avx-test.log)", "/var/run/girotron-avx-test.log", 768 },
+    { "ESCRITA USB (girotron-usb-write-error.log)",
+      "/var/run/girotron-usb-write-error.log", 768 },
+    { NULL, NULL, 0 }
+};
+
+static void sonda_report_header(FILE *report, time_t now)
+{
+    const char *stamp = now != (time_t)-1 ? ctime(&now) : NULL;
+
+    sonda_line(report, "SONDA GIROTRON  %s",
+        stamp != NULL ? stamp : "(hora indisponivel)\n");
+    sonda_line(report, "== leitura dos registos de /var/run (so' leitura) ==\n");
+    sonda_line(report, "  a sonda nao abre dispositivos, nao lanca processos, nao espera\n");
+    sonda_line(report, "  nada e nao altera o sistema: copia os registos que o arranque, os\n");
+    sonda_line(report, "  servicos e o Gerenciador de Status ja' gravaram em /var/run (RAM).\n");
+    sonda_line(report, "  relatorio completo em " CONSOLE_CLIPBOARD_PATH "\n");
+    sonda_line(report, "  o F11 no Eolita escreve-o em " SONDA_CLIPBOARD_NAME "\n");
+    sonda_line(report, "  barra de estado : %s\n", product_status);
+}
+
+/* Estado de cada servico: o .status, a traducao e a idade. */
+static void sonda_statuses_dump(FILE *report)
+{
+    size_t i;
+
+    sonda_line(report, "\n== ESTADOS DOS SERVICOS (.status em /var/run) ==\n");
+    for (i = 0; i < sizeof(sonda_statuses) / sizeof(sonda_statuses[0]); i++) {
+        const sonda_status_t *item = &sonda_statuses[i];
+        const char *name = item->path + 9;   /* depois de "/var/run/" */
+        struct stat info;
+        char raw[128];
+        char compact[64];
+        char age[32];
+
+        if (stat(item->path, &info) != 0) {
+            sonda_line(report, "  %-9s ausente     %s\n", item->name, name);
+            continue;
+        }
+        sonda_age(info.st_mtime, age, sizeof(age));
+        sonda_read_small(item->path, raw, sizeof(raw));
+        compact_service_status(raw, compact, sizeof(compact));
+        if (raw[0] != '\0' && strcmp(raw, compact) != 0)
+            sonda_line(report, "  %-9s %-11s %-28s %-7s [%s]\n", item->name,
+                compact, name, age, raw);
+        else
+            sonda_line(report, "  %-9s %-11s %-28s %s\n", item->name, compact,
+                name, age);
+    }
+}

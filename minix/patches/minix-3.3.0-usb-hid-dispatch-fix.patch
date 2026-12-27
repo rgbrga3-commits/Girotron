@@ -1,0 +1,34 @@
+diff --git a/minix/commands/devmand/devmand.cfg b/minix/commands/devmand/devmand.cfg
+--- a/minix/commands/devmand/devmand.cfg
++++ b/minix/commands/devmand/devmand.cfg
+@@ -34,12 +34,1 @@
+ }
+-
+-usb_driver usb_hid
+-{
+-	binary = /usr/sbin/usb_hid;
+-	id {
+-		bInterfaceClass = 0x3;
+-	}
+-	upscript = /etc/devmand/scripts/singlechar;
+-	downscript = /etc/devmand/scripts/singlechar;
+-	devprefix = usb_keyboard;
+-}
+diff --git a/minix/lib/libddekit/src/usb_server.c b/minix/lib/libddekit/src/usb_server.c
+--- a/minix/lib/libddekit/src/usb_server.c
++++ b/minix/lib/libddekit/src/usb_server.c
+@@ -206,7 +206,8 @@ static struct ddekit_usb_urb * find_pending_urb(struct minix_usb_driver *drv,
+ 	int i;
+ 
+ 	for (i = 0; i < MAX_URBS; i++) {
+-		if (((struct my_context*)drv->urbs[i]->priv)->urb_id == urb_id) {
++		if (drv->urbs[i] != NULL &&
++		    ((struct my_context*)drv->urbs[i]->priv)->urb_id == urb_id) {
+ 				return drv->urbs[i];
+ 		}
+ 	}
+@@ -382,3 +382,3 @@
+ 		/* check if urb is valid */
+-		if (mx_urb->dev_id >= MAX_DEVS && mx_urb->dev_id < 0) {
++		if (mx_urb->dev_id >= MAX_DEVS || mx_urb->dev_id < 0) {
+ 			DEBUG_MSG("Bogus device ID.");

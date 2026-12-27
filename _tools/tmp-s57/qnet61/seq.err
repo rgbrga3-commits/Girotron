@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\tmp-s57\seq.py", line 62, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\tmp-s57\seq.py", line 54, in main
+    cmd("screendump " + alvo, 0.4)
+  File "C:\Users\Windows\Downloads\projetos\girotron-minix\_tools\tmp-s57\seq.py", line 41, in cmd
+    s.recv(65536)
+ConnectionResetError: [WinError 10054] Foi forçado o cancelamento de uma conexão existente pelo host remoto

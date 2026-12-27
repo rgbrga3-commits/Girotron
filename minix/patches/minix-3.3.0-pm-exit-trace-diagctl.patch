@@ -1,0 +1,73 @@
+--- a/minix/servers/pm/forkexit.c
++++ b/minix/servers/pm/forkexit.c
+@@ -39,0 +40,22 @@
++
++static void pm_exit_trace(const char *stage, endpoint_t endpoint,
++    int with_status, int status)
++{
++  char line[128];
++  int length, r;
++
++  if (with_status)
++    length = snprintf(line, sizeof(line),
++        "PM_EXIT_TRACE %s endpoint=%d status=%d\n",
++        stage, endpoint, status);
++  else
++    length = snprintf(line, sizeof(line),
++        "PM_EXIT_TRACE %s endpoint=%d\n", stage, endpoint);
++
++  if (length <= 0 || (size_t)length >= sizeof(line))
++    panic("PM_EXIT_TRACE: invalid message length: %d", length);
++  r = sys_diagctl(DIAGCTL_CODE_DIAG, line, length);
++  if (r != OK)
++    printf("PM_EXIT_TRACE sys_diagctl failed: %d\n", r);
++}
++
+@@ -244,1 +266,1 @@
+-      printf("PM_EXIT_TRACE do_exit endpoint=%d\n", mp->mp_endpoint);
++      pm_exit_trace("do_exit", mp->mp_endpoint, FALSE, 0);
+@@ -269,1 +291,1 @@
+-  printf("PM_EXIT_TRACE exit_proc begin endpoint=%d\n", rmp->mp_endpoint);
++  pm_exit_trace("exit_proc begin", rmp->mp_endpoint, FALSE, 0);
+@@ -291,1 +313,1 @@
+-  printf("PM_EXIT_TRACE sys_times begin endpoint=%d\n", proc_nr_e);
++  pm_exit_trace("sys_times begin", proc_nr_e, FALSE, 0);
+@@ -294,1 +316,1 @@
+-  printf("PM_EXIT_TRACE sys_times done endpoint=%d\n", proc_nr_e);
++  pm_exit_trace("sys_times done", proc_nr_e, FALSE, 0);
+@@ -311,1 +333,1 @@
+-	printf("PM_EXIT_TRACE sys_stop begin endpoint=%d\n", proc_nr_e);
++	pm_exit_trace("sys_stop begin", proc_nr_e, FALSE, 0);
+@@ -315,1 +337,1 @@
+-	printf("PM_EXIT_TRACE sys_stop done endpoint=%d\n", proc_nr_e);
++	pm_exit_trace("sys_stop done", proc_nr_e, FALSE, 0);
+@@ -318,1 +340,1 @@
+-  printf("PM_EXIT_TRACE vm_willexit begin endpoint=%d\n", proc_nr_e);
++  pm_exit_trace("vm_willexit begin", proc_nr_e, FALSE, 0);
+@@ -322,1 +344,1 @@
+-  printf("PM_EXIT_TRACE vm_willexit done endpoint=%d\n", proc_nr_e);
++  pm_exit_trace("vm_willexit done", proc_nr_e, FALSE, 0);
+@@ -345,1 +367,1 @@
+-  printf("PM_EXIT_TRACE tell_vfs begin endpoint=%d\n", proc_nr_e);
++  pm_exit_trace("tell_vfs begin", proc_nr_e, FALSE, 0);
+@@ -347,1 +369,1 @@
+-  printf("PM_EXIT_TRACE tell_vfs done endpoint=%d\n", proc_nr_e);
++  pm_exit_trace("tell_vfs done", proc_nr_e, FALSE, 0);
+@@ -415,1 +437,1 @@
+-  printf("PM_EXIT_TRACE exit_restart begin endpoint=%d\n", rmp->mp_endpoint);
++  pm_exit_trace("exit_restart begin", rmp->mp_endpoint, FALSE, 0);
+@@ -434,1 +456,1 @@
+-  printf("PM_EXIT_TRACE sched_stop done endpoint=%d status=%d\n", rmp->mp_endpoint, r);
++  pm_exit_trace("sched_stop done", rmp->mp_endpoint, TRUE, r);
+@@ -442,1 +464,1 @@
+-	printf("PM_EXIT_TRACE sys_clear begin endpoint=%d\n", rmp->mp_endpoint);
++	pm_exit_trace("sys_clear begin", rmp->mp_endpoint, FALSE, 0);
+@@ -445,1 +467,1 @@
+-	printf("PM_EXIT_TRACE sys_clear done endpoint=%d\n", rmp->mp_endpoint);
++	pm_exit_trace("sys_clear done", rmp->mp_endpoint, FALSE, 0);
+@@ -449,1 +471,1 @@
+-  printf("PM_EXIT_TRACE vm_exit begin endpoint=%d\n", rmp->mp_endpoint);
++  pm_exit_trace("vm_exit begin", rmp->mp_endpoint, FALSE, 0);
+@@ -453,1 +475,1 @@
+-  printf("PM_EXIT_TRACE vm_exit done endpoint=%d\n", rmp->mp_endpoint);
++  pm_exit_trace("vm_exit done", rmp->mp_endpoint, FALSE, 0);

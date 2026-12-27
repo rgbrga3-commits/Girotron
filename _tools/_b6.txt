@@ -1,0 +1,40 @@
+69:	"$DESTDIR/usr/bin/devmand" \
+71:	"$DESTDIR/etc/devmand/usb_storage.cfg" \
+72:	"$DESTDIR/etc/devmand/scripts/block"; do
+120:echo "Building devmand with per-device USB matching and nonblocking dispatch"
+122:	cd "$MINIX_SRC/minix/commands/devmand"
+126:if [ ! -s "$DESTDIR/usr/bin/devmand" ]; then
+127:	echo "devmand rebuild did not install its binary" >&2
+207:devmand_pattern = re.compile(
+208:    r'(?m)^([ \t]*)devmand -d /etc/devmand -d /usr/pkg/etc/devmand &$'
+211:def start_devmand(match):
+216:        "        echo \"devmand: mount -a failed before startup\" >&2",
+220:        "            echo \"devmand: unable to mount devman before startup\" >&2",
+238:            "            /usr/bin/devmand --verbose=1 -d /etc/devmand "
+239:            "-d /usr/pkg/etc/devmand >/var/run/devmand-debug.log 2>&1 &",
+241:            "            devmand -d /etc/devmand -d /usr/pkg/etc/devmand &",
+246:            "        echo \"devmand: skipped; USB experimental boot entry not selected\" >&2",
+249:    elif os.environ.get("GIROTRON_DEVMAND_DIAGNOSTICS") == "1":
+253:            "        /usr/bin/devmand --verbose=1 -d /etc/devmand "
+254:            "-d /usr/pkg/etc/devmand >/var/run/devmand-debug.log 2>&1 &",
+256:            "        echo \"devmand: skipped; USB experimental boot entry not selected\" >&2",
+263:            "        devmand -d /etc/devmand -d /usr/pkg/etc/devmand &",
+265:            "        echo \"devmand: skipped; USB experimental boot entry not selected\" >&2",
+270:        "    echo \"devmand: /sys/events unavailable; startup skipped\" >&2",
+275:contents, devmand_count = devmand_pattern.subn(start_devmand, contents)
+276:if devmand_count != 1:
+277:    raise SystemExit("Cannot safely guard devmand startup on /sys/events")
+279:if count == 1 or devmand_count == 1:
+287:if devmand_count == 1:
+288:    print("Staged /etc/rc mounts /sys before starting devmand")
+426:USB_HID_DEVMAND_CONF=$MINIX_SRC/minix/drivers/usb/usb_hid/usb_hid.cfg
+427:if [ ! -s "$USB_HID_DEVMAND_CONF" ]; then
+428:	echo "USB HID devmand configuration is missing: $USB_HID_DEVMAND_CONF" >&2
+431:mkdir -p "$DESTDIR/etc/devmand" "$STAGE/etc/devmand"
+432:cp -- "$USB_HID_DEVMAND_CONF" "$DESTDIR/etc/devmand/usb_hid.cfg"
+433:rm -f -- "$STAGE/etc/devmand/usb_hid.cfg"
+434:cp -- "$USB_HID_DEVMAND_CONF" "$STAGE/etc/devmand/usb_hid.cfg"
+435:chmod 0444 "$DESTDIR/etc/devmand/usb_hid.cfg" \
+436:	"$STAGE/etc/devmand/usb_hid.cfg"
+438:	'./etc/devmand/usb_hid.cfg type=file uid=0 gid=0 mode=0444' \
+441:python3 - "$STAGE/etc/devmand/scripts/block" <<'PY'

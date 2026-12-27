@@ -1,0 +1,32 @@
+diff --git a/minix/drivers/bus/pci/pci.c b/minix/drivers/bus/pci/pci.c
+--- a/minix/drivers/bus/pci/pci.c
++++ b/minix/drivers/bus/pci/pci.c
+@@ -152,12 +152,28 @@
+ static struct machine machine;
+ static endpoint_t acpi_ep;
+ 
++static void pci_init_debugcon_trace(const char *stage, int result)
++{
++	char trace[128];
++	int length, i;
++
++	length = snprintf(trace, sizeof(trace), "PCI_INIT %s=%d\n",
++	    stage, result);
++	if (length < 0)
++		return;
++	if (length >= (int)sizeof(trace))
++		length = (int)sizeof(trace) - 1;
++	for (i = 0; i < length; i++)
++		(void)sys_outb(0xe9, (u32_t)(unsigned char)trace[i]);
++}
++
+ static void pci_init_trace(const char *stage, int result)
+ {
+ 	static int first = 1;
+ 	FILE *fp;
+ 	int write_result;
+ 
++	pci_init_debugcon_trace(stage, result);
+ 	/*
+ 	 * O rc deixa "service callback not reached" no ficheiro para o caso de o
+ 	 * servidor nao chegar a correr. A primeira marca real substitui esse

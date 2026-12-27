@@ -1,0 +1,84 @@
+diff --git a/minix/drivers/usb/usb_storage/usb_storage.c b/minix/drivers/usb/usb_storage/usb_storage.c
+--- a/minix/drivers/usb/usb_storage/usb_storage.c
++++ b/minix/drivers/usb/usb_storage/usb_storage.c
+@@ -1619,18 +1619,24 @@ mass_storage_get_endpoints(urb_ep_config * ep_in, urb_ep_config * ep_out)
+ 	attach_urb_data(&urb, URB_BUF_TYPE_DATA,
+ 			descriptors, sizeof(descriptors));
+ 
+ 	/* Send and wait for response */
+ 	if (blocking_urb_submit(&urb, mass_storage_sem,
+-				URB_SUBMIT_ALLOW_MISMATCH))
++				URB_SUBMIT_ALLOW_MISMATCH)) {
++		MASS_TRACE("configuration descriptor transfer failed");
+ 		return EXIT_FAILURE;
++	}
+ 
+ 	/* Check if buffer was supposed to hold more data */
+ 	if (urb.size < urb.actual_length) {
++		MASS_TRACE("configuration descriptor response exceeds buffer");
+ 		MASS_MSG("Too much descriptor data received");
+ 		return EXIT_FAILURE;
+ 	}
+ 
+-	return mass_storage_parse_descriptors(urb.data, urb.actual_length,
+-						ep_in, ep_out);
++	if (mass_storage_parse_descriptors(urb.data, urb.actual_length,
++						ep_in, ep_out)) {
++		MASS_TRACE("configuration descriptor parsing failed");
++		return EXIT_FAILURE;
++	}
++	MASS_TRACE("configuration descriptor parsing succeeded");
++	return EXIT_SUCCESS;
+ }
+@@ -1652,19 +1658,22 @@ mass_storage_parse_endpoint(usb_descriptor_t * cur_desc,
+ 	/* Only bulk with no other attributes are important */
+ 	if (UE_BULK == ep_desc->bmAttributes) {
++		MASS_TRACE("bulk endpoint descriptor found");
+ 
+ 		/* Check for direction */
+ 		if (UE_DIR_IN == UE_GET_DIR(ep_desc->bEndpointAddress)) {
+ 
+ 			this_ep = ep_in;
+ 			this_ep->direction = DDEKIT_USB_IN;
++			MASS_TRACE("bulk IN endpoint selected");
+ 
+ 		} else {
+ 
+ 			this_ep = ep_out;
+ 			this_ep->direction = DDEKIT_USB_OUT;
++			MASS_TRACE("bulk OUT endpoint selected");
+ 		}
+ 
+ 		/* Check if it was set before */
+ 		if (URB_INVALID_EP != this_ep->ep_num) {
++			MASS_TRACE("duplicate bulk endpoint descriptor");
+ 			MASS_MSG("BULK EP already set");
+ 			return EXIT_FAILURE;
+ 		}
+@@ -1748,13 +1757,16 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 					/* Check if following data is meant
+ 					 * for our interfaces */
+-					if ((1 << ifc_desc->bInterfaceNumber) &
+-					    driver_state.cur_periph->interfaces)
+-						valid_interface = 1;
+-					else
+-						valid_interface = 0;
++					if ((1 << ifc_desc->bInterfaceNumber) &
++					    driver_state.cur_periph->interfaces) {
++						valid_interface = 1;
++						MASS_TRACE("configuration interface selected");
++					} else {
++						valid_interface = 0;
++						MASS_TRACE("configuration interface skipped");
++					}
+ 
+ 					break;
+ 				}
+@@ -1798,6 +1810,7 @@ mass_storage_parse_descriptors(char * desc_buf, unsigned int buf_len,
+ 	if ((URB_INVALID_EP == ep_in->ep_num) ||
+ 		(URB_INVALID_EP == ep_out->ep_num)) {
++		MASS_TRACE("valid bulk endpoints not found");
+ 		MASS_MSG("Valid bulk endpoints not found");
+ 		return EXIT_FAILURE;
+ 	}
+ 

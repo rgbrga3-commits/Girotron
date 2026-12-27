@@ -1,0 +1,30 @@
+diff --git a/minix/lib/libblockdriver/driver.c b/minix/lib/libblockdriver/driver.c
+--- a/minix/lib/libblockdriver/driver.c
++++ b/minix/lib/libblockdriver/driver.c
+@@ -231,11 +231,18 @@ static int do_vrdwt(struct blockdriver *bdp, message *mp, thread_id_t id)
+   if (nr_req > NR_IOREQS) nr_req = NR_IOREQS;
+ 
+-  if (OK != sys_safecopyfrom(mp->m_source, (vir_bytes) mp->m_lbdev_lblockdriver_msg.grant,
+-		0, (vir_bytes) iovec, nr_req * sizeof(iovec[0]))) {
+-	printf("blockdriver: bad I/O vector by: %d\n", mp->m_source);
++  r = sys_safecopyfrom(mp->m_source,
++	(vir_bytes) mp->m_lbdev_lblockdriver_msg.grant, 0,
++	(vir_bytes) iovec, nr_req * sizeof(iovec[0]));
++  if (r != OK) {
++	printf("blockdriver: iovec safecopy failed: error=%d endpoint=%d "
++		"count=%d capped=%u\n", r, mp->m_source,
++		mp->m_lbdev_lblockdriver_msg.count, nr_req);
+ 	return EINVAL;
+   }
+ 
+   /* Check for overflow condition, and update the size for block tracing. */
+   for (i = size = 0; i < nr_req; i++) {
+-	if ((ssize_t) (size + iovec[i].iov_size) < size) return EINVAL;
++	if ((ssize_t) (size + iovec[i].iov_size) < size) {
++		printf("blockdriver: iovec size overflow at %d: total=%ld "
++			"entry=%lu count=%u\n", i, (long) size,
++			(unsigned long) iovec[i].iov_size, nr_req);
++		return EINVAL;
++	}
+ 	size += iovec[i].iov_size;
+   }

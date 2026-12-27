@@ -1,0 +1,28 @@
+--- a/minix/kernel/system/do_ai.c
++++ b/minix/kernel/system/do_ai.c
+@@ -41,6 +41,10 @@
+ 		if (caller != get_cpulocal_var(proc_ptr) ||
+ 		    caller->p_cpu != cpuid)
+ 			return EBUSY;
++		printf("SYS_AI_PIN: endpoint=%d from=%u to=%d cpu=%u\n",
++		    caller->p_endpoint, caller->p_cpu, cpu, cpuid);
+ 		/* AI_PIN_SELF handoff is completed by switch_to_user(). */
+ 		caller->p_cpu = cpu;
++		printf("SYS_AI_PIN: endpoint=%d assigned=%d\n",
++		    caller->p_endpoint, cpu);
+ 		return OK;
+ #else
+--- a/minix/kernel/proc.c
++++ b/minix/kernel/proc.c
+@@ -248,2 +248,4 @@
+ 	if (p->p_endpoint != IDLE && p->p_cpu != cpuid) {
++		printf("SYS_AI_SWITCH: cpu=%u endpoint=%d target=%d flags=%x\n",
++		    cpuid, p->p_endpoint, p->p_cpu, p->p_rts_flags);
+ 		if (proc_is_runnable(p)) {
+--- a/minix/kernel/smp.c
++++ b/minix/kernel/smp.c
+@@ -157,2 +157,4 @@
+ 	curr = get_cpulocal_var(proc_ptr);
++	if (curr->p_endpoint == IDLE)
++		printf("SYS_AI_PIN: idle CPU %u received schedule IPI\n", cpuid);
+ 	if (curr->p_endpoint != IDLE) {

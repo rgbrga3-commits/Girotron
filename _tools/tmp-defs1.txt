@@ -1,0 +1,361 @@
+408:static void shell_commit_line(struct app_window *window);
+409:static void shell_execute_line(struct app_window *window, const char *line);
+410:static int shell_launch_line(struct app_window *window, const char *line);
+411:static void procs_refresh(struct app_window *window);
+412:static void status_refresh(struct app_window *window);
+413:static void status_add_local_lines(struct app_window *window);
+414:static int desktop_reboot(int how);
+415:static int shell_pty_start(struct app_window *window);
+416:static void shell_pty_stop(struct app_window *window);
+417:static void shell_pty_poll(struct app_window *window);
+418:static void shell_pty_write(struct app_window *window, const char *bytes,
+420:static int shell_pty_intercept(struct app_window *window, const char *line);
+586:static void player_key(struct app_window *window,
+589:static const uint8_t font[128][5] = {
+718:static const struct abnt2_composed abnt2_composed[256] = {
+751:static const uint8_t abnt2_marks[][5] = {
+765:static void render_glyph(unsigned char ch, uint8_t out[5])
+794:static uint32_t *pixels;
+795:static uint8_t *framebuffer_output;
+796:static size_t framebuffer_bytes;
+797:static uint32_t screen_width;
+798:static uint32_t screen_height;
+799:static uint32_t stride;
+800:static uint32_t framebuffer_line_length;
+801:static uint32_t framebuffer_bits_per_pixel;
+802:static int framebuffer_fd = -1;
+803:static int keyboard_fd = -1;
+804:static int mouse_fd = -1;
+805:static unsigned long long keyboard_event_count;
+806:static unsigned long long mouse_event_count;
+807:static unsigned long long pckbd_keyboard_event_count;
+808:static unsigned long long usb_hid_keyboard_event_count;
+809:static unsigned long long other_keyboard_event_count;
+810:static unsigned long long pckbd_mouse_event_count;
+811:static unsigned long long usb_hid_mouse_event_count;
+812:static unsigned long long other_mouse_event_count;
+813:static int usb_hid_keyboard_ids[USB_HID_INPUT_ID_CAPACITY];
+814:static int usb_hid_mouse_ids[USB_HID_INPUT_ID_CAPACITY];
+815:static unsigned int usb_hid_keyboard_id_count;
+816:static unsigned int usb_hid_mouse_id_count;
+817:static unsigned int usb_hid_keyboard_report_count;
+818:static unsigned int usb_hid_mouse_report_count;
+819:static off_t usb_hid_log_size = (off_t)-1;
+820:static time_t usb_hid_log_mtime = (time_t)-1;
+821:static int desktop_frames;
+822:static unsigned long desktop_idle_ticks;
+825:static long loop_trace_iter;
+826:static unsigned long desktop_empty_readiness_count;
+827:static time_t input_source_report_last;
+828:static int mouse_open_error;
+829:static int keyboard_open_error;
+830:static time_t input_retry_last;
+831:static struct app_window windows[MAX_WINDOWS];
+832:static int z_order[MAX_WINDOWS];
+833:static int z_count;
+834:static int active_window = -1;
+835:static int dock_focus_index = -1;
+837:static char dock_letters[DOCK_LETTER_MAX];   /* letras presentes, por uso */
+838:static int dock_letter_count;
+839:static int dock_letter_page;                 /* 1a letra visivel na faixa */
+840:static int dock_menu_letter = -1;            /* indice da letra com submenu */
+841:static char dock_menu_symbol;                /* letra com submenu aberto */
+842:static int dock_menu_index;                  /* linha realcada no submenu */
+843:static unsigned int dock_use[APP_KIND_COUNT];/* uso por programa */
+844:static int dock_use_dirty;                   /* ha uso por gravar */
+847:static int dock_usage_loaded;
+849:static int alt_down;
+851:static int ctrl_down;
+854:static int restart_modal_active;
+855:static time_t restart_started_at;   /* time() na abertura; 0 = sem relogio */
+856:static time_t restart_last_shown;
+857:static int restart_focus;   /* 0 = REINICIAR, 1 = APAGAR */
+858:static int restart_failed;  /* 1 = a ultima tentativa de reiniciar falhou */
+862:static int restart_ticks_left;
+863:static int restart_tick_pending;
+864:static int dock_restore_slot = -1;   /* janela minimizada com F5 a restaurar */
+865:static int cursor_x;
+866:static int cursor_y;
+867:static int dragging_window = -1;
+868:static int drag_dx;
+869:static int drag_dy;
+870:static int file_drag_slot = -1;
+871:static int file_drag_x, file_drag_y, file_drag_moved, file_drag_open;
+898:static char desktop_icon_name[DESKTOP_ICON_MAX][EOLITE_NAME_MAX + 1];
+899:static int desktop_icon_is_dir[DESKTOP_ICON_MAX];
+900:static int desktop_icon_count;
+901:static int desktop_window_slot = -1;
+902:static unsigned long desktop_icons_stamp;
+903:static unsigned long screensaver_idle_ticks;
+904:static unsigned int screensaver_phase;
+905:static int screensaver_on;
+906:static void eolite_drop(void);
+911:static unsigned int dock_letter_use(char letter)
+929:static void dock_rebuild_letters(void)
+975:static void dock_usage_load(void)
+1008:static void dock_usage_save(void)
+1031:static void dock_note_use(enum app_kind app)
+1045:static int dock_menu_kind(char letter, int row)
+1074:static int dock_letter_rows(char letter)
+1092:static long restart_seconds_left(void)
+1107:static char product_status[160] =
+1109:static time_t status_last_check;
+1114:static girotron_hdc_status_t storage_detail;
+1115:static int storage_detail_result;
+1116:static int storage_detail_valid;
+1117:static char storage_log[STORAGE_LOG_CAPACITY];
+1118:static char storage_log_next[STORAGE_LOG_CAPACITY];
+1119:static size_t storage_log_length;
+1120:static time_t storage_log_last_check;
+1122:static int open_framebuffer(void);
+1123:static void refresh_storage_detail(void);
+1124:static void hdc_status_token(char *token, size_t capacity);
+1125:static void read_status_component(const char *path, char *value,
+1127:static void draw_storage_diagnostics(struct app_window *window, int top);
+1128:static void draw_usb_disk_presence(int x, int y);
+1129:static void console_reset(int slot);
+1131:static void net_activate(void);
+1133:static void netcfg_modal_open(void);
+1134:static int netcfg_modal_key(const struct input_event *event);
+1135:static void draw_netcfg_modal(void);
+1136:static int refresh_storage_diagnostics(void);
+1137:static void scroll_storage_log(struct app_window *window, int direction);
+1138:static int read_startup_diagnostics(
+1140:static int request_usb_start(void);
+1141:static int dirty = 1;
+1142:static int input_failed;
+1144:static void remember_usb_hid_id(int id, int *ids, unsigned int *count)
+1157:static void refresh_usb_hid_status(void)
+1202:static int input_id_is_usb_hid(unsigned int id, const int *ids,
+1214:static void count_input_source(const struct input_event *event, int mouse)
+1246:static void report_input_sources(void)
+1263:static uint32_t rgb(unsigned int red, unsigned int green, unsigned int blue)
+1268:static void fill_rect(int x, int y, int width, int height, uint32_t color)
+1291:static void fill_rect_blend(int x, int y, int width, int height,
+1334:static unsigned int round_sqrt(unsigned int value)
+1355:static int round_coner_inset(int row, int height, int radius)
+1380:static void fill_round_rect(int x, int y, int width, int height, int radius,
+1406:static void fill_round_rect_blend(int x, int y, int width, int height,
+1431:static void draw_round_outline(int x, int y, int width, int height,
+1464:static void draw_circle(int center_x, int center_y, int radius,
+1483:static const int eternity_petal_dx[8] = { 10, 7, 0, -7, -10, -7, 0, 7 };
+1484:static const int eternity_petal_dy[8] = { 0, 7, 10, 7, 0, -7, -10, -7 };
+1486:static void draw_eternity_icon(int center_x, int center_y, int radius,
+1509:static int eternity_button_box(int *box_x, int *box_y, int *box_size)
+1546:static int text_clip_active;
+1547:static int text_clip_left;
+1548:static int text_clip_top;
+1549:static int text_clip_right;
+1550:static int text_clip_bottom;
+1553:static int text_clip_ok(int x, int y, int scale)
+1569:static const char *text_fit_to_clip(int x, const char *text, int scale,
+1596:static void window_clip_begin(const struct app_window *window)
+1612:static void window_clip_title(const struct app_window *window)
+1623:static void text_clip_end(void)
+1640:static void draw_text_raw(int x, int y, const char *text, uint32_t color,
+1652:static int text_columns(int x, int limit_x, int scale)
+1661:static int text_limit(int limit_x)
+1668:static void text_wrap_begin(text_wrap_t *wrap, const char *text, size_t length,
+1682:static int text_wrap_next(text_wrap_t *wrap, char *out, size_t capacity)
+1734:static int text_paragraph_lines(int x, int limit_x, const char *text, int scale)
+1751:static int draw_text_paragraph(int x, int y, int limit_x, const char *text,
+1771:static int draw_text_paragraph_from(int x, int y, int limit_x, const char *text,
+1794:static void draw_text(int x, int y, const char *text, uint32_t color,
+1857:static eolite_item_t eolite_items[MAX_WINDOWS][EOLITE_MAX_ITEMS];
+1858:static eolite_source_t eolite_sources[EOLITE_SOURCES_MAX];
+1859:static int eolite_source_count;
+1860:static gfat_t eolite_volumes[MAX_WINDOWS];
+1861:static int eolite_volume_open[MAX_WINDOWS];
+1862:static int eolite_volume_fd[MAX_WINDOWS];
+1864:static int eolite_volume_writable_fd[MAX_WINDOWS];
+1876:static int eolite_volume_kind[MAX_WINDOWS];
+1877:static gntfs_t eolite_ntfs_volumes[MAX_WINDOWS];
+1879:static int eolite_ntfs_backend(int slot)
+1893:static int eolite_flush_fd(int fd)
+1901:static const char *eolite_ntfs_reason(int slot)
+1909:static uint32_t eolite_volume_root(int slot)
+1916:static void eolite_refresh(struct app_window *window, int slot);
+1917:static void eolite_draw(struct app_window *window, int slot);
+1918:static void draw_focus_outline(int x, int y, int width, int height,
+1920:static void eolite_key(struct app_window *window, int slot,
+1922:static void eolite_click(struct app_window *window, int slot, int local_x,
+1924:static void eolite_enter(struct app_window *window, int slot);
+1925:static void fill_rect(int x, int y, int width, int height, uint32_t color);
+1926:static void draw_text_raw(int x, int y, const char *text, uint32_t color,
+1928:static void draw_button(int x, int y, int width, int height,
+1930:static void eolite_path_join(const char *directory, const char *name,
+1932:static void eolite_type_of(const char *name, int is_directory, char *out,
+1934:static void eolite_size_text(uint32_t size, char *out, size_t capacity);
+1935:static int eolite_full_path2(const char *directory, const char *name,
+1937:static int eolite_minix_backend(const struct app_window *window);
+1938:static int eolite_remove_item(struct app_window *window, int slot,
+1940:static int eolite_rename_item(struct app_window *window, int slot,
+1942:static int eolite_mkdir_item(struct app_window *window, int slot,
+1944:static int eolite_create_file(struct app_window *window, int slot,
+1946:static int eolite_read_block(struct app_window *window, int slot,
+1949:static int eolite_write_block(struct app_window *window, int slot,
+1952:static void eolite_copy_selected(struct app_window *window,
+1954:static void eolite_paste_run(struct app_window *window, int slot);
+1955:static int eolite_volume_has_name(struct app_window *window, int slot,
+1957:static void eolite_ntfs_request_write(struct app_window *window, int slot);
+1958:static void eolite_copy_text_clipboard(struct app_window *window, int slot);
+1959:static int eolite_flush_volume(const struct app_window *window, int slot);
+1961:static void msx_box(const char *title, const char *text);
+1962:static const char *eolite_error_text(int code);
+1963:static void eolite_keep_selection_visible(struct app_window *window);
+1964:static eolite_item_t *eolite_selected_item(struct app_window *window,
+1966:static void eolite_begin_name(struct app_window *window, int action,
+1968:static void eolite_apply_name(struct app_window *window, int slot);
+1969:static void eolite_delete_selected(struct app_window *window, int slot);
+1970:static int eolite_item_is_directory(const eolite_item_t *item);
+1972:static int desktop_window_ensure(int *slot);
+1973:static void desktop_icons_rescan(void);
+1974:static void desktop_dir_ensure(void);
+1975:static void screensaver_reset(void);
+1976:static void screensaver_draw(void);
+1977:static void eolite_verify_volumes(void);
+1978:static void eolite_verify_line(char *out, size_t capacity);
+1979:static void desktop_boot_log(const char *format, ...);
+1980:static void eolite_edit_key(struct app_window *window, int slot, int code,
+1982:static void eolite_list_key(struct app_window *window, int slot, int code,
+1984:static void eolite_fill_item(eolite_item_t *item, const char *name,
+1986:static int eolite_list_fat(int slot, uint32_t cluster, int show_parent);
+1987:static int eolite_list_minix(struct app_window *window, int slot,
+1989:static int eolite_full_path(const struct app_window *window, const char *name,
+1991:static int eolite_write_text(struct app_window *window, int slot,
+1993:static int eolite_read_text(struct app_window *window, int slot,
+1995:static int eolite_show_parent(const struct app_window *window, int slot);
+1996:static int eolite_compare(const void *left, const void *right);
+1997:static void eolite_close_volume(int slot);
+2000:static void eolite_corrigir(struct app_window *window, int slot);
+2001:static void eolite_scan_sources(void);
+2004:static void eolite_boot_scan_poll(void);
+2013:static void eolite_scan_block_nodes(void);
+2014:static int eolite_disk_node(const char *name);
+2015:static int eolite_disk_partition_index(const char *name);
+2016:static int eolite_read_partition_table(int fd, unsigned char *used);
+2017:static void eolite_add_hd_disk(const char *node);
+2021:static int eolite_goto_rows(const struct app_window *window);
+2022:static int eolite_list_rows(const struct app_window *window);
+2023:static int eolite_open_source(struct app_window *window, int slot);
+2024:static void eolite_refresh(struct app_window *window, int slot);
+2027:static int eolite_device_probe(const char *device, int *errp);
+2029:static const char *eolite_probe_errno_text(int error);
+2063:static void eolite_icon_plot(int x, int y, uint32_t color)
+2069:static void eolite_icon_line(int x0, int y0, int x1, int y1, uint32_t color)
+2094:static void eolite_icon_triangle(int x, int y, int size, int direction,
+2116:static void eolite_icon_page(int x, int y, uint32_t paper, uint32_t ink)
+2130:static void eolite_draw_icon(int x, int y, int icon)
+2252:static int eolite_icon_for_item(const eolite_item_t *item)
+2280:static int eolite_icon_for_source(const eolite_source_t *source)
+2290:static int eolite_read_block(struct app_window *window, int slot,
+2334:static int eolite_write_block(struct app_window *window, int slot,
+2411:static gfat_t eolite_clip_volume;
+2412:static gntfs_t eolite_clip_ntfs;
+2413:static int eolite_clip_kind;
+2414:static int eolite_clip_volume_open;
+2415:static int eolite_clip_volume_fd = -1;
+2416:static char eolite_clip_volume_device[EOLITE_PATH_MAX];
+2418:static void eolite_clip_close(void)
+2438:static int eolite_clip_open(const char *device)
+2488:static void eolite_copy_selected(struct app_window *window,
+2512:static int eolite_origin_list(const eolite_origin_t *origin, eolite_item_t *out,
+2598:static int eolite_origin_read(const eolite_origin_t *origin, const char *name,
+2638:static int eolite_origin_remove(const eolite_origin_t *origin,
+2653:static int eolite_mkdir_at(struct app_window *window, int slot,
+2717:static int eolite_copy_into(struct app_window *window, int slot,
+2809:static int eolite_volume_has_name(struct app_window *window, int slot,
+2846:static int eolite_verify_fat_write(const struct app_window *window,
+2903:static void eolite_paste_clipboard_text(struct app_window *window, int slot)
+3097:static void eolite_paste_run(struct app_window *window, int slot)
+3205:static int eolite_open_source(struct app_window *window, int slot);
+3206:static int eolite_read_text(struct app_window *window, int slot,
+3208:static void eolite_refresh(struct app_window *window, int slot);
+3210:static uint32_t eolite_stack[MAX_WINDOWS][16];
+3211:static int eolite_depth[MAX_WINDOWS];
+3213:static void eolite_go_up(struct app_window *window, int slot)
+3237:static void eolite_descend(struct app_window *window, int slot,
+3260:static int eolite_is_executable(struct app_window *window, const char *name)
+3279:static void eolite_enter(struct app_window *window, int slot)
+3367:static void eolite_goto(struct app_window *window, int slot, const char *target)
+3449:static void eolite_add_source(const char *label, const char *device,
+3539:static pid_t eolite_diag_pid;
+3540:static time_t eolite_diag_started;
+3541:static time_t eolite_diag_next;   /* quando repetir a sonda (0 = nao repetir) */
+3542:static int eolite_diag_attempts;
+3543:static int eolite_diag_scan_usb;  /* 1 = o pedido (F5) inclui o varrimento USB */
+3564:static int eolite_diag_autorun;
+3565:static int eolite_boot_scan_done;
+3566:static time_t desktop_boot_stamp;   /* instante em que a interface arrancou */
+3567:static int eolite_diag_mounted;   /* volumes que montaram no ultimo relatorio */
+3568:static int eolite_diag_state;
+3569:static int eolite_diag_complete;
+3570:static char eolite_diag_summary[EOLITE_DIAG_TEXT + 64];
+3571:static char eolite_diag_lines[EOLITE_DIAG_LINES][EOLITE_DIAG_TEXT];
+3572:static int eolite_diag_line_count;
+3585:static char eolite_usb_census[EOLITE_DIAG_TEXT];
+3586:static int eolite_usb_census_ready;
+3596:static int eolite_audio_census_ready;
+3597:static int eolite_audio_present;
+3598:static int eolite_mixer_present;
+3600:static int eolite_audio_present_cached(void)
+3605:static int eolite_mixer_present_cached(void)
+3611:static const char *eolite_diag_errno_name(int error)
+3626:static void eolite_diag_kind(const char *path, char *out, size_t capacity)
+3669:static void eolite_vol_size_text(char *out, size_t capacity, uint64_t bytes)
+3688:static void eolite_diag_probe(const char *device, eolite_diag_probe_t *probe)
+3756:static void eolite_diag_write_source(FILE *file,
+3826:static unsigned int eolite_diag_ms(const struct timeval *start,
+3842:static int eolite_diag_dev_is_block(const char *name)
+3852:static void eolite_diag_child(void)
+4081:static void eolite_diag_start(void)
+4105:static void eolite_diag_poll(void)
+4196:static int eolite_goto_top(const struct app_window *window)
+4202:static int eolite_goto_rows(const struct app_window *window)
+4221:static int eolite_sources_bottom(const struct app_window *window)
+4227:static int eolite_list_rows(const struct app_window *window)
+4260:static const char *eolite_tbtn_label(int action)
+4274:static uint32_t eolite_tbtn_color(int action)
+4292:static int eolite_toolbar_buttons(const struct app_window *window,
+4347:static void eolite_draw(struct app_window *window, int slot)
+4539:static int eolite_full_path2(const char *directory, const char *name,
+4549:static void eolite_click(struct app_window *window, int slot, int local_x,
+4671:static int eolite_minix_backend(const struct app_window *window)
+4682:static int eolite_flush_volume(const struct app_window *window, int slot)
+4738:static int eolite_remove_item(struct app_window *window, int slot,
+4759:static int eolite_rename_item(struct app_window *window, int slot,
+4778:static int eolite_mkdir_item(struct app_window *window, int slot,
+4804:static int eolite_create_file(struct app_window *window, int slot,
+4874:static int eolite_disk_node(const char *name)
+4886:static int eolite_disk_partition_index(const char *name)
+4906:static int eolite_read_partition_table(int fd, unsigned char *used)
+4978:static void eolite_add_hd_disk(const char *node)
+5010:static int eolite_usb_disk_index(const char *name)
+5028:static int eolite_usb_part_index(const char *name, int *node, int *part)
+5059:static int eolite_usb_slot(int *nodes, int *count, int node)
+5086:static void eolite_scan_block_nodes(void)
+5183:static void eolite_scan_sources_list(void)
+5195:static void eolite_scan_sources(void)
+5220:static void eolite_path_join(const char *directory, const char *name,
+5254:static void eolite_type_of(const char *name, int is_directory, char *out,
+5295:static void eolite_size_text(uint32_t size, char *out, size_t capacity)
+5308:static void draw_text_raw(int x, int y, const char *text, uint32_t color,
+5347:static void draw_button(int x, int y, int width, int height,
+5362:static void draw_focus_outline(int x, int y, int width, int height,
+5378:static char msg_text[MSG_MAX_TEXT + 1];
+5379:static time_t msg_until;
+5380:static int msg_visible;
+5382:static void girotron_msg_show(const char *text)
+5393:static int msg_tick(void)
+5406:static void draw_msg_bubble(void)
+5434:static const char *app_title(enum app_kind app)
+5441:static int app_slot(enum app_kind app)
+5452:static int dock_letter_index_for_app(enum app_kind app)
+5467:static void raise_window(int slot)
+5482:static void llm_reset(struct app_window *window)
+5501:static void llm_start_list(struct app_window *window)
+5518:static void llm_read_list(struct app_window *window)
+5577:static void llm_start_service(struct app_window *window)
+5601:static void llm_log_append(struct app_window *window, const char *text,
+5623:static void llm_outline(int x, int y, int w, int h, uint32_t color)
+5631:static void llm_send(struct app_window *window)

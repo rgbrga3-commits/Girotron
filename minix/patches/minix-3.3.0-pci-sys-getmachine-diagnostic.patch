@@ -1,0 +1,8 @@
+diff --git a/minix/drivers/bus/pci/pci.c b/minix/drivers/bus/pci/pci.c
+--- a/minix/drivers/bus/pci/pci.c
++++ b/minix/drivers/bus/pci/pci.c
+@@ -169,2 +169,2 @@
+-	if (sys_getmachine(&machine)) {
+-		printf("PCI: no machine\n");
++	if ((r = sys_getmachine(&machine)) != OK) {
++		printf("PCI: sys_getmachine failed: %d\n", r);
