@@ -10,9 +10,7 @@ FAT32/NTFS, motor de IA, rede a pedido, sonda de diagnóstico, gestor de
 pacotes, leitor de áudio).
 
 Corre a partir de **uma imagem de arranque única** (ISO híbrida com módulos do
-kernel + RAM-root de 320 MiB) montada pelos scripts de `_tools/` e testada no
-**QEMU com o perfil do HP EliteDesk 705 G1** e, quando aplicável, no próprio
-HP.
+kernel + RAM-root de 320 MiB) montada pelos scripts de `_tools/`.
 
 | | |
 |---|---|
