@@ -380,16 +380,12 @@ python3 _tools/Patch-GiroTron-RamRootFile.py <imagem.img> etc/girotron-netinit \
 Perfil obrigatório do alvo (`_tools/qemu/` e `_tools/tmp-s61/run-qemu.ps1`):
 máquina **q35/ICH9**, CPU **Opteron_G5** com 4 vCPU, 1 GiB de RAM, vídeo
 **ati-vga** (Radeon R7), rede `e1000`, janela SDL visível, título
-`Computador: HP EliteDesk 705 G1, BIOS de 2014 e Radeon R7`.
+`Computador: X`.
 
 ```powershell
 # exemplo (Windows, QEMU em WSL)
 wsl.exe bash -lc 'cd /mnt/c/.../girotron-minix && sh _tools/Run-GiroTron-WSL-QEMU.sh'
 ```
-
-O QEMU **não** emula o BIOS HP de 2014, o FCH AMD, a Radeon R7 nem a Broadcom
-BCM5762: o `bcm5762` responde sempre `ENXIO` no QEMU (é validado no HP real).
-Ver [`docs/QEMU-HP-ELITEDESK-705-G1.md`](docs/QEMU-HP-ELITEDESK-705-G1.md).
 
 ## Comandos personalizados
 
@@ -422,8 +418,7 @@ Novos documentos (este repositório):
 | [`docs/REDE-E-INTERNET.md`](docs/REDE-E-INTERNET.md) | `girotron-netinit`, drivers, DHCP, estados, histórico S44–S61, diagnóstico. |
 | [`docs/COMPONENTES-MINIX.md`](docs/COMPONENTES-MINIX.md) | Mapa de ficheiros: kernel, drivers, servidores, bibliotecas, patches. |
 | [`docs/MONTAGEM-DAS-IMAGENS.md`](docs/MONTAGEM-DAS-IMAGENS.md) | Builder, módulos, `BOOT.CFG`, regras, hashes das entregas. |
-| [`docs/QEMU-HP-ELITEDESK-705-G1.md`](docs/QEMU-HP-ELITEDESK-705-G1.md) | Perfil QEMU e como repetir os ensaios. |
-| [`docs/LOGS/`](docs/LOGS/) | Sonda e logs reais do HP (2026-12-27). |
+|| [`docs/LOGS/`](docs/LOGS/) | Sonda e logs reais do HP (2026-12-27). |
 | [`docs/HISTORICO-DE-SESSOES.md`](docs/HISTORICO-DE-SESSOES.md) | Linha do tempo das sessões de correcção. |
 
 Documentos históricos do projecto (na raiz): [`CONTINUAR-PROJETO.md`](CONTINUAR-PROJETO.md)
