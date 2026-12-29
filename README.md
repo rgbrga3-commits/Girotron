@@ -293,7 +293,7 @@ Fontes: `minix/drivers/storage/ahci/ahci.c` (101 kB) + patches
 `minix-3.3.0-blockdriver-*`. Documentos:
 [`AHCI-E-EOLITA.md`](AHCI-E-EOLITA.md), [`EOLITA-FAT-NTFS.md`](EOLITA-FAT-NTFS.md).
 
-* **`ahci`** corrigido para as partições do HD real do HP: descobre
+* **`ahci`** corrigido para as partições do HD real: descobre
   `/dev/c0d0p0..p3` (FAT32 `FATX` + NTFS), com `at_wini` como alternativa IDE.
 * **`girotron_hdc_region` / `girotron_hdc_raw`**: leitura/escrita crua de
   regiões do disco (LBA) para o HDC e para o teste de FAT/NTFS.
@@ -348,7 +348,7 @@ minix/                     fontes MINIX do GiroTron (o que e' nosso)
   upstream-stand/          copias do monitor de arranque (boot/bootxx/mbr) para consulta
 _tools/                    builders, utilitarios de imagem, ensaios e testes (2300+ ficheiros)
   tests/                   suite unittest (318 testes)
-  qemu/                    perfil QEMU do HP EliteDesk 705 G1
+  qemu/                    perfil QEMU
   sounds/                  som de abertura
   downloads/               (NAO versionado) imagens .img
   test-results/            (NAO versionado) capturas .ppm e logs
