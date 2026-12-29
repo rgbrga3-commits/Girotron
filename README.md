@@ -12,6 +12,22 @@ pacotes, leitor de áudio).
 Corre a partir de **uma imagem de arranque única** (ISO híbrida com módulos do
 kernel + RAM-root de 320 MiB) montada pelos scripts de `_tools/`.
 
+> Os 4 Grandes Diferenciais do Girotron
+•	IA como Chamada ao Sistema (SYS_AI): No Linux ou Windows, rodar um modelo exige passar por várias camadas de abstração (Python → bibliotecas C++ → driver → kernel). No GiroTron, o próprio kernel expõe arenas de memória e despacho automático para instruções AVX/FMA direto para o motor Mamba/SSM e Llama2, reduzindo drasticamente a latência de CPU.
+•	Memória Associativa Nativa (HDC/SDM): Em vez de depender de bancos de dados vetoriais pesados instalados à parte, o sistema possui um serviço próprio (/service/girotron) que troca blocos de 40 bytes via IPC e grava em disco com journal, permitindo que a IA "lembre" contextos mesmo após reiniciar a máquina.
+•	Zero Bloqueio e Previsibilidade: Sistemas modernos (especialmente o Windows >10) sofrem com processos em segundo plano, atualizações e travamentos de I/O que roubam ciclos de CPU. O GiroTron roda inteiro numa RAM-root de 320 MiB, mantém a rede fisicamente desativada até que você peça (GIROTRON_NET_REQUEST=1) e usa flush diferencial no framebuffer para garantir que a interface nunca congele durante treinos ou inferências.
+•	Autonomia sobre o MINIX Base: Diferente do MINIX 3.3.0 padrão — que carece de instruções vetoriais modernas (AVX/XSAVE), suporte multiprogramação robusto e ferramentas atualizadas —, o GiroTron aplica 203 patches ao kernel e reescreve utilitários críticos do zero (como cliente HTTP, descompressor INFLATE sem zlib, driver AHCI, áudio HDA e acesso cru a partições FAT32/NTFS). [1]
+O ponto de atenção (Trade-off): Enquanto Linux e Windows oferecem suporte massivo a GPUs dedicadas (NVIDIA CUDA, AMD ROCm) e milhões de softwares prontos, o GiroTron é um sistema experimental focado em CPU (AVX/escalar) e pesquisa de baixo nível, onde você tem controle absoluto sobre cada byte entre o hardware e o modelo de IA.
+
+> GiroTron OS Características
+Status da IA:  Nativa no Kernel (SYS_AI) e serviços de IPC.
+Arquitetura: Microkernel modificado (SMP até 4 vCPU, AVX/XSAVE).
+Uso de RAM: RAM-root de 320 MiB (sistema todo na memória).
+Memória de Contexto: Vetorial persistente (HDC/SDM) nativa com journal.
+Interface Gráfica: Desktop próprio em Framebuffer sem bloqueio de I/O.
+Rede e Privacidade: Desligada por padrão (só liga sob demanda explícita).
+Acesso a Disco Direto em espaço de usuário (Eolita para FAT32/NTFS).
+
 | | |
 |---|---|
 | Linha do projecto | **15b sem-PAE + SMP + llama2 + menu 1..7** |
