@@ -33,7 +33,6 @@ Acesso a Disco Direto em espaço de usuário (Eolita para FAT32/NTFS).
 | Linha do projecto | **15b sem-PAE + SMP + llama2 + menu 1..7** |
 | Imagem entregável (S61) | `_tools/downloads/girotron-15b-llama2-final-menu7-model.img` |
 | Tamanho / SHA-256 | 396 361 728 B / `0f8450da49a8c83cc28b6f5cbfa60297dafb34dff3f55441f7654d928234e119` |
-| Alvo de teste | HP EliteDesk 705 G1 (BIOS de 2014, Radeon R7, Broadcom BCM5762 `14e4:1687`) |
 | README histórico anterior | [`docs/HISTORICO-README-ANTERIOR.md`](docs/HISTORICO-README-ANTERIOR.md) |
 
 > As imagens `.img` **não** estão versionadas neste repositório (ver
